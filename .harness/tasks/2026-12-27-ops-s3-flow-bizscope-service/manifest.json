@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s3-flow-bizscope-service",
+  "title": "S3 FLOW-003 业务域到 Service 关联闭环",
+  "goal": "验证真实后端下业务域→应用（businessScopeId）→Service→VM 实例的关联创建、前端服务目录下钻显示与 API 清理，并登记验收结果与 gap。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-27-ops-s3-flow-host-bizscope"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s3-flow-bizscope-service.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S3-FLOW-003-BIZSCOPE-SERVICE.md",
+    ".harness/tasks/2026-12-27-ops-s3-flow-bizscope-service/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "真实后端验证业务域→应用→Service→VM 实例创建、服务目录页面下钻、清理。",
+      "归档 verify-slice --scope service 报告/日志与结论 gap。"
+    ],
+    "out": [
+      "FLOW-005 及以后任务；修改产品代码/API/DB/权限/i18n/Base；生产写操作。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s3-flow-bizscope-service/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s3-flow-bizscope-service.task.md",
+      ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/{verify-slice-service-report.json,verify-slice-service.log,commands.json,summary.md,review.md}",
+      "docs/reviews/roadmap-2026-12/S3-FLOW-003-BIZSCOPE-SERVICE.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "复用 FLOW-002 同一次真实后端 service 验证结果并将其归档到本任务证据目录。",
+    "只记录真实执行结果，不把单测或历史证据冒充真实后端路径。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/verify-slice.mjs --infra local --scope service --report .harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/verify-slice-service-report.json",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s3-flow-bizscope-service.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/review.md"
+    ],
+    "runtimeEvidence": [
+      "verify-slice-service-report.json / .log（17/17 步 PASS，service smoke 22/22 PASS）"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "执行真实后端验收并登记结果；发现缺陷时另立修复任务。",
+    "reviewerPosture": [
+      "核对验证命令真实通过且 smoke 覆盖业务域→应用→服务→实例与清理。",
+      "核对无产品代码改动、无生产写入、gap 显式。"
+    ]
+  },
+  "humanGates": [
+    "后续外部数据源依赖项按 FLOW-001 环境矩阵由维护者确认；本任务无需中途确认。"
+  ],
+  "acceptanceCriteria": [
+    "A1 catalog lifecycle 真实后端 smoke 通过，应用引用业务域、服务挂在应用下、实例可见并清理。",
+    "A2 服务目录前端 1440/390 渲染与只读目录行为通过。",
+    "A3 未修改产品代码/API/DB/权限/i18n/Base。",
+    "A4 任务包/证据/评审通过聚焦校验。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s3-flow-bizscope-service/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s3-flow-bizscope-service.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s3-flow-bizscope-service/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s3-flow-bizscope-service/plan.md",
+      ".harness/tasks/2026-12-27-ops-s3-flow-bizscope-service/EXECUTION_QUEUE.md"
+    ]
+  }
+}

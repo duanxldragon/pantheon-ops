@@ -25,8 +25,8 @@ const (
 
 // Policy is the effective recording configuration for one request.
 type Policy struct {
-	Enabled       bool
-	RetentionDays int
+	Enabled       bool `json:"enabled"`
+	RetentionDays int  `json:"retentionDays"`
 }
 
 // DefaultPolicy is used when no tenant setting row exists yet.

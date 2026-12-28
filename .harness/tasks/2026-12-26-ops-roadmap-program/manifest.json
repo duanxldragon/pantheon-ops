@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-26-ops-roadmap-program",
+  "title": "Pantheon 路线图执行总任务（S0–S8 + BASE-M 分解与门禁）",
+  "goal": "按工作区路线图分解并管理 Pantheon 全量任务：当前完成第一轮 S0/S1 只读审查与 backlog 映射；维护者确认后按顺序为 S2–S8 每项创建独立 harness 任务包并执行、留证；Base 维护任务在 pantheon-base 仓独立执行。",
+  "status": "in-progress",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-26-ops-roadmap-program.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-26-ops-roadmap-program/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "将路线图 S0/S1/CMDB/FLOW/MOD/SEC/REL/UX/RC1/BASE-M 全部任务 ID 映射为可追踪 backlog。",
+      "完成并归档 S0（PLAN-001～008）与 S1（ARCH-001～010）只读审查报告、问题清单与维护者门禁项。",
+      "维护总任务计划与执行队列；为后续每个批准项建立独立 harness 任务包并执行顺序推进。"
+    ],
+    "out": [
+      "在 S2 独立任务包批准前修改产品代码、API、数据库、权限、菜单或 i18n。",
+      "重写 GraphStage、Deploy DAG 或已有工作流；拆微服务；复制 Base 私有实现。",
+      "修改 pantheon-base（Base 任务在 Base 仓独立分支/PR）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/reviews/roadmap-2026-12/{S0-BASELINE-AUDIT.md,S1-ARCHITECTURE-AUDIT.md,S0-S1-FINDINGS.md,ROADMAP-BACKLOG.md}",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-26-ops-roadmap-program.task.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "规划状态词与 harness 状态词映射：proposed/approved/in_progress/in_review → planned/in-progress；completed/blocked/deferred/abandoned 保留对应受限集合；不得批量修改历史任务状态。",
+    "S2 起每个任务启动前必须创建独立任务包（manifest + plan + intake-card + task doc + evidence/review），并遵守 docs/PROJECT_INHERITANCE.md 与 ops AGENTS.md。",
+    "共享 API/数据模型/契约变更必须串行审查；Base 任务只在 pantheon-base 仓分支/PR 执行。",
+    "每个真实缺陷单独任务/PR/测试/证据；不得用 Mock/截图/菜单隐藏替代真实验收。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:intake -- --card .harness/tasks/2026-12-26-ops-roadmap-program/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-26-ops-roadmap-program.task.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "S0/S1 审查报告与浏览器验收证据归档后由维护者确认 Gate；后续各子任务独立留证。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-roadmap-program/",
+    "reviewPath": ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只做规划、分解与门禁协调；不改产品代码；每个后续任务独立建包。",
+    "reviewerPosture": [
+      "核对路线图全部任务 ID 均已映射且状态未提前宣称完成。",
+      "核对 S0/S1 结论有真实证据且未触碰禁止范围。",
+      "核对后续任务按依赖顺序推进，未跳过维护者 Gate。"
+    ]
+  },
+  "humanGates": [
+    "S0/S1 完成后由维护者确认基线、P1/P2 清单与是否进入 S2。",
+    "WinRM 真机验收是否继续搁置由维护者确认。",
+    "Base main 分支保护恢复由 BASE-M-006 在 Base 仓处理。"
+  ],
+  "acceptanceCriteria": [
+    "A1 路线图所有任务 ID（PLAN/ARCH/CMDB/FLOW/MOD/SEC/REL/UX/RC1/BASE-M）均在 ROADMAP-BACKLOG.md 有优先级、依赖与状态映射。",
+    "A2 S0 与 S1 审查报告、问题清单、证据与任务包完成并通过聚焦校验。",
+    "A3 未修改产品代码/API/DB/权限/菜单/i18n，未修改 Base 仓文件。",
+    "A4 后续阶段按维护者批准顺序建立独立任务包并执行。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-26-ops-roadmap-program/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-26-ops-roadmap-program.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-roadmap-program/",
+    "summaryFile": ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-26-ops-roadmap-program/plan.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md"
+    ]
+  }
+}

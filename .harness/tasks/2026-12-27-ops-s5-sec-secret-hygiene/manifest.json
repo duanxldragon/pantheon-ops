@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-secret-hygiene",
+  "title": "S5 SEC-005 秘密与凭据治理验收",
+  "goal": "按路线图 S5 SEC-005 实跑秘密/凭据加解密、脱敏、失败关闭与跨租户隔离定向测试并关联静态安全模式检查 triage，产出矩阵、证据、显式 gap 与报告。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-27-ops-s5-sec-context-propagation", "2026-12-27-ops-s5-sec-remote-execution"],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "credential/secrets 加解密与密钥校验定向测试。",
+      "Observability 数据源/通知/邮件/Webhook 秘密加密与脱敏测试。",
+      "Deploy 内联秘密拒绝、秘密参数加密、预览脱敏、损坏/旧秘密失败关闭、WebShell 主机密钥错误不泄露、K8s/OIDC 安全断言。",
+      "关联 check:security-patterns 29 fresh findings triage（未改 baseline）。"
+    ],
+    "out": [
+      "改动加密/凭据框架、权限码、产品代码、Base、系统域、锁文件、已发布迁移、历史证据或安全 baseline。",
+      "替代 SEC-006～SEC-010 范围。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene.task.md",
+      ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/{commands.json,summary.md,review.md,acceptance-matrix.md,go-test-secrets.log,security-patterns.log}",
+      "docs/reviews/roadmap-2026-12/S5-SEC-005-SECRET-HYGIENE.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "不修改产品代码、加密/凭据契约或安全 baseline。",
+    "凭据由 .tmp/run-with-env.mjs 按变量名注入，不打印/落盘。",
+    "check:security-patterns 失败沿用 SEC-004 实测与 triage，登记 P2 open。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m -run 'Test(CredentialEncryptDecryptRoundTripAndKeyValidation|ConfigSecretLifecycle|EncryptDecryptRoundtrip|EncryptEmpty|EncryptWithoutKey|DecryptTampered|NotificationSecretsAreEncryptedAndRedacted|WebhookURLHeadersEncryptionAndEmailCRLFRejection|EmailRejectsPrivateSMTPBeforeConnecting|DatasourceDashboardSummaryTenantScopeBoundAndSecrets|TenantDatasource|WorkspaceTenantActor|QueryPermitActualRedisActorAndTenantCaps|FixedTemplateSecretParamsEncryptedAndPreserved|PreviewSecretMaterialIsNeverReturned|PreviewUnreadableSecretHidesAllNewValues|PreviewLegacyDuplicateSecretHidesNewValues|DownloadFailsClosedForCorruptLegacySecret|CredentialReferenceRequestRejectsInlineSecrets|CreateSessionHostKeyErrorRecordedAndNoSecretLeak|OIDCIdentityContractRejectsMismatchedClaimsAndPrefixes|AllowedActionsContainExactRejectsSubstringBypass)' ./modules/business/credential ./modules/business/secrets ./modules/business/observability ./modules/business/deploy ./modules/business/cmdb/webshell ./modules/business/k8s/rbac",
+      "npm run check:security-patterns",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/review.md"
+    ],
+    "runtimeEvidence": [
+      "6 packages targeted secret/credential tests PASS (go-test-secrets.log)",
+      "check:security-patterns FAILED 29 fresh findings, triaged in SEC-004/SEC-005, baseline unchanged (security-patterns.log)"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "实跑秘密/凭据定向测试并如实登记静态模式门禁失败，不擅自更新 baseline。",
+    "reviewerPosture": [
+      "核对加密/脱敏/失败关闭/内联拒绝/预览脱敏均有测试证据。",
+      "核对 security-patterns finding 未隐瞒、无凭据落盘或禁止边界改动。"
+    ]
+  },
+  "humanGates": [
+    "security-pattern baseline 复审/rebaseline 与真实外部凭据/秘密管理基础设施验收需维护者/安全评审。"
+  ],
+  "acceptanceCriteria": [
+    "A1 秘密/凭据加密、脱敏、失败关闭、内联拒绝、预览脱敏与跨租户隔离有实跑证据。",
+    "A2 静态安全模式检查失败与 triage 显式登记（不伪称通过）。",
+    "A3 显式 gap（baseline 复审、真实外部系统、独立评审）登记。",
+    "A4 任务包/证据/评审通过聚焦校验；未触碰禁止边界；凭据未泄露。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-secret-hygiene/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-secret-hygiene/EXECUTION_QUEUE.md"
+    ]
+  }
+}

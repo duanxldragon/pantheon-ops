@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-negative-no-side-effect",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m -run 'Test(.*(Reject|Denied|Forbidden|WithoutMutation|NoRows|WithoutRows|BeforeRows|NoDBWrite|Canceled|FailClosed|Rollback|DoesNot|NoSideEffect|WithoutSideEffect|Invalid.*No|RejectsUnsafe|RejectsForged|NoSecretLeak|PreCanceled|CancelDuring|RequiredPermissions|PermissionDenied).*)' ./modules/business/cmdb ./modules/business/cmdb/host ./modules/business/cmdb/agent ./modules/business/cmdb/remote ./modules/business/cmdb/schedule ./modules/business/cmdb/script ./modules/business/cmdb/filemanager ./modules/business/cmdb/webshell ./modules/business/cmdb/batch ./modules/business/cmdb/command ./modules/business/filedist ./modules/business/k8s/rbac ./modules/business/observability ./modules/business/service ./modules/business/bizscope ./modules/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "16 packages PASS; cmdb/remote, cmdb/filemanager, cmdb/command report [no tests to run] for this negative pattern; log archived as go-test-negative.log."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-negative-no-side-effect.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-negative-no-side-effect/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence strict check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-negative-no-side-effect/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Review strict check PASS."
+    }
+  ],
+  "knownGaps": [
+    "未执行浏览器/HTTP 全角色逐页/逐端点 403 与无副作用矩阵（归 S7 UX-007/RC1/真实环境）。",
+    "未在真实 SSH/K8s/S3/SFTP/外部数据源环境观察外部副作用；S3 暂搁置。",
+    "cmdb/remote、cmdb/filemanager、cmdb/command 在该负向 pattern 无匹配测试（相关测试由 SEC-004/006 覆盖）。",
+    "无独立只读评审子代理可用，采用实现代理验收自查并记录 review gap。"
+  ],
+  "completedAt": "2026-12-27",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-27-ops-s5-sec-negative-no-side-effect.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-negative-no-side-effect/",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-negative-no-side-effect/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-negative-no-side-effect/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-negative-no-side-effect/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-negative-no-side-effect/manifest.json"
+  }
+}

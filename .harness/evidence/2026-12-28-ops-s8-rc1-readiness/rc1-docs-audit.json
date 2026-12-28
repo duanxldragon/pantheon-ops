@@ -1,0 +1,326 @@
+{
+  "generatedAt": "2026-12-28T02:30:35.751Z",
+  "groups": {
+    "RC1-003": {
+      "label": "安装与初始化文档",
+      "docs": [
+        {
+          "file": "docs/DEPLOYMENT_GUIDE.md",
+          "exists": true,
+          "lines": 210,
+          "bytes": 11013,
+          "anchors": 8,
+          "anchorsFound": 8,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/TENANT_INITIALIZATION_GUIDE.md",
+          "exists": true,
+          "lines": 72,
+          "bytes": 7110,
+          "anchors": 4,
+          "anchorsFound": 4,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/DEV_DB_INIT_GUIDE.md",
+          "exists": true,
+          "lines": 332,
+          "bytes": 7952,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/USER_MANUAL.md",
+          "exists": true,
+          "lines": 509,
+          "bytes": 9378,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": ".env.example",
+          "exists": true,
+          "lines": 86,
+          "bytes": 3672,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": "docker-compose.yml",
+          "exists": true,
+          "lines": 41,
+          "bytes": 1343,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        }
+      ],
+      "gaps": [
+        "Base-owned k8s secret example and image tag drift recorded in S6 F1 (Base-first).",
+        "No fresh end-to-end empty-environment install run in this S8 cycle; S6 local checks + docs audit only."
+      ]
+    },
+    "RC1-004": {
+      "label": "运维手册",
+      "docs": [
+        {
+          "file": "docs/operations/RUNBOOK.md",
+          "exists": true,
+          "lines": 400,
+          "bytes": 12097,
+          "anchors": 6,
+          "anchorsFound": 6,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/USER_MANUAL.md",
+          "exists": true,
+          "lines": 509,
+          "bytes": 9378,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/operations/DATABASE_TUNING.md",
+          "exists": true,
+          "lines": 277,
+          "bytes": 7387,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/runbooks/TENANT_TROUBLESHOOTING.md",
+          "exists": true,
+          "lines": 489,
+          "bytes": 18216,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S4-MODULE-GOVERNANCE-ACCEPTANCE.md",
+          "exists": true,
+          "lines": 58,
+          "bytes": 5000,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S6-REL-DELIVERY-READINESS.md",
+          "exists": true,
+          "lines": 89,
+          "bytes": 10933,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        }
+      ],
+      "gaps": [
+        "No single consolidated troubleshooting runbook covers every requested path (module status, task failure, remote connection, deploy failure, monitoring no data, cluster unreachable); content is split across RUNBOOK, USER_MANUAL, S4/S6 reports and module-specific docs.",
+        "Real failure injection for network/DNS/certificate/Redis disconnect was not run in S6/S8."
+      ]
+    },
+    "RC1-005": {
+      "label": "权限与安全说明",
+      "docs": [
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-002-PERMISSION-MATRIX.md",
+          "exists": true,
+          "lines": 48,
+          "bytes": 3646,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/permission-matrix.md",
+          "exists": true,
+          "lines": 61,
+          "bytes": 9994,
+          "anchors": 4,
+          "anchorsFound": 4,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-010-REVIEW-RISK-ACCEPTANCE.md",
+          "exists": true,
+          "lines": 66,
+          "bytes": 6138,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/risk-register.md",
+          "exists": true,
+          "lines": 26,
+          "bytes": 4586,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-004-REMOTE-EXECUTION.md",
+          "exists": true,
+          "lines": 46,
+          "bytes": 3323,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-005-SECRET-HYGIENE.md",
+          "exists": true,
+          "lines": 39,
+          "bytes": 2467,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-006-FILE-RECORDING-ACCESS.md",
+          "exists": true,
+          "lines": 45,
+          "bytes": 2340,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S5-SEC-008-AUDIT-INTEGRITY.md",
+          "exists": true,
+          "lines": 46,
+          "bytes": 2420,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/audits/FINAL-OPS-K8S-PERMISSION-MATRIX.md",
+          "exists": true,
+          "lines": 45,
+          "bytes": 12947,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md",
+          "exists": true,
+          "lines": 110,
+          "bytes": 9168,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/contracts/TENANT_CONTRACT_V1.md",
+          "exists": true,
+          "lines": 592,
+          "bytes": 65397,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/contracts/SYSTEM_AUTH_CONTRACT.md",
+          "exists": true,
+          "lines": 335,
+          "bytes": 17345,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        }
+      ],
+      "gaps": [
+        "No single user-facing security handbook consolidates role matrix, credential handling, audit, file download, remote execution, and data isolation; evidence is spread across S5 reports/contracts/live acceptance.",
+        "P2 R-01 check:security-patterns 29 fresh findings open; P2 R-02 22 permission warnings advisory; P2 R-05 full role browser 403 matrix not executed.",
+        "Maintainer formal risk acceptance (R-08) not signed."
+      ]
+    },
+    "RC1-006": {
+      "label": "升级与恢复手册",
+      "docs": [
+        {
+          "file": "docs/VERSION_MANAGEMENT_GUIDE.md",
+          "exists": true,
+          "lines": 121,
+          "bytes": 8301,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/DEPLOYMENT_GUIDE.md",
+          "exists": true,
+          "lines": 210,
+          "bytes": 11013,
+          "anchors": 2,
+          "anchorsFound": 2,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/runbooks/PRODUCTION_BACKUP_RESTORE_DRILL_G2.md",
+          "exists": true,
+          "lines": 213,
+          "bytes": 8526,
+          "anchors": 4,
+          "anchorsFound": 4,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/runbooks/TENANT_MIGRATION_RUNBOOK.md",
+          "exists": true,
+          "lines": 310,
+          "bytes": 28582,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/runbooks/MIGRATION_000031_PRODUCTION_DROP.md",
+          "exists": true,
+          "lines": 323,
+          "bytes": 15492,
+          "anchors": 3,
+          "anchorsFound": 3,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/migrations/COMPAT_TO_MULTI_UPGRADE.md",
+          "exists": true,
+          "lines": 46,
+          "bytes": 4779,
+          "anchors": 0,
+          "anchorsFound": 0,
+          "missingAnchors": []
+        },
+        {
+          "file": "docs/reviews/roadmap-2026-12/S6-REL-DELIVERY-READINESS.md",
+          "exists": true,
+          "lines": 89,
+          "bytes": 10933,
+          "anchors": 4,
+          "anchorsFound": 4,
+          "missingAnchors": []
+        }
+      ],
+      "gaps": [
+        "No actual new Foundation release upgrade executed (S6 F6); migration rollback minimal-down and 000031 DROP TABLE depend on backup/forward-fix.",
+        "Production-scale backup/restore/binlog replay/key recovery not executed (S6 F4/G2); local scratch/FileDist drills only."
+      ]
+    }
+  },
+  "summary": {
+    "checks": 66,
+    "passed": 66,
+    "failed": 0
+  }
+}

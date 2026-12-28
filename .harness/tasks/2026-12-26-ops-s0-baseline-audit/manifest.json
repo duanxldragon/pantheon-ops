@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-26-ops-s0-baseline-audit",
+  "title": "S0 基线固定与审查准备（PLAN-001～008 只读审查）",
+  "goal": "完成路线图 S0 PLAN-001～008 只读审查：固定两仓基线，复核 CI/PR/Sonar/Foundation/Overlay/Harness，执行真实浏览器验收品牌与登录关键页面，盘点近期交付并输出 P0/P1/P2 清单与维护者 Gate 输入。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-26-ops-s0-baseline-audit.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/README.md",
+    "docs/reviews/roadmap-2026-12/S0-BASELINE-AUDIT.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-26-ops-s0-baseline-audit/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "PLAN-001 固定 Base/Ops SHA、tag、VERSION、分支、工作区、PR/Issue、Foundation lock。",
+      "PLAN-002 复核 main/PR CI、必需检查、workflow 绕过/降级、SonarCloud 分析 SHA 与 Quality Gate。",
+      "PLAN-003 复核 PR #311/#312 与 SonarCloud 未解决代码异味/抑制情况。",
+      "PLAN-004 复核 Foundation Release 与 Overlay/shared drift/继承/边界。",
+      "PLAN-005 审计 manifest/STATUS/task doc/evidence/review 一致性与缺失。",
+      "PLAN-006 真实浏览器 1440×900 与 390×844 验收品牌、登录、会话与关键页面，保存截图与结果。",
+      "PLAN-007 盘点 CMDB Phase 1–4、模块治理、GraphStage、Deploy DAG 等现状并区分已实测/未实测。",
+      "PLAN-008 输出 P0/P1/P2 清单、S0 报告与维护者 Gate 输入。"
+    ],
+    "out": [
+      "修改产品代码、API、数据库迁移、权限、菜单或 i18n。",
+      "修改 pantheon-base 文件或恢复其分支保护（归 BASE-M-006）。",
+      "WinRM 真机/受限角色浏览器全路径/深色主题完整视觉验收（记录 gap）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/reviews/roadmap-2026-12/S0-BASELINE-AUDIT.md",
+      ".harness/tasks/2026-12-26-ops-s0-baseline-audit/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-26-ops-s0-baseline-audit.task.md",
+      ".harness/evidence/2026-12-26-ops-s0-baseline-audit/{commands.json,summary.md,review.md}",
+      ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/{result.json,login-1440x900-zh.png,login-390x844-en.png,login-error-1440x900.png,dashboard-1440x900.png,dashboard-390x844.png}"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "只读审查，不改产品代码与契约；浏览器验收使用隔离临时 MySQL 库并在结束后删除，后端二进制与 Vite 使用临时端口。",
+    "本地测试凭据只从 pantheon-ops/.env.local 按变量名读取，不输出明文。",
+    "历史 harness 资料不篡改；仅在 STATUS 追加当前工作并修正过期计数；本任务未重跑后端全套测试，已有证据与本次新证据分开标注。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:business-overlay",
+      "npm run check:shared-drift",
+      "npm run check:inheritance-contract -- --strict",
+      "npm run check:boundaries -- --strict",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-26-ops-s0-baseline-audit.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-26-ops-s0-baseline-audit/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-26-ops-s0-baseline-audit/review.md",
+      "真实 Chrome 浏览器审计脚本（PLAN-006）19 项检查"
+    ],
+    "runtimeEvidence": [
+      "浏览器验收运行记录与截图归档于 .harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/。",
+      "GitHub workflow/PR/branch protection/Sonar 查询结果与边界检查结果归档于 commands.json / S0 报告。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/",
+    "reviewPath": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只读审计与真实浏览器验收；不改产品代码。",
+    "reviewerPosture": [
+      "核对基线 SHA 与证据可追溯，不把历史 SHA 当当前状态。",
+      "核对 CI/Sonar/Overlay/Harness 结论有真实输出支持，缺口显式登记。",
+      "核对浏览器验收为真实运行且未改认证/API 契约。"
+    ]
+  },
+  "humanGates": [
+    "PLAN-008：维护者确认 S0 基线、P1/P2 清单与是否进入 S1/S2。",
+    "WinRM 真机验收是否继续搁置由维护者确认。"
+  ],
+  "acceptanceCriteria": [
+    "A1 PLAN-001～008 全部完成并在 S0 报告逐项记录结论与证据。",
+    "A2 真实浏览器验收 19/19 通过并保存截图与 result.json；残余 gap 显式登记。",
+    "A3 P0/P1/P2 问题清单每条附真实代码/配置/运行证据。",
+    "A4 未修改产品代码/API/DB/权限/菜单/i18n 或 Base 仓；任务包/证据/评审通过聚焦校验。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-26-ops-s0-baseline-audit/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-26-ops-s0-baseline-audit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/",
+    "summaryFile": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-26-ops-s0-baseline-audit/plan.md",
+      ".harness/tasks/2026-12-26-ops-s0-baseline-audit/EXECUTION_QUEUE.md"
+    ]
+  }
+}

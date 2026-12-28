@@ -607,6 +607,11 @@ export default function DeployTaskList() {
   const queryBusinessScopeId = Number.isSafeInteger(scopeFilterValue) && scopeFilterValue > 0 ? scopeFilterValue : undefined;
   const queryCreatedFrom = searchParams.get('createdFrom') || undefined;
   const queryCreatedTo = searchParams.get('createdTo') || undefined;
+  const linkedServiceFilterValue = Number(searchParams.get('linkedServiceId'));
+  const queryLinkedServiceId =
+    Number.isSafeInteger(linkedServiceFilterValue) && linkedServiceFilterValue > 0
+      ? linkedServiceFilterValue
+      : undefined;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [visible, setVisible] = useState(false);
@@ -650,7 +655,7 @@ export default function DeployTaskList() {
       setPage(1);
     });
     return () => { current = false; };
-  }, [routeKeyword, routeStatus, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo]);
+  }, [routeKeyword, routeStatus, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryLinkedServiceId]);
 
   const canCreate = hasPerm('business:deploy:task:create');
   const canLinkService = hasPerm('business:service:list') || hasPerm('business:service:view');
@@ -707,6 +712,7 @@ export default function DeployTaskList() {
         keyword: queryKeyword,
         status: queryStatus,
         businessScopeId: queryBusinessScopeId,
+        serviceId: queryLinkedServiceId,
         createdFrom: queryCreatedFrom,
         createdTo: queryCreatedTo,
       });
@@ -718,7 +724,7 @@ export default function DeployTaskList() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryKeyword, queryStatus, t]);
+  }, [page, pageSize, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryKeyword, queryLinkedServiceId, queryStatus, t]);
 
   const refreshDataSilently = useCallback(async () => {
     try {
@@ -728,6 +734,7 @@ export default function DeployTaskList() {
         keyword: queryKeyword,
         status: queryStatus,
         businessScopeId: queryBusinessScopeId,
+        serviceId: queryLinkedServiceId,
         createdFrom: queryCreatedFrom,
         createdTo: queryCreatedTo,
       });
@@ -737,7 +744,7 @@ export default function DeployTaskList() {
     } catch {
       // Keep the current table state stable during background polling.
     }
-  }, [page, pageSize, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryKeyword, queryStatus]);
+  }, [page, pageSize, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryKeyword, queryLinkedServiceId, queryStatus]);
 
   const loadScopeOptions = useCallback(async () => {
     try {

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s7-ux-workbench-convergence",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/intake-card.md --profile pantheon",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "S7 intake card valid with Open Questions: none."
+    },
+    {
+      "command": "node node_modules/vitest/vitest.mjs run tests/unit/business/opsinit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Focused unit/component tests: 2 files, 11 tests PASS (ops-workbench.test.tsx 8 + service-overview-model.test.ts 3)."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --root . --scope service --infra local --report .harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/s7-verify-slice-report.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final attempt4 with PANTHEON_S7_EVIDENCE_DIR: verify:slice PASS (17 step(s) green), VERIFY_SLICE_EXIT=0. Includes 9 static gates, type-check, lint (0 error), audit:i18n-locales, unit 97 files/613 tests, build, go test -race ./modules/business/service/... (83.04s), backend build, service smoke 25/25 PASS (231.859s). Log/report: s7-verify-slice.log / s7-verify-slice-report.json. Earlier attempts 1-3 (unit timeout, smoke strict locator, missing --infra local) retained as s7-verify-slice-attempt{1,2,3}.*."
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js tests/smoke/business/service/service-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Lint check after scoping the lifecycle service-overview assertions to the created service row; full frontend lint also passed in verify-slice."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet validation passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict evidence validation passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict review validation passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "TASK_INDEX regenerated and check passed."
+    },
+    {
+      "command": "node scripts/frontmatter-check.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Documentation frontmatter check passed for new/updated docs."
+    }
+  ],
+  "knownGaps": [
+    "G1 (P2): Full role-by-page browser 403 matrix not completed; only service overview restricted-role negative case (workbench:view + service:list) plus existing permission-contract checks.",
+    "G2 (P2): Six screenshots are archived but the implementing agent did not visually inspect them in the conversation; maintainer final visual/functional acceptance is required.",
+    "G3 (P3): No new menu/route/permission code/backend endpoint; GraphStage/Deploy DAG canvas and other modules' status conventions were not rewritten.",
+    "G4 (P3): Verification ran on the local isolated stack service slice only; production/pre-production and external K8s/OBS/ArgoCD/SSH systems were not re-run; S3 FLOW-005-022 remains on hold.",
+    "G5 (P3): No independent read-only reviewer subagent available; implementer verification checklist used and gap recorded.",
+    "G6 (P3): Service overview is sample-bounded (50 services/100 instances/100 monitoring targets/100 alert events, displays at most 8 by risk); monitoring matches by hostId and alerts match rule name/label/annotation text against service code/name; UI labels the basis.",
+    "Environment note: local npm shim hit WSL relay error; equivalent direct node/vitest/verify-slice invocations were used."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/plan.md",
+      ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/manifest.json"
+  }
+}

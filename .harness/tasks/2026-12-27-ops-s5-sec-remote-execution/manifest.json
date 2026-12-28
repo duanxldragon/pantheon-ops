@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-remote-execution",
+  "title": "S5 SEC-004 远程执行安全验收",
+  "goal": "按路线图 S5 SEC-004 实跑 CMDB 远程执行/文件/WebShell/录屏与 Deploy SSH/模板/来源校验定向测试并运行安全模式检查，形成矩阵、证据、显式 gap 与报告。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-27-ops-s2-cmdb-acceptance", "2026-12-27-ops-s5-sec-context-propagation"],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-remote-execution.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "CMDB command/batch/script/remote/filemanager/webshell/recording 远程执行安全定向测试。",
+      "Deploy SSH transport/固定模板/来源 URL/内联秘密/秘密参数预览/取消定向测试。",
+      "check:security-patterns 实跑与 29 项失败 triage（保留 open finding，不擅自改 baseline）。"
+    ],
+    "out": [
+      "修改远程执行/模板/安全扫描共享框架、权限码、Base、系统域、锁文件、已发布迁移或历史证据。",
+      "替代 SEC-005～SEC-010 范围。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s5-sec-remote-execution.task.md",
+      ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/{commands.json,summary.md,review.md,acceptance-matrix.md,go-test-remote.log,go-test-deploy-remote.log,security-patterns.log}",
+      "docs/reviews/roadmap-2026-12/S5-SEC-004-REMOTE-EXECUTION.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "不修改产品代码与安全模式 baseline；check:security-patterns 失败如实登记并 triage。",
+    "凭据由 .tmp/run-with-env.mjs 按变量名注入；定向测试限定了 deploy 包耗时。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m -run 'Test(Execute|CommandHandler|BatchHandler|Run|AllowsPermission|RecorderPersists|Script|RenderTemplate|ValidateDefinition|CreateSession|Attach|Webshell|FileManager|ContentDisposition|Recording)' ./modules/business/cmdb ./modules/business/cmdb/command ./modules/business/cmdb/batch ./modules/business/cmdb/script ./modules/business/cmdb/webshell ./modules/business/cmdb/filemanager ./modules/business/cmdb/recording ./modules/business/cmdb/remote ./modules/business/cmdb/schedule",
+      "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m -run 'Test(FixedTemplate|RenderFixedTemplate|DeploySSHTransport|OpenHostSSHRunner|RunDeployScript|DeployLiveVMCancellation|CredentialReferenceRequestRejectsInlineSecrets|ValidateDeploySourceURL|DeploySourceFetch|PreviewSecretMaterial|PreviewUnreadableSecret|PreviewLegacyDuplicateSecret|DownloadFailsClosedForCorruptLegacySecret|FixedTemplateSecretParams|ScheduleRunNow|ScheduleLeaseLoss)' ./modules/business/deploy",
+      "npm run check:security-patterns",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-remote-execution.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-remote-execution/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-remote-execution/review.md"
+    ],
+    "runtimeEvidence": [
+      "CMDB 9 packets targeted security tests PASS",
+      "deploy targeted SSH/template/source/secret/cancel tests PASS",
+      "check:security-patterns failed with 29 fresh findings (triaged as 27 parameterized/static SQL pattern hits + 2 template placeholder password false positives; baseline rebaseline pending security review)"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "实跑远程执行定向测试；如实记录静态安全模式检查失败并 triage，不擅自改 baseline。",
+    "reviewerPosture": [
+      "核对远程执行注入/模板/SSH/秘密/取消路径均有实跑测试证据。",
+      "核对 security-patterns 失败与开放 finding 未隐瞒，未触碰禁止边界。"
+    ]
+  },
+  "humanGates": [
+    "security-pattern baseline 复审/rebaseline（29 项新增命中）与真实靶机/真实 SSH/K8s 执行验收需维护者/安全评审；S3 暂搁置。"
+  ],
+  "acceptanceCriteria": [
+    "A1 远程执行与模板/SSH/文件/WebShell/录屏关键安全路径有实跑测试证据。",
+    "A2 安全模式检查实跑结果与 29 项 triage 显式登记（不伪称通过）。",
+    "A3 显式 gap（真实靶机/外部集群、baseline 复审、独立评审）登记。",
+    "A4 任务包/证据/评审通过聚焦校验；未触碰禁止边界；凭据未泄露。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-remote-execution.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-remote-execution/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/EXECUTION_QUEUE.md"
+    ]
+  }
+}

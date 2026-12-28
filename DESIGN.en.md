@@ -7,7 +7,7 @@ Chinese source: [DESIGN.md](./DESIGN.md)
 - **Status:** Active; V1 remains `BLOCKED - NOT READY TO FREEZE`
 - **Last refreshed:** 2026-08-24
 - **Primary surfaces:** business scopes, service catalog, CMDB, deployment, Kubernetes
-- **Functional design:** [Global Functional Design](./docs/designs/BUSINESS_FUNCTIONAL_DESIGN.en.md)
+- **Functional design:** [Global Functional Design (Chinese source)](./docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md)
 - **Freeze decision:** [V1 Release Freeze Checklist](./docs/V1_RELEASE_CHECKLIST.md)
 - **Foundation:** [Pantheon Base Design](../pantheon-base/DESIGN.en.md)
 

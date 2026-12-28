@@ -1,0 +1,1245 @@
+Task packet check: 224 file(s), 723 error(s), 73 warning(s)
+
+[FAIL] docs/harness/tasks/2026-06-17-github-governance-followup.task.md
+  error: Invalid harness template "pantheon-opscustom". Expected one of: admin-platform, api-service, backend-service, cli-tool, data-pipeline, docs-governance, event-processor, infra-change, library, mobile-app, dashboard, ui-heavy-product, custom.
+  error: Invalid coverage dimension "security". Expected one of: behaviour, maintainability, architecture-fitness, runtime-quality, method-health.
+  error: Completion checklist is missing required item: Layer and boundary declared
+  error: Completion checklist is missing required item: Contract anchors read
+  error: Completion checklist is missing required item: Verification run or exception recorded
+  error: Completion checklist is missing required item: Evidence saved or summarized
+  error: Completion checklist is missing required item: Review completed
+  warning: Contract anchor does not exist: ../harness-engineering/docs/harness/VERIFICATION_EVIDENCE_SPEC.md
+  warning: Linked review file does not exist: .harness/evidence/2026-06-17-github-governance-followup/review.md
+
+[FAIL] docs/harness/tasks/2026-06-18-branch-hygiene-fallback.task.md
+  error: Invalid harness template "pantheon-opscustom". Expected one of: admin-platform, api-service, backend-service, cli-tool, data-pipeline, docs-governance, event-processor, infra-change, library, mobile-app, dashboard, ui-heavy-product, custom.
+  error: Completion checklist is missing required item: Layer and boundary declared
+  error: Completion checklist is missing required item: Contract anchors read
+  error: Completion checklist is missing required item: Verification run or exception recorded
+  error: Completion checklist is missing required item: Evidence saved or summarized
+  error: Completion checklist is missing required item: Review completed
+  warning: Linked review file does not exist: .harness/evidence/2026-06-18-branch-hygiene-fallback/review.md
+
+[FAIL] docs/harness/tasks/2026-06-18-branch-hygiene-slash-path-fix.task.md
+  error: Invalid harness template "pantheon-opscustom". Expected one of: admin-platform, api-service, backend-service, cli-tool, data-pipeline, docs-governance, event-processor, infra-change, library, mobile-app, dashboard, ui-heavy-product, custom.
+  error: Completion checklist is missing required item: Layer and boundary declared
+  error: Completion checklist is missing required item: Contract anchors read
+  error: Completion checklist is missing required item: Verification run or exception recorded
+  error: Completion checklist is missing required item: Evidence saved or summarized
+  error: Completion checklist is missing required item: Review completed
+  warning: Linked review file does not exist: .harness/evidence/2026-06-18-branch-hygiene-slash-path-fix/review.md
+
+[FAIL] docs/harness/tasks/2026-06-18-pr-branch-cleanup-automation.task.md
+  error: Invalid harness template "pantheon-opscustom". Expected one of: admin-platform, api-service, backend-service, cli-tool, data-pipeline, docs-governance, event-processor, infra-change, library, mobile-app, dashboard, ui-heavy-product, custom.
+  error: Invalid coverage dimension "security". Expected one of: behaviour, maintainability, architecture-fitness, runtime-quality, method-health.
+  error: Section "## Linkage" is missing required item: Plan References.
+  error: Completion checklist is missing required item: Layer and boundary declared
+  error: Completion checklist is missing required item: Contract anchors read
+  warning: Linked review file does not exist: .harness/evidence/2026-06-18-pr-branch-cleanup-automation/review.md
+
+[FAIL] docs/harness/tasks/2026-06-20-business-closure-permission-scope.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-06-21-business-deploy-state-guard.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-06-21-business-deploy-task-delete.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-06-21-business-deploy-task-main-flow-closeout.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-07-17-bizscope-error-key-canonicalization.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-07-17-business-design-docs-truthing.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-07-17-business-permission-gaps.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-07-17-cmdb-ssh-config-externalize.task.md
+  error: Missing required section "## Goal".
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  error: Completion checklist is missing required item: Verification run or exception recorded
+  error: Completion checklist is missing required item: Review completed
+  warning: Contract anchors should be listed as backticked file paths.
+  warning: Linked review file does not exist: .harness/evidence/2026-07-17-cmdb-ssh-config-externalize/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+
+[PASS] docs/harness/tasks/2026-07-29-sonar-ts-final.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-07-29-sonar-ts-final/review.md
+
+[PASS] docs/harness/tasks/2026-07-30-local-consolidation.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-07-30-local-consolidation/review.md
+
+[PASS] docs/harness/tasks/2026-08-02-sonarcloud-open-issues.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-02-sonarcloud-open-issues/review.md
+
+[PASS] docs/harness/tasks/2026-08-03-dependabot-pr-governance.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-03-dependabot-pr-governance/review.md
+
+[PASS] docs/harness/tasks/2026-08-03-sonarcloud-encoding-warning.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-03-sonarcloud-encoding-warning/review.md
+
+[PASS] docs/harness/tasks/2026-08-04-base-v0-10-0-release-candidate.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-04-base-v0-10-0-release-candidate/review.md
+
+[PASS] docs/harness/tasks/2026-08-05-base-v0-10-1-release.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-05-base-v0-10-1-release/review.md
+
+[PASS] docs/harness/tasks/2026-08-05-base-v0-10-2-visual-checker.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-05-base-v0-10-2-visual-checker/review.md
+
+[FAIL] docs/harness/tasks/2026-08-05-foundation-upgrade-base-v0-10-1.task.md
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-05-foundation-upgrade-base-v0-10-2.task.md
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[PASS] docs/harness/tasks/2026-08-06-generator-business-page-route.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-06-generator-business-page-route/review.md
+
+[FAIL] docs/harness/tasks/2026-08-07-foundation-upgrade-base-v0-10-3.task.md
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-08-foundation-upgrade-base-v0-10-5.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: Task ID.
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Evidence Directory.
+  error: Section "## Linkage" is missing required item: Review File.
+  error: Section "## Linkage" is missing required item: Plan References.
+
+[FAIL] docs/harness/tasks/2026-08-10-security-csrf-closeout.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-10-security-csrf-closeout/review.md
+
+[FAIL] docs/harness/tasks/2026-08-10-shared-csrf-release.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-10-shared-csrf-release/review.md
+
+[FAIL] docs/harness/tasks/2026-08-11-base-security-dependencies.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-11-base-security-dependencies/review.md
+
+[FAIL] docs/harness/tasks/2026-08-11-delivery-certification.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-11-delivery-certification/review.md
+
+[FAIL] docs/harness/tasks/2026-08-11-foundation-consumer-certification.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-11-foundation-consumer-certification/review.md
+
+[FAIL] docs/harness/tasks/2026-08-11-foundation-release-v0-10-12.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-11-foundation-release-v0-10-12/review.md
+
+[FAIL] docs/harness/tasks/2026-08-11-foundation-release-v0-10-13.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-11-foundation-release-v0-10-13/review.md
+
+[FAIL] docs/harness/tasks/2026-08-12-foundation-consumer-cleanup-overlay.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-12-foundation-consumer-cleanup-overlay/review.md
+
+[FAIL] docs/harness/tasks/2026-08-12-foundation-consumer-runtime-portability.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-12-foundation-consumer-runtime-portability/review.md
+
+[FAIL] docs/harness/tasks/2026-08-12-foundation-smoke-closure.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-12-foundation-smoke-closure/review.md
+
+[FAIL] docs/harness/tasks/2026-08-12-foundation-smoke-contract-closure.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-12-foundation-smoke-contract-closure/review.md
+
+[FAIL] docs/harness/tasks/2026-08-12-foundation-v0-10-14-clean-consumer.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-12-pr-auto-merge-push-trigger.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-12-pr-auto-merge-token.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-13-clean-base-business-overlay-rebuild.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Structural Scope" must include "- Affected Subgraph: <value>".
+  error: Section "## Structural Scope" must include "- Boundary Crossings: <value>".
+  error: Section "## Structural Scope" must include "- Risk Nodes: <value>".
+  error: Section "## Structural Scope" must include "- Graph Focus: <value>".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Evidence Directory.
+  error: Section "## Linkage" is missing required item: Review File.
+  error: Section "## Linkage" is missing required item: Plan References.
+
+[FAIL] docs/harness/tasks/2026-08-13-foundation-release-repo-snapshot.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Plan References.
+  warning: Linked review file does not exist: .harness/evidence/2026-08-13-foundation-release-repo-snapshot/review.md
+
+[PASS] docs/harness/tasks/2026-08-17-foundation-cross-repo-handoff-adoption.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-17-foundation-cross-repo-handoff-adoption/review.md
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-architecture-quality-gates.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-bizscope-datascope-ownership.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-business-versioned-migrations.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-cross-module-capability-boundaries.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-deploy-immutability-idempotency.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-foundation-hardening.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-k8s-release-reliability.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-resource-service-state-machines.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-17-ops-service-instance-foundation.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Expected Files": "### Create".
+  error: Missing required subsection under "## Expected Files": "### Modify".
+  error: Missing required subsection under "## Expected Files": "### Do Not Touch".
+
+[FAIL] docs/harness/tasks/2026-08-19-ops-v1-backlog-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-08-19-ops-v1-backlog-closeout/review.md
+
+[FAIL] docs/harness/tasks/2026-08-21-sonarcloud-remediation.task.md
+  error: Missing required section "## Evidence Required".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Review File.
+  warning: Contract anchor does not exist: .github/workflows/release-gate.yml
+  warning: Linked plan reference does not exist: .github/workflows/release-gate.yml
+
+[PASS] docs/harness/tasks/2026-08-31-base-operational-workbench-design.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-08-31-base-operational-workbench-design/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-08-31-base-operational-workbench-design/EXECUTION_QUEUE.md
+
+[FAIL] docs/harness/tasks/2026-08-31-ops-operational-workbench-design.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-08-31-ops-operational-workbench-design/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-08-31-ops-operational-workbench-design/EXECUTION_QUEUE.md
+
+[FAIL] docs/harness/tasks/2026-08-31-ops-v1-2-production-readiness-round2.task.md
+  error: Missing top-level heading in the form "# Task Packet: <task-name>".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+
+[FAIL] docs/harness/tasks/2026-09-01-ops-foundation-upgrade-v0-10-25.task.md
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Missing required subsection under "## Scope": "### Out".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Evidence Directory.
+  error: Section "## Linkage" is missing required item: Review File.
+  error: Section "## Linkage" is missing required item: Plan References.
+
+[PASS] docs/harness/tasks/2026-09-01-release-docs-reconciliation.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-09-01-release-docs-reconciliation/review.md
+
+[FAIL] docs/harness/tasks/2026-09-01-release-gate-sonar-cleanup.task.md
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".
+  error: Section "## Structural Scope" must include "- Affected Subgraph: <value>".
+  error: Section "## Structural Scope" must include "- Boundary Crossings: <value>".
+  error: Section "## Structural Scope" must include "- Risk Nodes: <value>".
+  error: Section "## Structural Scope" must include "- Graph Focus: <value>".
+  error: Section "## Linkage" is missing required item: OpenSpec Change.
+  error: Section "## Linkage" is missing required item: Evidence Directory.
+  error: Section "## Linkage" is missing required item: Review File.
+  error: Section "## Linkage" is missing required item: Plan References.
+
+[PASS] docs/harness/tasks/2026-09-01-sonar-duplication-reduction.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-09-01-sonar-duplication-reduction/review.md
+
+[PASS] docs/harness/tasks/2026-09-02-foundation-release-v0-10-26-and-ops-sync.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-09-02-foundation-release-v0-10-26-and-ops-sync/review.md
+
+[FAIL] docs/harness/tasks/2026-09-28-ops-delivery-readiness-gap-closure.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-09-28-ops-delivery-readiness-gap-closure/review.md
+
+[FAIL] docs/harness/tasks/2026-09-29-ops-ssrf-protection-integration.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-10-12-foundation-upgrade-base-v0-16-1.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-12-foundation-upgrade-base-v0-16-1/review.md
+
+[PASS] docs/harness/tasks/2026-10-27-foundation-upgrade-base-v0-17-6.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-27-foundation-upgrade-base-v0-17-6/review.md
+
+[PASS] docs/harness/tasks/2026-10-27-foundation-upgrade-base-v0-17-7.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-27-foundation-upgrade-base-v0-17-7/review.md
+
+[PASS] docs/harness/tasks/2026-10-29-foundation-upgrade-base-v0-18-1.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-29-foundation-upgrade-base-v0-18-1/review.md
+
+[PASS] docs/harness/tasks/2026-10-29-sonar-ci-analysis-restore.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-29-sonar-ci-analysis-restore/review.md
+
+[FAIL] docs/harness/tasks/2026-10-30-sonar-findings-remediation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-10-30-sonar-findings-remediation/review.md
+
+[PASS] docs/harness/tasks/2026-10-31-foundation-upgrade-base-v0-18-2.task.md
+  warning: Linked review file does not exist: .harness/evidence/2026-10-31-foundation-upgrade-base-v0-18-2/review.md
+
+[PASS] docs/harness/tasks/2026-10-31-frontend-follow-redirects-audit.task.md
+
+[FAIL] docs/harness/tasks/2026-11-07-base-v0186-consumption.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-07-base-v0186-consumption/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-07-base-v0186-consumption/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-07-ops-planned-task-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-13-base-v0187-consumption.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-13-base-v0187-consumption/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-13-base-v0187-consumption/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-14-ops-latest-foundation-and-plans.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-argocd-ownership-convergence.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-argocd-ownership-convergence/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-business-menu-m3c.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-business-menu-m3c/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-business-runtime-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-business-runtime-acceptance/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-extensions-live-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-extensions-live-acceptance/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-filedist-product-closure.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-filedist-product-closure/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-helm-capability-truth.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-helm-capability-truth/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-historical-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-historical-runtime.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-k8s-service-mutations.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-k8s-service-mutations/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-navigation-repair.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-navigation-repair/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-16-ops-navigation-repair/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-pilot-delivery.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-pilot-delivery/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-pilot-release-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-pilot-release-closeout/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-readiness-plan-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-readiness-plan-closeout/review.md
+  warning: Linked plan reference does not exist: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-service-catalog-usability.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-service-catalog-usability/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-service-deploy-integrity.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-service-deploy-integrity/review.md
+
+[FAIL] docs/harness/tasks/2026-11-16-ops-service-deploy-user-flow.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-16-ops-service-deploy-user-flow/review.md
+
+[FAIL] docs/harness/tasks/2026-11-17-ops-auto-merge-reconcile.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked review file does not exist: .harness/evidence/2026-11-17-ops-auto-merge-reconcile/review.md
+
+[FAIL] docs/harness/tasks/2026-11-17-ops-history-audit.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-19-ten-package-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-board-complete.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-business-permissions-and-task-visibility.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-core-business-tenant-isolation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-deploy-credential-ownership-and-ui.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-deploy-fixed-template-security.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-deploy-recovery-and-remote-execution.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-filedist-durable-lifecycle.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-k8s-client-lifecycle-and-config-safety.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-k8s-log-websocket-lifecycle.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-k8s-resource-authorization-and-mutations.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-review-baseline-and-decisions.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-review-delivery-and-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-review-docs-and-test-governance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-review-live-runtime-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-review-remediation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-20-ops-service-deploy-business-closure.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-24-ops-compose-credentials.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-24-ops-metrics-semantics.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-24-workflow-context-improvement.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-base-v0190-consumption.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-base-release-coordination.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-cmdb-asset-relation-views.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-credential-visibility-capability.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-install-assets-executor-consistency.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-residual-live-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-service-instance-deploy-entry.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-tenant-detail-route-binding.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-11-26-ops-backend-tests-database-services.task.md
+
+[FAIL] docs/harness/tasks/2026-11-27-base-v0191-consumption.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-27-ops-business-table-inventory.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-27-ops-business-table-prefix.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-27-ops-deploy-orchestration-workflow.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-27-ops-ingress-snapshot-collection.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-29-ops-deploy-remote-command-boundary.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-argocd-provider-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-async-task-status-presentation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-business-page-decomposition.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-cmdb-asset-lifecycle.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-observability-provider-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-release-candidate-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-sonarcloud-scan.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-02-deploy-wizard.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-03-deploy-workbench.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-04-deploy-secrets.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-05-deploy-template-validation.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-06-filedist-workflow.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-08-velero-core-ui.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-09-argocd-workspace.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-11-observability-editing.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-12-business-pagination.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-13-instance-environment.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-ux-16-capability-matrix.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-velero-schedule-sync.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-11-30-ops-velero-storage-location.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-07-ops-deploy-operator-workbench.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-07-ops-golden-path-closure.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md
+
+[FAIL] docs/harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero.task.md
+
+[PASS] docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md
+
+[FAIL] docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked plan reference does not exist: workspacedocs/ui-ux-overhaul-phase0/03-deploy-workflow-design.md;workspacedocs/ui-ux-overhaul-phase0/04-graphstage-technology-selection.md;workspacedocs/ui-ux-overhaul-phase0/07-decision-log.md
+
+[FAIL] docs/harness/tasks/2026-12-15-ops-task-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+  warning: Linked plan reference does not exist: workspacedocs/ui-ux-overhaul-phase0/04-graphstage-technology-selection.md;workspacedocs/ui-ux-overhaul-phase0/07-decision-log.md
+
+[PASS] docs/harness/tasks/2026-12-15-ops-v0242-foundation-consumption.task.md
+
+[FAIL] docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-16-ops-design-system-phase8.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-17-ops-live-runtime-verification-115.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-17-ops-ui-regression.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-17-ops-v0262-foundation-consume.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-18-ops-fresh-db-acceptance-115.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-01-review.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-02-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-02-backend.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-02-frontend.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-19-ops-cmdb-phase1.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-11-remote-access.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-12-webshell.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-13-file-manager.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-20-ops-cmdb-phase3-hardening.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-12-20-ops-v0265-foundation-consume.task.md
+
+[FAIL] docs/harness/tasks/2026-12-21-ops-cmdb-phase4-agent.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-21-ops-cmdb-phase4-schedule.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-cmdb-phase4-recording.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-cmdb-phase4-winrm.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-acceptance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p0-dependency-lifecycle.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p1-catalog-state.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p1-cmdb-bizscope.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p1-composition-root.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p1-settings-entry.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p2-k8s-decoupling.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p2-module-dependencies.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-mg-p3-governance-gates.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-22-ops-module-governance.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/2026-12-24-ops-governance-residual-closeout.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[PASS] docs/harness/tasks/2026-12-24-ops-v0266-foundation-consume.task.md
+
+[FAIL] docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md
+  error: Invalid primary layer "business/*". Use one repository-defined layer key, for example "app", "domain/auth", "service/api", "platform", or "method".
+
+[FAIL] docs/harness/tasks/k8s-recovery.task.md
+  error: Missing required section "## Goal".
+  error: Missing required section "## Primary Layer".
+  error: Missing required section "## Dependency Layers".
+  error: Missing required section "## Harness Profile".
+  error: Missing required section "## Contract Anchors".
+  error: Missing required section "## Scope".
+  error: Missing required section "## Expected Files".
+  error: Missing required section "## Implementation Notes".
+  error: Missing required section "## Verification Plan".
+  error: Missing required section "## Linkage".
+  error: Missing required section "## Evidence Required".
+  error: Missing required section "## Human Gates".
+  error: Missing required section "## Completion Checklist".

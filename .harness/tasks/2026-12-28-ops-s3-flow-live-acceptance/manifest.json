@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s3-flow-live-acceptance",
+  "title": "S3 FLOW-005～022 核心业务闭环真实环境验收",
+  "goal": "按维护者决定补齐 S3 FLOW-005～022：在隔离后端（本地 MySQL/Redis 临时库）+ 115 K8s/ArgoCD/Prometheus/Loki/Tempo 真实环境下验收 Deploy、主机监控、K8s、告警链路，修复验收发现的真实缺陷并登记产品缺口。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-27-ops-s3-flow-instance-asset",
+    "2026-12-27-ops-s3-flow-acceptance-env"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S3-FLOW-001-ENVIRONMENT.md",
+    "docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md",
+    ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "FLOW-005/006/015～020 Deploy 目标生成、预览、状态机、幂等/取消/超时、部分失败重试、回滚与回写验收。",
+      "FLOW-007/008 主机→BizScope→Service→Deploy→Observability 监控目标关联与探活闭环。",
+      "FLOW-009/010/011/012/013/014 K8s 接入、资源与服务归属、CMDB 可选集成、Argo CD 状态语义、异常场景、可观测性上下文。",
+      "FLOW-021/022 告警规则/事件生命周期、去重/静默/确认/恢复、日志与链路关联。",
+      "修复验收发现的真实缺陷（service stop/uninstall 自 stopped 状态转换）并补回归测试。",
+      "归档真实运行证据、验收矩阵与报告，更新任务索引/STATUS/ROADMAP/RC1 风险登记。"
+    ],
+    "out": [
+      "修改 pantheon-base（Base-first 安装漂移另由 base 分支 fix/install-docs-drift-20261228 处理）。",
+      "生产环境写操作；向 115 写入持久资源（临时 namespace/应用/数据全部清理）。",
+      "新增菜单/权限/迁移/i18n；重写 GraphStage/DAG 画布。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md",
+      ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/{commands.json,summary.md,review.md,acceptance-matrix.md,go-targeted-tests.log}",
+      ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/deploy-live/*",
+      ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/extra-runs/*",
+      "docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md"
+    ],
+    "modify": [
+      "backend/modules/business/service/state.go",
+      "backend/modules/business/service/service_test.go",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/STATUS.md",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-009-known-risks.md",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-012-admission-decision.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "所有 live 验收使用隔离临时库 pantheon_flow_* + 临时后端端口 + .env.local 凭据（不落盘明文）。",
+    "115 写操作仅限可清理临时 namespace/pantheon-accept 应用/临时库数据，验收后清理并核对。",
+    "不伪造通过：产品能力与流程要求存在差距时在验收矩阵与报告中显式登记 gap 与后续计划。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/flow-live-run.mjs .tmp/flow-live-obs observability,k8s,argocd",
+      "node .tmp/flow-live-run.mjs .tmp/flow-live-deploy2 deploy",
+      "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra deploy,alert",
+      "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra2 deploy --rebuild",
+      "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra4 hostflow,k8sneg",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/review.md"
+    ],
+    "runtimeEvidence": [
+      "observability-live-result.json / k8s-live-result.json / argocd-live-result.json（115 真实环境）",
+      "deploy-live/*（deploy-api 5 tests、deploy-pages 19 tests、deploy-acceptance 1 test 全部通过）",
+      "extra-runs/*（Deploy/告警/主机监控/K8s 归属与负向 live checks）",
+      "go-targeted-tests.log（state 回归与 K8s/告警/deploy 定向单测）"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "执行真实环境验收，发现真实缺陷时做最小修复并补回归测试；不伪造通过。",
+    "reviewerPosture": [
+      "核对每个 FLOW 有真实执行证据或显式 gap，未用单测/历史证据冒充当前候选真实环境。",
+      "核对发现缺陷的修复最小且带回归测试。",
+      "核对 115/本地测试数据清理，无凭据明文落盘。"
+    ]
+  },
+  "humanGates": [
+    "维护者在 intake 选择：S3 全部补齐 FLOW-005～022；WinRM 继续搁置并列入 RC1 排除；CMDB-018 冻结评审接受；RC1-010 无评审人保持未执行；RC1-012 保持 pending。"
+  ],
+  "acceptanceCriteria": [
+    "A1 FLOW-005～022 每项均有验收结论（PASS/Partial）与对应真实证据或显式 gap。",
+    "A2 验收发现的真实缺陷（stopped 状态无法 uninstall/rollback）已修复并有回归测试。",
+    "A3 115 临时 namespace/应用与本地临时库已清理，凭据未落盘。",
+    "A4 任务包/证据/评审通过聚焦校验，ROADMAP/STATUS/TASK_INDEX/RC1 风险登记同步更新。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/plan.md",
+      ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

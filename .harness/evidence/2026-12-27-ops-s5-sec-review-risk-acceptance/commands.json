@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-review-risk-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "npm run check:boundaries",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Boundary check strict: 0 findings, 0 baselined, 0 stale baselined, 0 unresolved repo roots, 0 warnings; review-by 2026-12-31; log archived as boundaries.log."
+    },
+    {
+      "command": "npm run check:security-patterns",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "FAILED with 29 fresh findings: GORM Raw 8 + GORM Exec 19 SQL pattern occurrences (triaged as parameterized/static SQL) + Hardcoded password 2 occurrences ($ADMIN_PASSWORD template placeholder, including local generated backend/.tmp/test-server.exe); baseline accepted 46 existing fingerprints, baseline intentionally unchanged pending security review; log archived as security-patterns.log."
+    },
+    {
+      "command": "npm run check:harness-permission-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Permission contract strict: 0 findings, 22 warnings, 0 scan warnings; log archived as permission-contract.log."
+    },
+    {
+      "command": "node scripts/harness/check-audit-coverage.mjs --root .. --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Workspace-root scan: 0 findings, 74 warnings, 0 scan warnings, 520 write routes (pantheon-base 145 + pantheon-ops 375); log archived as audit-coverage.log."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence strict check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Review strict check PASS."
+    }
+  ],
+  "knownGaps": [
+    "check:security-patterns fails with 29 fresh findings (8 Raw + 19 Exec parameterized/static SQL pattern hits outside baseline; 2 hardcoded-password template placeholder matches including local generated backend/.tmp/test-server.exe). Baseline intentionally unchanged pending security review.",
+    "Permission contract passes with 0 findings/22 advisory warnings; audit coverage passes with 0 findings/74 advisory warnings/520 write routes; semantic review and live OperationLog end-to-end pending.",
+    "No live SSH/K8s/ArgoCD/SMTP/Webhook/KMS/object-storage validation, no browser all-role 403 matrix, no dual-instance/trace/multi-instance lease verification; S3 set aside per maintainer instruction.",
+    "No independent read-only reviewer subagent available; implementer verification checklist recorded.",
+    "Formal maintainer risk acceptance/sign-off pending; this package does not replace maintainer sign-off."
+  ],
+  "completedAt": "2026-12-27",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/manifest.json"
+  }
+}

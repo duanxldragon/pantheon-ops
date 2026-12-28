@@ -185,15 +185,9 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	if s == nil || s.db == nil || s.hosts == nil {
 		return nil, errors.New("business.cmdb.history.unavailable")
 	}
-	category = strings.TrimSpace(category)
-	if !validCategory(category) {
-		return nil, ErrInvalidCategory
-	}
-	if limit <= 0 {
-		limit = defaultHistoryLimit
-	}
-	if limit > maxHistoryLimit {
-		limit = maxHistoryLimit
+	category, limit, err := normalizeHistoryListArgs(category, limit)
+	if err != nil {
+		return nil, err
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -205,17 +199,46 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	if target == nil || target.HostID == 0 {
 		return nil, errors.New("business.cmdb.host.notFound")
 	}
-	tenantID := target.TenantID
-	items := make([]sortableItem, 0, limit*2)
+	items, err := s.loadHistoryItems(ctx, target.TenantID, target.HostID, category, limit)
+	if err != nil {
+		return nil, err
+	}
+	sortHistoryItems(items)
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	result := make([]Item, 0, len(items))
+	for _, entry := range items {
+		result = append(result, entry.item)
+	}
+	return &ListResponse{Items: result}, nil
+}
+
+func normalizeHistoryListArgs(category string, limit int) (string, int, error) {
+	category = strings.TrimSpace(category)
+	if !validCategory(category) {
+		return "", 0, ErrInvalidCategory
+	}
+	if limit <= 0 {
+		limit = defaultHistoryLimit
+	}
+	if limit > maxHistoryLimit {
+		limit = maxHistoryLimit
+	}
+	return category, limit, nil
+}
+
+func (s *Service) loadHistoryItems(ctx context.Context, tenantID, hostID uint64, category string, limit int) ([]sortableItem, error) {
 	loaders := []struct {
 		category string
 		load     func() ([]sortableItem, error)
 	}{
-		{CategoryCommand, func() ([]sortableItem, error) { return s.commandHistoryItems(ctx, tenantID, target.HostID, limit) }},
-		{CategoryInspection, func() ([]sortableItem, error) { return s.inspectionHistoryItems(ctx, tenantID, target.HostID, limit) }},
-		{CategoryCollection, func() ([]sortableItem, error) { return s.collectionHistoryItems(ctx, tenantID, target.HostID, limit) }},
-		{CategoryRemote, func() ([]sortableItem, error) { return s.remoteHistoryItems(ctx, tenantID, target.HostID, limit) }},
+		{CategoryCommand, func() ([]sortableItem, error) { return s.commandHistoryItems(ctx, tenantID, hostID, limit) }},
+		{CategoryInspection, func() ([]sortableItem, error) { return s.inspectionHistoryItems(ctx, tenantID, hostID, limit) }},
+		{CategoryCollection, func() ([]sortableItem, error) { return s.collectionHistoryItems(ctx, tenantID, hostID, limit) }},
+		{CategoryRemote, func() ([]sortableItem, error) { return s.remoteHistoryItems(ctx, tenantID, hostID, limit) }},
 	}
+	items := make([]sortableItem, 0, limit*2)
 	for _, loader := range loaders {
 		if category != "" && category != loader.category {
 			continue
@@ -226,18 +249,14 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 		}
 		items = append(items, loaded...)
 	}
+	return items, nil
+}
+
+func sortHistoryItems(items []sortableItem) {
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].occurred.Equal(items[j].occurred) {
 			return items[i].item.ID > items[j].item.ID
 		}
 		return items[i].occurred.After(items[j].occurred)
 	})
-	if len(items) > limit {
-		items = items[:limit]
-	}
-	result := make([]Item, 0, len(items))
-	for _, entry := range items {
-		result = append(result, entry.item)
-	}
-	return &ListResponse{Items: result}, nil
 }
