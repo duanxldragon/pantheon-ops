@@ -987,11 +987,14 @@ const OperationLogList: React.FC = () => {
   );
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [query, setQuery] = useState<OperationLogQuery>(emptyQuery);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState<OperationLogQuery>(() => ({
+    ...emptyQuery,
+    keyword: (searchParams.get('keyword') ?? '').slice(0, 128),
+  }));
   const [detailVisible, setDetailVisible] = useState(false);
   const [currentLog, setCurrentLog] = useState<OperationLogRow | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedRowKeys, setSelectedRowKeys] = useState<CrossPageRowKey[]>([]);
 
   const loadData = useCallback(

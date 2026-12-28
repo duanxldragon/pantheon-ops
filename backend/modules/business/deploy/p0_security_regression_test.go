@@ -2,10 +2,13 @@ package deploy
 
 import (
 	"encoding/json"
+	"errors"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
+	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
 )
 
@@ -189,5 +192,22 @@ func TestCSVImportValidationRejectsDirtyBatchWithoutDBWrite(t *testing.T) {
 	}
 	if tplRes.Applied || tplRes.Failed == 0 || tplRes.Created != 0 {
 		t.Fatalf("expected cyclic template import to fail atomically, got %+v", tplRes)
+	}
+}
+
+func TestRollbackUnsupportedErrorMapsToConflict(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	failDeployTaskError(c, errors.New("business.deploy.task.rollbackNotSupported"), "business.deploy.task.rollbackFailed")
+	var body struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode response: %v %s", err, rec.Body.String())
+	}
+	if body.Code != 409 || body.Message != "business.deploy.task.rollbackNotSupported" {
+		t.Fatalf("rollbackNotSupported mapping = %d %q, want 409 specific key", body.Code, body.Message)
 	}
 }

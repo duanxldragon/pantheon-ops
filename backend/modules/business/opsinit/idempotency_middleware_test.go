@@ -94,6 +94,8 @@ func (s *fakeRedisServer) dispatchRESPCommand(conn net.Conn, args []string) {
 		s.handleSetCommand(conn, args)
 	case "DEL":
 		s.handleDelCommand(conn, args)
+	case "GET":
+		s.handleGetCommand(conn, args)
 	default:
 		_, _ = conn.Write([]byte(respOK))
 	}
@@ -124,6 +126,21 @@ func hasNXOption(options []string) bool {
 		}
 	}
 	return false
+}
+
+func (s *fakeRedisServer) handleGetCommand(conn net.Conn, args []string) {
+	if len(args) < 2 {
+		_, _ = conn.Write([]byte("-ERR syntax\r\n"))
+		return
+	}
+	s.mu.Lock()
+	value, ok := s.keys[args[1]]
+	s.mu.Unlock()
+	if !ok {
+		_, _ = conn.Write([]byte("$-1\r\n"))
+		return
+	}
+	_, _ = fmt.Fprintf(conn, "$%d\r\n%s\r\n", len(value), value)
 }
 
 func (s *fakeRedisServer) handleDelCommand(conn net.Conn, args []string) {
@@ -177,6 +194,7 @@ func TestIdempotencyMiddlewareTenantIsolationDuplicateAndFailureRelease(t *testi
 	rdb, _ := startFakeRedis(t)
 
 	shouldFail := false
+	handlerCalls := 0
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		if tid, err := strconv.ParseUint(c.GetHeader("X-Test-Tenant"), 10, 64); err == nil && tid > 0 {
@@ -189,6 +207,7 @@ func TestIdempotencyMiddlewareTenantIsolationDuplicateAndFailureRelease(t *testi
 	})
 	router.Use(NewIdempotencyMiddleware(rdb).Handle())
 	router.POST("/api/v1/business/deploy/tasks/:id/start", func(c *gin.Context) {
+		handlerCalls++
 		if shouldFail {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "boom"})
 			return
@@ -207,14 +226,24 @@ func TestIdempotencyMiddlewareTenantIsolationDuplicateAndFailureRelease(t *testi
 	}
 
 	// 1. First request in tenant 11 succeeds.
-	if rec := doReq("11", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared"); rec.Code != http.StatusOK {
-		t.Fatalf("tenant 11 first request failed: %d %s", rec.Code, rec.Body.String())
+	first := doReq("11", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared")
+	if first.Code != http.StatusOK {
+		t.Fatalf("tenant 11 first request failed: %d %s", first.Code, first.Body.String())
+	}
+	if handlerCalls != 1 {
+		t.Fatalf("expected handler called once, got %d", handlerCalls)
 	}
 
-	// 2. Duplicate request with same tenant/user/method/path/key returns 409 conflict.
+	// 2. Duplicate request with same tenant/user/method/path/key replays the cached response without re-running the handler.
 	dup := doReq("11", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared")
-	if dup.Code != http.StatusConflict {
-		t.Fatalf("expected 409 for duplicate key, got %d: %s", dup.Code, dup.Body.String())
+	if dup.Code != http.StatusOK || dup.Body.String() != first.Body.String() {
+		t.Fatalf("expected replayed 200 response, got %d: %s (first %s)", dup.Code, dup.Body.String(), first.Body.String())
+	}
+	if dup.Header().Get("X-Idempotency-Replayed") != "true" {
+		t.Fatalf("expected replay marker header, got %q", dup.Header().Get("X-Idempotency-Replayed"))
+	}
+	if handlerCalls != 1 {
+		t.Fatalf("duplicate replay must not re-run handler, calls=%d", handlerCalls)
 	}
 
 	// 3. Different tenant with same key succeeds (cross-tenant isolation).

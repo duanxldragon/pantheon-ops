@@ -300,5 +300,8 @@
   "business.k8s.rbac.openDriftsTab": "미확인 드리프트 보기 ({{count}})",
   "business.k8s.workload.status.degraded": "저하됨",
   "business.k8s.workload.status.not_ready": "미준비",
-  "business.k8s.workload.status.failed": "실패"
+  "business.k8s.workload.status.failed": "실패",
+  "business.k8s.observability.openMetrics": "메트릭 보기",
+  "business.k8s.observability.openLogs": "로그 보기",
+  "business.k8s.observability.openTraces": "트레이스 보기"
 }

@@ -136,5 +136,7 @@
   "business.observability.monitoring.linkedInstanceBanner": "서비스 인스턴스 #{{id}} ({{name}})에 연결된 모니터링 데이터를 표시 중",
   "business.observability.monitoring.backToInstance": "서비스 인스턴스로 돌아가기",
   "business.observability.monitoring.clearInstanceFilter": "전체 대상 표시",
-  "business.observability.monitoring.instanceTargetEmpty": "현재 서비스 인스턴스의 호스트에 등록된 모니터링 수집 대상이 아직 없습니다"
+  "business.observability.monitoring.instanceTargetEmpty": "현재 서비스 인스턴스의 호스트에 등록된 모니터링 수집 대상이 아직 없습니다",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "배포 작업 보기",
+  "business.observability.alertCenter.eventDetail.openAudit": "감사 로그 보기"
 }

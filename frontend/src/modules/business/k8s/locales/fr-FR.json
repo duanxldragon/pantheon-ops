@@ -300,5 +300,8 @@
   "business.k8s.rbac.openDriftsTab": "Inspecter les dérives ouvertes ({{count}})",
   "business.k8s.workload.status.degraded": "Dégradé",
   "business.k8s.workload.status.not_ready": "Non prêt",
-  "business.k8s.workload.status.failed": "En échec"
+  "business.k8s.workload.status.failed": "En échec",
+  "business.k8s.observability.openMetrics": "Voir les métriques",
+  "business.k8s.observability.openLogs": "Voir les journaux",
+  "business.k8s.observability.openTraces": "Voir les traces"
 }

@@ -136,5 +136,7 @@
   "business.observability.monitoring.linkedInstanceBanner": "Viewing monitoring context for service instance #{{id}} ({{name}})",
   "business.observability.monitoring.backToInstance": "Back to Service Instance",
   "business.observability.monitoring.clearInstanceFilter": "Show All Targets",
-  "business.observability.monitoring.instanceTargetEmpty": "No monitoring scrape target is registered for this service instance's host yet"
+  "business.observability.monitoring.instanceTargetEmpty": "No monitoring scrape target is registered for this service instance's host yet",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "View deploy tasks",
+  "business.observability.alertCenter.eventDetail.openAudit": "View audit log"
 }

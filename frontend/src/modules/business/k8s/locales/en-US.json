@@ -300,5 +300,8 @@
   "business.k8s.rbac.openDriftsTab": "Inspect Open Drifts ({{count}})",
   "business.k8s.workload.status.degraded": "Degraded",
   "business.k8s.workload.status.not_ready": "Not Ready",
-  "business.k8s.workload.status.failed": "Failed"
+  "business.k8s.workload.status.failed": "Failed",
+  "business.k8s.observability.openMetrics": "View metrics",
+  "business.k8s.observability.openLogs": "View logs",
+  "business.k8s.observability.openTraces": "View traces"
 }

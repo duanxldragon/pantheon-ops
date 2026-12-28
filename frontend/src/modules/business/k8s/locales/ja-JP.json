@@ -300,5 +300,8 @@
   "business.k8s.rbac.openDriftsTab": "未確認ドリフトを表示 ({{count}})",
   "business.k8s.workload.status.degraded": "劣化",
   "business.k8s.workload.status.not_ready": "未準備",
-  "business.k8s.workload.status.failed": "失敗"
+  "business.k8s.workload.status.failed": "失敗",
+  "business.k8s.observability.openMetrics": "メトリクスを表示",
+  "business.k8s.observability.openLogs": "ログを表示",
+  "business.k8s.observability.openTraces": "トレースを表示"
 }
