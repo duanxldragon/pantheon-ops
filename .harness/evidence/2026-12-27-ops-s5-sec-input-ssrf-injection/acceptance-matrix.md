@@ -1,0 +1,26 @@
+# S5 SEC-007 验收矩阵（2026-12-27-ops-s5-sec-input-ssrf-injection）
+
+- 基线：pantheon-ops main 07d54fdb21672386c6244dd24d250cd514eddc7f；pantheon-base-v0.26.8（1bbf57854b89941bfa7178285e05b07423743adb）
+- 本轮真实验收：
+  1. 定向 Go 测试覆盖 15 包：cmdb 76.8s、cmdb/host 26.4s、cmdb/batch 23.3s、cmdb/script 3.9s、cmdb/schedule 4.1s、deploy 92.9s、observability 27.6s、cicd/argocd 5.8s、filedist 6.9s、modulegovernance 1.4s、service 34.1s 全部 PASS；cmdb/command、bizscope、k8s/cluster、k8s/rbac 该 pattern 无匹配测试（no tests to run，仍 PASS）（go-test-input-ssrf.log）。
+  2. 未修改产品代码、权限键或共享契约；未连接真实外部 HTTP/K8s/ArgoCD/SMTP/Webhook 服务（显式 gap）。
+
+| 验收点                        | 要求                                                                                               | 实测结果                                                                                                                                                                                                                                                                                                              | 证据                   | 缺口/后续                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------- |
+| CMDB 输入与目标校验           | 主机创建/更新与导入校验、系统信息解析拒绝、WinRM 凭据解析拒绝、歧义目标选择拒绝、HostKey 回调验证  | TestHostCreateUpdateValidation、TestHostImportPreviewAndValidation、TestParseHostImportRows、TestParseSystemInfoOutputRejects、TestResolveWinRMCredentialRejects、TestTargetSelectionCanonicalIPRejectsAmbiguousAddress、TestHostKeyCallbackRejects/Accept、TestCollectHostKeyCallback PASS（cmdb 76.8s, host 26.4s） | go-test-input-ssrf.log | 真实主机采集与 WinRM 目标未执行                                |
+| CMDB 批量/脚本/定时校验       | 批量输入错误拒绝、巡检输入校验、脚本定义/模板参数渲染与上限、cron 语法/时区/DST                    | TestBatchHandlerInputErrors、TestRunInspectionsValidatesInput、TestValidateDefinition*、TestRenderTemplate*、TestParseCron*、TestCronNext*、TestSchedulePreviewAndRequestValidation PASS（batch 23.3s, script 3.9s, schedule 4.1s）                                                                                   | go-test-input-ssrf.log | cmdb/command 该 pattern 无匹配测试；相关命令执行校验见 SEC-004 |
+| Deploy 模板/来源/配置安全     | 固定模板注入/路径/卸载根/版本/元数据拒绝；来源 URL scheme 与 shell 注入拒绝；步骤配置/DAG 循环拒绝 | TestFixedTemplate*、TestValidateDeploySourceURLSchemeAndInjection、TestDeploySourceFetchRejectsShellInjection、TestBuildTemplateAggregate*、TestBuildExecutionSnapshotRejectsCycle、TestResolveTemplateStepRejectsMalformedConfigWithStepCode PASS（deploy 92.9s）                                                    | go-test-input-ssrf.log | 真实 Git/制品来源外部连接未执行                                |
+| Observability 外部调用与输入  | 数据源/查询/告警规则校验；Webhook 体大小/事件拒绝；邮箱 CRLF 与私网 SMTP 拒绝；错误消息脱敏        | pattern-matched Datasource/LogQuery/QueryRecipe/QueryPermit/QueryPrivacy/QueryWorkspace/QueryResponse/AlertRuleRejects/Webhook/ReadWebhookBodyLimit/EmailRejects/SMTP/ServerTLS/SanitizeErrorMessage PASS（observability 27.6s）                                                                                      | go-test-input-ssrf.log | 真实数据源/SMTP/Webhook 接收端未连接                           |
+| ArgoCD Webhook 与事件         | ArgoCD 加密/同步拒绝/外部事件拒绝                                                                  | pattern-matched ArgoCDEncryption/SyncRejection/ProcessArgoCDEventRejects PASS（cicd/argocd 5.8s）                                                                                                                                                                                                                     | go-test-input-ssrf.log | 真实 ArgoCD 实例未连接                                         |
+| FileDist 路径与分发           | 本地存储路径规范化、上传文件名清洗、路径越界拒绝、分发授权拒绝与错误消息脱敏                       | pattern-matched NormalizeLocalStoragePath/SanitizeUploadFileName/UploadPathStays*/AuthorizedDistributionRejects* /SanitizeErrorMessage PASS（filedist 6.9s）                                                                                                                                                          | go-test-input-ssrf.log | 真实 S3/SFTP 存储未连接                                        |
+| Service/K8s/Module Governance | Service 实例更新与状态事务非法转换拒绝；K8s/Module Governance 输入校验                             | TestServiceInstanceUpdateRejects、TestStateTransactionRejects PASS（service 34.1s）；modulegovernance 1.4s PASS；bizscope、k8s/cluster、k8s/rbac 该 pattern 无匹配测试                                                                                                                                                | go-test-input-ssrf.log | K8s 真实 API 交互与部分输入校验矩阵未在 pattern 内执行         |
+
+## 显式 gap / 开放 finding
+
+1. 未连接真实 HTTP/Git/制品/K8s/ArgoCD/SMTP/Webhook 外部服务，未做全量 SSRF/DNS rebinding 专项实测。
+2. cmdb/command、bizscope、k8s/cluster、k8s/rbac 该 pattern 无匹配测试（部分由其他切片覆盖）。
+3. 无独立只读评审子代理可用，采用实现代理验收自查并记录 review gap。
+
+## 结论
+
+SEC-007 输入与外部调用安全定向测试通过（15 包中 11 包执行测试、4 包该 pattern 无匹配测试）；保留真实外部服务、全量 SSRF 与独立评审 gap，未发现新 P0/P1。

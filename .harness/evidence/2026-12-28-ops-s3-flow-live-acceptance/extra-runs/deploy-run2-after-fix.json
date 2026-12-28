@@ -1,0 +1,168 @@
+{
+  "startedAt": "2026-12-28T08:39:53.530Z",
+  "groups": [
+    "deploy"
+  ],
+  "checks": [
+    {
+      "scopeOk": true,
+      "host1Ok": true,
+      "host2Ok": true,
+      "name": "deploy.seed"
+    },
+    {
+      "app": true,
+      "svc": true,
+      "instance": true,
+      "pkg": true,
+      "pkgNoUninstall": true,
+      "name": "deploy.catalog.seed"
+    },
+    {
+      "ok": true,
+      "intentId": "deploy:1",
+      "targetCount": 1,
+      "changeKind": "added",
+      "riskKeyCount": 2,
+      "rollbackAvailable": false,
+      "planSteps": 1,
+      "code": 200,
+      "message": "success",
+      "name": "deploy.preview.snapshot"
+    },
+    {
+      "ok": true,
+      "hostUpdated": true,
+      "staleRejected": true,
+      "code": 409,
+      "message": "business.deploy.preview.conflict",
+      "name": "deploy.preview.driftConflict"
+    },
+    {
+      "ok": true,
+      "status": "running",
+      "code": 200,
+      "message": "success",
+      "name": "deploy.start.accepted"
+    },
+    {
+      "ok": false,
+      "code": 409,
+      "message": "common.idempotency_conflict",
+      "name": "deploy.start.idempotentReplay"
+    },
+    {
+      "ok": true,
+      "code": 409,
+      "message": "business.deploy.task.alreadyRunning",
+      "name": "deploy.start.duplicateRejected"
+    },
+    {
+      "ok": true,
+      "status": "running",
+      "hostStatus": "running",
+      "hasExecutionVersion": true,
+      "name": "deploy.running.state"
+    },
+    {
+      "ok": true,
+      "reportOk": true,
+      "status": "success",
+      "successCount": 1,
+      "name": "deploy.state.success"
+    },
+    {
+      "ok": true,
+      "observedState": "stopped",
+      "desiredState": "stopped",
+      "healthState": "unknown",
+      "currentVersion": "1.0.0",
+      "desiredVersion": "1.0.0",
+      "lifecycleVersion": 2,
+      "name": "deploy.writeback.instance"
+    },
+    {
+      "ok": true,
+      "hostname": "flow-extra-1798447241732-host1",
+      "installedComponents": 1,
+      "ipPreserved": true,
+      "name": "deploy.writeback.host"
+    },
+    {
+      "ok": true,
+      "taskId": 2,
+      "action": "uninstall",
+      "rollbackTaskId": 1,
+      "sourceTaskId": 1,
+      "status": "draft",
+      "code": 200,
+      "message": "success",
+      "name": "deploy.rollback.create"
+    },
+    {
+      "ok": true,
+      "previewOk": true,
+      "startOk": true,
+      "reportOk": true,
+      "taskStatus": "success",
+      "instanceDesiredState": "retired",
+      "instanceObservedState": "retired",
+      "instanceCurrentVersion": "1.0.0",
+      "name": "deploy.rollback.executed"
+    },
+    {
+      "ok": true,
+      "code": 500,
+      "message": "business.deploy.task.rollbackFailed",
+      "name": "deploy.rollback.unsupportedRejected"
+    },
+    {
+      "ok": true,
+      "startOk": true,
+      "report1Ok": true,
+      "report2Ok": true,
+      "taskStatus": "failed",
+      "successCount": 1,
+      "hostStatuses": [
+        {
+          "hostId": 1,
+          "status": "success"
+        },
+        {
+          "hostId": 2,
+          "status": "failed"
+        }
+      ],
+      "name": "deploy.partialFailure"
+    },
+    {
+      "ok": true,
+      "retryOk": true,
+      "retryCode": 200,
+      "retryMessage": "success",
+      "taskStatus": "running",
+      "host1Status": "success",
+      "host2Status": "running",
+      "name": "deploy.retry.onlyFailedHost"
+    },
+    {
+      "ok": true,
+      "reportOk": true,
+      "taskStatus": "success",
+      "successCount": 2,
+      "name": "deploy.retry.completed"
+    },
+    {
+      "ok": true,
+      "startOk": true,
+      "cancelOk": true,
+      "cancelCode": 200,
+      "cancelMessage": "success",
+      "taskStatus": "canceled",
+      "hostStatus": "skipped",
+      "name": "deploy.cancel"
+    }
+  ],
+  "cleanup": {},
+  "finishedAt": "2026-12-28T08:40:47.742Z"
+}

@@ -1,0 +1,262 @@
+{
+  "startedAt": "2026-12-27T12:38:03.510Z",
+  "checks": [
+    {
+      "name": "boot-default-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all-8-visible-default-enabled",
+      "ok": true,
+      "detail": "count=8"
+    },
+    {
+      "name": "disable-business.bizscope-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.bizscope\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:38:57.1285817+08:00\"}"
+    },
+    {
+      "name": "disable-business.cicd-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.cicd\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:38:57.1783937+08:00\"}"
+    },
+    {
+      "name": "disable-business.filedist-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.filedist\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:38:57.2264822+08:00\"}"
+    },
+    {
+      "name": "disable-business.k8s-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.k8s\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:38:57.2783071+08:00\"}"
+    },
+    {
+      "name": "disable-business.observability-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:38:57.333588+08:00\"}"
+    },
+    {
+      "name": "boot-all-optional-disabled-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "disabled-business.bizscope-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\"}"
+    },
+    {
+      "name": "disabled-business.bizscope-plan-excluded",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.filedist\",\"business.k8s\",\"business.observability\"]"
+    },
+    {
+      "name": "disabled-business.bizscope-api-404",
+      "ok": true,
+      "detail": "http=404 code=undefined"
+    },
+    {
+      "name": "disabled-business.cicd-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\"}"
+    },
+    {
+      "name": "disabled-business.cicd-plan-excluded",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.filedist\",\"business.k8s\",\"business.observability\"]"
+    },
+    {
+      "name": "disabled-business.cicd-api-404",
+      "ok": true,
+      "detail": "http=404 code=undefined"
+    },
+    {
+      "name": "disabled-business.filedist-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\"}"
+    },
+    {
+      "name": "disabled-business.filedist-plan-excluded",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.filedist\",\"business.k8s\",\"business.observability\"]"
+    },
+    {
+      "name": "disabled-business.filedist-api-404",
+      "ok": true,
+      "detail": "http=404 code=undefined"
+    },
+    {
+      "name": "disabled-business.k8s-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\"}"
+    },
+    {
+      "name": "disabled-business.k8s-plan-excluded",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.filedist\",\"business.k8s\",\"business.observability\"]"
+    },
+    {
+      "name": "disabled-business.k8s-api-404",
+      "ok": true,
+      "detail": "http=404 code=undefined"
+    },
+    {
+      "name": "disabled-business.observability-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\"}"
+    },
+    {
+      "name": "disabled-business.observability-plan-excluded",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.filedist\",\"business.k8s\",\"business.observability\"]"
+    },
+    {
+      "name": "disabled-business.observability-api-404",
+      "ok": true,
+      "detail": "http=404 code=undefined"
+    },
+    {
+      "name": "core-modules-stay-active",
+      "ok": true,
+      "detail": "[[\"business.cmdb\",\"active\"],[\"business.deploy\",\"active\"],[\"business.service\",\"active\"]]"
+    },
+    {
+      "name": "core-cmdb-api-available",
+      "ok": true,
+      "detail": "code=200"
+    },
+    {
+      "name": "disabled-modules-menu-hidden",
+      "ok": true,
+      "detail": "leaked="
+    },
+    {
+      "name": "disabled-modules-background-tasks-absent",
+      "ok": true,
+      "detail": "[[\"cmdb-recording-retention\",\"business.cmdb\",true],[\"cmdb-schedule-scheduler\",\"business.cmdb\",true],[\"cmdb-webshell-sessions\",\"business.cmdb\",true],[\"deploy-queue-reconciler\",\"business.deploy\",true]]"
+    },
+    {
+      "name": "disabled-rows-no-error",
+      "ok": true,
+      "detail": "[[\"business.bizscope\",\"\"],[\"business.cicd\",\"\"],[\"business.filedist\",\"\"],[\"business.k8s\",\"\"],[\"business.observability\",\"\"]]"
+    },
+    {
+      "name": "enable-business.bizscope-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.bizscope\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:39:17.2303505+08:00\"}"
+    },
+    {
+      "name": "enable-business.cicd-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.cicd\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:39:17.3234933+08:00\"}"
+    },
+    {
+      "name": "enable-business.filedist-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.filedist\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:39:17.3990399+08:00\"}"
+    },
+    {
+      "name": "enable-business.k8s-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.k8s\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:39:17.4719443+08:00\"}"
+    },
+    {
+      "name": "enable-business.observability-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:39:17.5407607+08:00\"}"
+    },
+    {
+      "name": "boot-all-optional-reenabled-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reenabled-business.bizscope-active",
+      "ok": true,
+      "detail": "{\"d\":\"enabled\",\"r\":\"active\"}"
+    },
+    {
+      "name": "reenabled-business.bizscope-plan-included",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-business.bizscope-api-available",
+      "ok": true,
+      "detail": "http=200 code=200"
+    },
+    {
+      "name": "reenabled-business.cicd-active",
+      "ok": true,
+      "detail": "{\"d\":\"enabled\",\"r\":\"active\"}"
+    },
+    {
+      "name": "reenabled-business.cicd-plan-included",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-business.cicd-api-available",
+      "ok": true,
+      "detail": "http=200 code=200"
+    },
+    {
+      "name": "reenabled-business.filedist-active",
+      "ok": true,
+      "detail": "{\"d\":\"enabled\",\"r\":\"active\"}"
+    },
+    {
+      "name": "reenabled-business.filedist-plan-included",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-business.filedist-api-available",
+      "ok": true,
+      "detail": "http=200 code=200"
+    },
+    {
+      "name": "reenabled-business.k8s-active",
+      "ok": true,
+      "detail": "{\"d\":\"enabled\",\"r\":\"active\"}"
+    },
+    {
+      "name": "reenabled-business.k8s-plan-included",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-business.k8s-api-available",
+      "ok": true,
+      "detail": "http=200 code=200"
+    },
+    {
+      "name": "reenabled-business.observability-active",
+      "ok": true,
+      "detail": "{\"d\":\"enabled\",\"r\":\"active\"}"
+    },
+    {
+      "name": "reenabled-business.observability-plan-included",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-business.observability-api-available",
+      "ok": true,
+      "detail": "http=200 code=200"
+    },
+    {
+      "name": "reenabled-background-tasks-registered-once",
+      "ok": true,
+      "detail": "[\"argocd-reconciler\",\"cmdb-recording-retention\",\"cmdb-schedule-scheduler\",\"cmdb-webshell-sessions\",\"deploy-queue-reconciler\",\"filedist-runtime\",\"k8s-backup-reconciler\",\"k8s-rbac-sync\",\"k8s-sync-center\",\"observability-alert-evaluator\"]"
+    },
+    {
+      "name": "reenabled-modules-menu-restored",
+      "ok": true,
+      "detail": "menuCount=65"
+    }
+  ],
+  "finishedAt": "2026-12-27T12:39:48.126Z",
+  "ok": true
+}

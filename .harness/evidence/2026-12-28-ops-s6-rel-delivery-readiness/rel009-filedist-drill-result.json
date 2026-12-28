@@ -1,0 +1,13 @@
+{
+  "runId": "s6-filedist-local-20261228012845",
+  "startedAt": "2026-12-28T01:28:45.760Z",
+  "files": 3,
+  "totalBytes": 263202,
+  "backupMs": 31,
+  "restoreMs": 17,
+  "backupDiffs": [],
+  "restoreDiffs": [],
+  "tamperDetected": true,
+  "verdict": "PASS",
+  "finishedAt": "2026-12-28T01:28:46.015Z"
+}

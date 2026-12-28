@@ -1,0 +1,61 @@
+{
+  "note": "Local development database sizing snapshot; not a production capacity measurement.",
+  "runId": "g3-sizing-20261228_013030",
+  "capturedAt": "2026-12-28T01:30:30.6459521Z",
+  "database": "pantheon_ops",
+  "tableCount": 117,
+  "totalRows": 7082,
+  "inScopeRows": 3859,
+  "topTablesByRows": [
+    {
+      "name": "system_log_oper",
+      "rows": 2811,
+      "inScope": false
+    },
+    {
+      "name": "system_i18n",
+      "rows": 2279,
+      "inScope": false
+    },
+    {
+      "name": "system_log_login",
+      "rows": 313,
+      "inScope": false
+    },
+    {
+      "name": "system_menu",
+      "rows": 306,
+      "inScope": false
+    },
+    {
+      "name": "system_role_permission",
+      "rows": 280,
+      "inScope": false
+    },
+    {
+      "name": "system_user_session",
+      "rows": 273,
+      "inScope": false
+    },
+    {
+      "name": "biz_cmdb_host_remote_event",
+      "rows": 153,
+      "inScope": false
+    },
+    {
+      "name": "biz_cmdb_host",
+      "rows": 127,
+      "inScope": false
+    },
+    {
+      "name": "biz_cmdb_host_command_execution",
+      "rows": 80,
+      "inScope": false
+    },
+    {
+      "name": "system_role_menu",
+      "rows": 73,
+      "inScope": false
+    }
+  ]
+}

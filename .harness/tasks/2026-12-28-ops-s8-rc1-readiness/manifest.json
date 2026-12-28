@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s8-rc1-readiness",
+  "title": "S8 RC1-001～012 试点准备与准入材料",
+  "goal": "按路线图 S8 产出 RC1 范围冻结草案、环境矩阵、安装/运维/安全/升级恢复文档核对索引、自动化测试总报告、真实环境验收汇总、已知风险登记、独立评审材料包、候选构建校验值与准入结论（blocked/pending），不伪造独立评审或维护者签署。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-26-ops-s0-baseline-audit",
+    "2026-12-26-ops-s1-architecture-audit",
+    "2026-12-27-ops-s2-cmdb-acceptance",
+    "2026-12-27-ops-s3-flow-instance-asset",
+    "2026-12-27-ops-s4-module-governance-runtime",
+    "2026-12-27-ops-s5-sec-review-risk-acceptance",
+    "2026-12-28-ops-s6-rel-delivery-readiness",
+    "2026-12-28-ops-s7-ux-workbench-convergence"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "foundation-release.lock.json",
+    ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "产出 RC1-001 功能范围冻结草案、RC1-002 环境矩阵、RC1-003～006 文档核对/索引与缺口、RC1-007 自动化测试总报告、RC1-008 真实环境验收汇总、RC1-009 已知风险登记、RC1-010 独立评审材料包、RC1-011 候选构建清单与校验值、RC1-012 准入结论（blocked/pending）。",
+      "只读复用 S0～S7 证据、live acceptance、现有文档与门禁结果，运行文档静态核对、候选事实/构建校验值归档；不修改产品代码/API/DB/权限/菜单/i18n/Base。",
+      "显式登记未满足的 RC1 准入条件（S3 搁置、治理 P1、安全模式 29 fresh findings、Base 安装漂移、独立评审缺失、维护者未签署、真实生产规模/环境验证缺口）。"
+    ],
+    "out": [
+      "修改产品代码、API、数据库、权限码、菜单、i18n、共享契约、Base、系统域、锁文件、已发布迁移或历史归档 evidence。",
+      "执行生产部署、生产库操作/备份恢复、对外发布，或伪造独立评审结论/维护者签署/RC1 准入通过。",
+      "替代 S3 FLOW-005～022、S6 生产规模环境验收或 S7 实现任务。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{commands.json,summary.md,review.md,acceptance-matrix.md}",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{rc1-001-scope-freeze.md,rc1-002-environment-matrix.md,rc1-003-install-init-docs.md,rc1-004-runbook-audit.md,rc1-005-security-permission-audit.md,rc1-006-upgrade-recovery-audit.md}",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{rc1-007-test-summary.md,rc1-008-real-env-summary.md,rc1-009-known-risks.md,rc1-010-independent-review-package.md,rc1-011-candidate-build.json,rc1-011-candidate-facts.log,rc1-012-admission-decision.md}",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{rc1-003-006-docs-audit.log,rc1-003-install-config-check.log,rc1-docs-audit.json}",
+      "docs/reviews/roadmap-2026-12/S8-RC1-READINESS.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ],
+    "runtimeEvidence": [
+      "文档静态核对：rc1-003-install-config-check.log 30/30 PASS；rc1-003-006-docs-audit.log 66/66 anchors PASS。",
+      "候选事实与校验值：rc1-011-candidate-build.json / rc1-011-candidate-facts.log（本地构建产物哈希；工作树未提交/非发布 tag）。",
+      "汇总来源：S0～S7 证据、2026-12-03 live acceptance、S5 risk register、S7 verify-slice（服务切片）结果。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/",
+    "reviewPath": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "汇总 RC1 准备度材料并如实记录开放阻断项；不改产品代码/Base，不把历史或本地验证扩大为生产/候选全量验收，不伪造评审或签署。",
+    "reviewerPosture": [
+      "核对 RC1-001～012 每项产出与证据一致；RC1-012 必须保持 blocked/pending，除非所有 P1、独立评审与维护者签署均有证据。",
+      "核对未修改产品代码/Base/系统域/锁文件/已发布迁移/历史证据；凭据未打印/落盘；风险登记含级别/影响/规避/负责人/计划版本。"
+    ]
+  },
+  "humanGates": [
+    "维护者确认 RC1-001 范围冻结与试点环境矩阵（含 S3 FLOW-005～022 搁置项的纳入/排除决策与 WinRM/CMDB-018 签署）。",
+    "安全评审处理 S5 R-01 29 fresh findings 并完成风险接受签署（R-08）；关闭或书面接受 R-02～R-07。",
+    "维护者关闭/书面接受 S0/S1 P1 治理项（含 Base main 分支保护 BASE-M-006 与 ARCH-F-01/02）；Base-first 修复 S6 F1 安装清单漂移并同步 foundation release。",
+    "指定独立评审人执行 RC1-010 独立代码与架构评审并归档结论；从冻结提交/tag 干净构建最终 RC1 候选并记录校验值。",
+    "维护者执行 RC1-012 准入签署；在此之前 RC1 不得标记为已通过/可发布。"
+  ],
+  "acceptanceCriteria": [
+    "A1 RC1-001～012 均有对应产出与证据；文档/环境/风险/测试/真实环境/独立评审材料/候选构建/准入决策完整。",
+    "A2 RC1-012 明确为 blocked/pending，逐条列出未满足的准入条件；不伪造 P1 关闭、安全门禁通过、独立评审或维护者签署。",
+    "A3 未修改产品代码/API/DB/权限/菜单/i18n/Base/系统域/锁文件/已发布迁移/历史证据；凭据未泄露。",
+    "A4 任务包/证据/评审/索引/frontmatter 通过聚焦校验；风险登记每项含级别、影响、规避方案、负责人和计划处理版本。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/",
+    "summaryFile": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/plan.md",
+      ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/EXECUTION_QUEUE.md"
+    ]
+  }
+}

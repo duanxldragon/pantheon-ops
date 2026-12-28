@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-26-ops-s1-architecture-audit",
+  "title": "S1 Ops 架构与模块边界只读审查（ARCH-001～010）",
+  "goal": "以当前真实代码为基准完成 ARCH-001～010：模块清单、组合根图、依赖矩阵、数据所有权地图、API/Capability 契约目录、事件/异步任务地图、模块耦合审查、迁移兼容性、前端路由权限上下文审查与架构整改分级决策，并输出四条黄金路径 gap 分析。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-26-ops-s1-architecture-audit.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/architecture/module-governance/module-dependency-matrix.md",
+    "docs/architecture/module-governance/module-inventory.md",
+    "docs/reviews/roadmap-2026-12/S1-ARCHITECTURE-AUDIT.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-26-ops-s1-architecture-audit/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "ARCH-001 模块目录清单：后端路径/包/文件/测试、路由数、数据表、前端、后台任务、外部依赖。",
+      "ARCH-002 模块注册与组合根图：opsinit.Init 启动阶段、路由挂载、任务注册、关闭钩子。",
+      "ARCH-003 依赖矩阵：硬依赖、可选集成、外部依赖、运行时调用、数据引用、降级行为。",
+      "ARCH-004 数据所有权地图：各模块权威表与跨模块访问现状、模块关闭后的历史数据规则。",
+      "ARCH-005 API/Capability 契约目录：能力清单、权限绑定、错误/幂等/超时/版本缺口。",
+      "ARCH-006 事件与异步任务地图：10 个后台任务、调度/协调/取消/重试/审计。",
+      "ARCH-007 模块内聚与跨模块耦合审查。",
+      "ARCH-008 数据库迁移与数据兼容性审查（编号/成对/overlay 一致性）。",
+      "ARCH-009 前端路由、权限和上下文传递审查。",
+      "ARCH-010 架构整改分级决策与四条黄金路径 gap 分析。"
+    ],
+    "out": [
+      "修复 ARCH-F-01～10 中的任何代码/契约/文档问题。",
+      "修改产品代码、数据库迁移、API、权限、菜单或 i18n。",
+      "重写 GraphStage/Deploy DAG；微服务拆分；修改 Base。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/reviews/roadmap-2026-12/S1-ARCHITECTURE-AUDIT.md",
+      "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+      ".harness/tasks/2026-12-26-ops-s1-architecture-audit/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-26-ops-s1-architecture-audit.task.md",
+      ".harness/evidence/2026-12-26-ops-s1-architecture-audit/{commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "所有结论以 HEAD 07d54fdb 真实代码为准；旧架构文档仅作参照并标注差异（ARCH-F-05）。",
+    "跨模块依赖通过 import 边扫描与组合根装配核对，不能只按目录推断。",
+    "数据所有权与四条黄金路径 gap 区分已有实现/已有证据/本轮复核/未验证，不虚构已实测。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-26-ops-s1-architecture-audit.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-26-ops-s1-architecture-audit/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-26-ops-s1-architecture-audit/review.md",
+      "overlay 迁移一致性自检（business-overlay.json 52 个迁移与 backend/pkg/database/migrations 字节比对）"
+    ],
+    "runtimeEvidence": [
+      "架构审查报告与问题清单归档；未运行新的后端/前端业务测试（只读代码审查）。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/",
+    "reviewPath": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只读架构审查与文档归档；不改产品代码。",
+    "reviewerPosture": [
+      "核对模块清单/依赖/数据所有权/能力/任务图与当前代码一致。",
+      "核对发现附文件/行号证据并分级合理，未把旧文档当现状。",
+      "核对四条黄金路径 gap 未冒充已验证。"
+    ]
+  },
+  "humanGates": [
+    "ARCH-010 裁决：ARCH-F-01/02 必须修复或书面接受；ARCH-F-03/F-04 例外或能力化由维护者确认。"
+  ],
+  "acceptanceCriteria": [
+    "A1 ARCH-001～010 全部完成并归档 S1 报告。",
+    "A2 模块清单、依赖矩阵、数据所有权、Capability 目录、后台任务图均基于当前 HEAD 真实代码。",
+    "A3 架构发现分级（P1/P2）并附文件/行号证据；四条黄金路径 gap 清晰。",
+    "A4 未修改产品代码/DB/权限/i18n/Base；任务包/证据/评审通过聚焦校验。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-26-ops-s1-architecture-audit/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-26-ops-s1-architecture-audit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/",
+    "summaryFile": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-26-ops-s1-architecture-audit/plan.md",
+      ".harness/tasks/2026-12-26-ops-s1-architecture-audit/EXECUTION_QUEUE.md"
+    ]
+  }
+}

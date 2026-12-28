@@ -40,4 +40,4 @@
 | 设计与组件规范 | `docs/standards/FRONTEND-UI-DESIGN-STANDARD.md`、`docs/standards/FRONTEND-COMPONENT-USAGE.md`、`DESIGN.md`（§5.6 更新） | `npm run check:encoding` **PASS**                                                                |
 | 静态门禁脚本   | `scripts/check-business-ui-contract.mjs`（9 条核心规则 + 0 基线锁定）                                                   | `node scripts/check-business-ui-contract.mjs --strict` → **PASS (0/125)**                        |
 | 门禁单测       | `tests/scripts/check-business-ui-contract.test.mjs`                                                                     | `npm run test:business-ui-contract` → **PASS (3/3)**                                             |
-| CI & PR 模板   | `.github/workflows/quality.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`package.json`、`config/business-overlay.json`     | `npm run check:business-overlay` → **PASS (54 paths)**；`npm run check:pr-governance` → **PASS** |
+| CI & PR 模板   | `.github/workflows/quality.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`package.json`、`business-overlay.json`            | `npm run check:business-overlay` → **PASS (54 paths)**；`npm run check:pr-governance` → **PASS** |

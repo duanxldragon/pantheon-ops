@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-input-ssrf-injection",
+  "title": "S5 SEC-007 输入与外部调用安全验收",
+  "goal": "按路线图 S5 SEC-007 验收输入与外部调用安全：实跑跨业务模块输入校验、模板/来源校验、外部调用限制与拒绝路径定向测试，产出矩阵、证据、显式 gap 与评审。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-27-ops-s5-sec-context-propagation",
+    "2026-12-27-ops-s5-sec-remote-execution"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "CMDB 主机与导入校验、目标选择、cron 语法/时区/DST、脚本定义/模板渲染、批量输入与巡检校验、HostKey 回调。",
+      "Deploy 固定模板/步骤配置/DAG 循环/来源 URL/来源获取防注入。",
+      "Observability 数据源/查询/告警规则/Webhook 体大小与事件/邮箱 CRLF 与私网 SMTP/错误消息脱敏。",
+      "ArgoCD Webhook 解码/加密/事件拒绝，FileDist 路径与分发安全，Service 状态转换/更新拒绝，K8s/Module Governance 输入校验。"
+    ],
+    "out": [
+      "修改输入校验/外部调用共享框架、SSRF/HTTP 客户端策略、权限码、产品代码、Base、系统域、锁文件、已发布迁移、历史证据。",
+      "替代 SEC-008～SEC-010。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection.task.md",
+      ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/{commands.json,summary.md,review.md,acceptance-matrix.md,go-test-input-ssrf.log}",
+      "docs/reviews/roadmap-2026-12/S5-SEC-007-INPUT-SSRF-INJECTION.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "不修改产品代码、权限语义或共享契约；不新增网络策略或外部客户端配置。",
+    "凭据由 .tmp/run-with-env.mjs 按变量名注入，不打印/落盘。",
+    "无匹配测试的包（cmdb/command、bizscope、k8s/cluster、k8s/rbac）如实登记，不重复计入通过测试。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m -run 'Test(Validate|Validation|Invalid|Reject|TargetSelection|ParseCron|Cron|Preview|CSVImport|BuildTemplate|BuildExecution|ResolveTemplateStep|FixedTemplate|SourceFetch|PreviewTicket|PreviewRejects|AlertRuleRejects|Datasource|LogQuery|QueryRecipe|QueryPermit|QueryPrivacy|QueryWorkspace|QueryResponse|EmailRejects|SMTP|Webhook|ServerTLS|DecryptInvalid|WebhookHandlersReject|ReadWebhookBodyLimit|ArgoCDEncryption|SyncRejection|ProcessArgoCDEventRejects|NormalizeLocalStoragePath|SanitizeUploadFileName|UploadPathStaysIns|AuthorizedDistributionRejects|AuthorizedDistributionRejectsUnsafe|SanitizeErrorMessage|ServiceInstanceUpdateRejects|StateTransactionRejects|HostCreateUpdateValidation|HostImportPreviewAndValidation|ParseHostImportRows|ParseSystemInfoOutputRejects|ResolveWinRMCredentialRejects|Recollect|ImportRejects|BatchHandlerInputErrors|RunInspectionsValidatesInput|HostKeyCallbackRejects|HostKeyCallbackAccept|CollectHostKeyCallback|RemoteRequestLimitsMatch|HostServiceImportRejects)' ./modules/business/cmdb ./modules/business/cmdb/host ./modules/business/cmdb/batch ./modules/business/cmdb/command ./modules/business/cmdb/script ./modules/business/cmdb/schedule ./modules/business/deploy ./modules/business/observability ./modules/business/cicd/argocd ./modules/business/filedist ./modules/business/modulegovernance ./modules/business/service ./modules/business/bizscope ./modules/business/k8s/cluster ./modules/business/k8s/rbac",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/review.md"
+    ],
+    "runtimeEvidence": [
+      "15 packages targeted input/external-call/validation tests PASS; 4 packages report [no tests to run] for this pattern (go-test-input-ssrf.log).",
+      "deploy 92.9s, cmdb 76.8s, service 34.1s, observability 27.6s targeted runs completed with exit 0."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "实跑输入与外部调用拒绝路径定向测试并如实记录无匹配测试和未连接真实外部服务 gap。",
+    "reviewerPosture": [
+      "核对注入、路径穿越、外部引用、Webhook/邮箱与状态转换拒绝有实际测试证据。",
+      "核对未把 Go 测试夸大为真实 HTTP/SSRF/K8s/ArgoCD 端到端。"
+    ]
+  },
+  "humanGates": [
+    "真实外部 HTTP/Git/制品/K8s/ArgoCD/SMTP/Webhook 服务与全量 SSRF/DNS rebinding 验收需维护者/环境补齐；S3 暂搁置。"
+  ],
+  "acceptanceCriteria": [
+    "A1 跨模块非法输入、模板/来源、外部调用限制与拒绝路径有实跑测试证据。",
+    "A2 无匹配测试包与真实外部服务/SSRF gap 显式登记。",
+    "A3 无 P0/P1 未解决 finding；已记录 P2/P3 follow-up。",
+    "A4 任务包/证据/评审通过聚焦校验；未触碰禁止边界；凭据未泄露。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-input-ssrf-injection/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-input-ssrf-injection/EXECUTION_QUEUE.md"
+    ]
+  }
+}
