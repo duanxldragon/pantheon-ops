@@ -133,6 +133,37 @@ func (s *HostService) hostQuery(dataScope *common.DataScopeReq) *gorm.DB {
 	return s.Scoped(s.db.Model(&Host{})).Scopes(database.WithDataScope(dataScope))
 }
 
+// LookupHosts satisfies bizcap.HostLookupReader for optional integrations that
+// need host existence and minimal identity instead of holding HostService.
+func (s *HostService) LookupHosts(ctx context.Context, req bizcap.HostLookupQuery) (bizcap.HostPage, error) {
+	owner := s
+	if req.TenantCtx != nil {
+		owner = s.WithTenantContext(req.TenantCtx)
+	}
+	page := req.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := req.PageSize
+	if pageSize <= 0 {
+		pageSize = 1
+	}
+	resp, err := owner.List(HostListQuery{Keyword: req.Keyword, Page: page, PageSize: pageSize}, req.DataScope)
+	if err != nil {
+		return bizcap.HostPage{}, err
+	}
+	items := make([]bizcap.HostRef, 0, len(resp.Items))
+	for _, row := range resp.Items {
+		items = append(items, bizcap.HostRef{
+			ID: row.ID, Hostname: row.Hostname, IP: row.IP, SSHPort: row.SSHPort,
+			OS: row.OS, Status: row.Status, BusinessScopeID: row.BusinessScopeID, DeptID: row.DeptID,
+		})
+	}
+	return bizcap.HostPage{Items: items, Total: resp.Total}, nil
+}
+
+var _ bizcap.HostLookupReader = (*HostService)(nil)
+
 func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) (*HostListResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")

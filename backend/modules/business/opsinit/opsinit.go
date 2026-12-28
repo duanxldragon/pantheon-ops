@@ -213,10 +213,14 @@ func initK8sModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, hostServic
 	if hostDiscovery, ok := cmdbCapability.(bizcap.CMDBHostDiscoveryCapability); ok {
 		k8sOptions.HostDiscovery = hostDiscovery
 	}
-	if bizScopeService != nil {
-		return k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions, bizScopeService)
+	var hostLookup bizcap.HostLookupReader
+	if hostService != nil {
+		hostLookup = hostService
 	}
-	return k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions)
+	if bizScopeService != nil {
+		return k8s.InitK8sModuleWithOptions(r, db, hostLookup, k8sOptions, bizScopeService)
+	}
+	return k8s.InitK8sModuleWithOptions(r, db, hostLookup, k8sOptions)
 }
 
 func serviceIntegrationChecker(plan *ModulePlan) func(string) bool {
@@ -326,11 +330,17 @@ func observabilityIntegrationChecker(plan *ModulePlan) func(string) bool {
 	}
 }
 
-func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, lifecycle *LifecycleManager) {
+func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) {
 	if !plan.ModuleEnabled(moduleObservability) {
 		return
 	}
-	observabilityModule := observability.InitObservabilityModule(r, db, bizScopeService)
+	observabilityModule := observability.InitObservabilityModule(r, db)
+	if cmdbCapability != nil {
+		observabilityModule.SetHostReader(cmdbCapability)
+	}
+	if bizScopeService != nil {
+		observabilityModule.SetBizScopeReader(bizScopeService)
+	}
 	if err := observabilityModule.Migrate(db); err != nil {
 		panic(err)
 	}
@@ -419,7 +429,7 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	serviceReader := initServiceModule(r, db, plan, bizScopeService, cmdbCapability, k8sReader)
 	deployService := initDeployModule(r, db, plan, cmdbCapability, serviceReader, bizScopeService)
 	wireHostServiceReference(hostService, serviceReader, db)
-	initObservabilityModule(r, db, plan, bizScopeService, lifecycle)
+	initObservabilityModule(r, db, plan, bizScopeService, cmdbCapability, lifecycle)
 	initCICDModule(r, db, plan, lifecycle)
 	initFileDistModule(r, db, plan, cmdbCapability, lifecycle)
 	if deployService != nil {

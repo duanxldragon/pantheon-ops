@@ -565,7 +565,7 @@ func captureInitObservabilityPanic(target *gorm.DB) (any, int) {
 	var recovered any
 	func() {
 		defer func() { recovered = recover() }()
-		InitObservabilityModule(router.Group("/api/v1"), target, nil)
+		InitObservabilityModule(router.Group("/api/v1"), target)
 	}()
 	return recovered, len(router.Routes())
 }

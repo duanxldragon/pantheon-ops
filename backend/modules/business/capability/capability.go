@@ -93,6 +93,21 @@ type UnbindOwnershipRequest struct {
 	DataScope       *common.DataScopeReq
 }
 
+// HostLookupQuery requests hosts matching a keyword within a tenant and data scope.
+type HostLookupQuery struct {
+	TenantCtx *tenant.Context
+	Keyword   string
+	DataScope *common.DataScopeReq
+	Page      int
+	PageSize  int
+}
+
+// HostLookupReader finds hosts by keyword through the CMDB owner contract for
+// optional integrations that only need host existence and minimal identity.
+type HostLookupReader interface {
+	LookupHosts(ctx context.Context, req HostLookupQuery) (HostPage, error)
+}
+
 // CMDBHostReader exposes owner-module host read capabilities.
 type CMDBHostReader interface {
 	GetByIDs(ctx context.Context, req HostIDsQuery) (HostPage, error)

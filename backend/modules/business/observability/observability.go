@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
@@ -98,13 +98,32 @@ type CreateTargetRequest struct {
 //nolint:revive // the exported module name keeps the observability domain prefix for API clarity.
 type ObservabilityModule struct {
 	db                  *gorm.DB
-	bizScopeSvc         *bizscope.Service
+	hostReader          capability.CMDBHostReader
+	bizScopeReader      capability.BizScopeReader
 	datasourceService   *DatasourceService
 	alertRuleService    *AlertRuleService
 	notificationService *NotificationService
 	alertEvaluator      *AlertEvaluator
 	handler             *ObservabilityHandler
 	integrationEnabled  func(string) bool
+}
+
+// SetHostReader injects the CMDB host read capability used by the optional
+// observability.cmdb.host_target integration. Nil fails closed when enabled.
+func (m *ObservabilityModule) SetHostReader(reader capability.CMDBHostReader) {
+	if m == nil {
+		return
+	}
+	m.hostReader = reader
+}
+
+// SetBizScopeReader injects the business scope read capability used by the
+// optional observability.bizscope.filter integration. Nil fails closed when enabled.
+func (m *ObservabilityModule) SetBizScopeReader(reader capability.BizScopeReader) {
+	if m == nil {
+		return
+	}
+	m.bizScopeReader = reader
 }
 
 // SetIntegrationEnabledChecker installs the composition-root integration gate.
@@ -123,7 +142,7 @@ func (m *ObservabilityModule) integrationOn(integrationID string) bool {
 }
 
 // InitObservabilityModule creates the observability module.
-func InitObservabilityModule(r *gin.RouterGroup, db *gorm.DB, bizScopeSvc *bizscope.Service) *ObservabilityModule {
+func InitObservabilityModule(r *gin.RouterGroup, db *gorm.DB) *ObservabilityModule {
 	lifecycle, err := QueryWorkspaceMaintenanceReady(db)
 	if err != nil {
 		panic(err)
@@ -143,7 +162,6 @@ func InitObservabilityModule(r *gin.RouterGroup, db *gorm.DB, bizScopeSvc *bizsc
 	registerQueryWorkspaceMaintenance(db, lifecycle, maintenance.Default())
 	return &ObservabilityModule{
 		db:                  db,
-		bizScopeSvc:         bizScopeSvc,
 		datasourceService:   datasourceService,
 		alertRuleService:    alertRuleService,
 		notificationService: notificationService,
@@ -229,22 +247,33 @@ func (m *ObservabilityModule) registerTargetRoutes(obs gin.IRoutes) {
 // cmdbHostForTarget loads the CMDB host referenced by a monitoring target in
 // the caller's tenant and data scope. A host outside scope is indistinguishable
 // from a missing host so the endpoint cannot be probed by id.
-func (m *ObservabilityModule) cmdbHostForTarget(c *gin.Context, hostID uint64) (*host.Host, error) {
+func (m *ObservabilityModule) cmdbHostForTarget(c *gin.Context, hostID uint64) (capability.HostRef, error) {
 	if !m.integrationOn("observability.cmdb.host_target") {
-		return nil, errors.New("business.module_governance.integration_disabled")
+		return capability.HostRef{}, errors.New("business.module_governance.integration_disabled")
 	}
-	base, _, bindErr := m.tenantTargetDB(c)
-	if bindErr != nil {
-		return nil, bindErr
+	tc, err := m.requestTenant(c)
+	if err != nil {
+		return capability.HostRef{}, err
 	}
-	var record host.Host
-	if err := base.Model(&host.Host{}).
-		Scopes(database.WithDataScope(common.GetDataScope(c))).
-		Where("id = ?", hostID).
-		First(&record).Error; err != nil {
+	if m.hostReader == nil {
+		return capability.HostRef{}, errors.New("business.module_governance.integration_disabled")
+	}
+	page, err := m.hostReader.GetByIDs(tenantcontext.With(c.Request.Context(), tc), capability.HostIDsQuery{
+		HostIDs:   []uint64{hostID},
+		DataScope: common.GetDataScope(c),
+	})
+	if err != nil || len(page.Items) == 0 {
+		return capability.HostRef{}, ErrWorkspaceDenied
+	}
+	return page.Items[0], nil
+}
+
+func (m *ObservabilityModule) requestTenant(c *gin.Context) (*tenant.Context, error) {
+	tc := tenant.FromGin(c)
+	if tc == nil || (tc.Mode != tenant.ModeCompat && tc.Mode != tenant.ModeMulti) || (tc.Mode == tenant.ModeCompat && tc.TenantID != 0) {
 		return nil, ErrWorkspaceDenied
 	}
-	return &record, nil
+	return tc, nil
 }
 
 // tenantTargetDB pins target rows to the request tenant; a request without a
@@ -313,21 +342,22 @@ func (m *ObservabilityModule) attachHostIdentity(c *gin.Context, items []Monitor
 			ids = append(ids, items[i].HostID)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 || m.hostReader == nil {
 		return
 	}
-	base, _, bindErr := m.tenantTargetDB(c)
-	if bindErr != nil {
+	tc, tenantErr := m.requestTenant(c)
+	if tenantErr != nil {
 		return
 	}
-	var hosts []host.Host
-	if err := base.Model(&host.Host{}).
-		Scopes(database.WithDataScope(common.GetDataScope(c))).
-		Where("id IN ?", ids).Find(&hosts).Error; err != nil {
+	page, err := m.hostReader.GetByIDs(tenantcontext.With(c.Request.Context(), tc), capability.HostIDsQuery{
+		HostIDs:   ids,
+		DataScope: common.GetDataScope(c),
+	})
+	if err != nil {
 		return
 	}
-	byID := make(map[uint64]host.Host, len(hosts))
-	for _, item := range hosts {
+	byID := make(map[uint64]capability.HostRef, len(page.Items))
+	for _, item := range page.Items {
 		byID[item.ID] = item
 	}
 	for i := range items {
@@ -385,7 +415,7 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	if req.MetricsPath == "" {
 		req.MetricsPath = "/metrics"
 	}
-	base, tenantID, bindErr := m.tenantTargetDB(c)
+	_, tenantID, bindErr := m.tenantTargetDB(c)
 	if bindErr != nil {
 		queryFailure(c, bindErr)
 		return
@@ -400,15 +430,19 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 		return
 	}
 
-	var businessScope bizscope.BizScope
+	var businessScope capability.BizScopeRef
 	if m.integrationOn("observability.bizscope.filter") {
-		if err := base.Model(&bizscope.BizScope{}).
-			Scopes(database.WithDataScope(common.GetDataScope(c))).
-			Where("id = ? AND status = ?", req.BusinessScopeID, "active").
-			First(&businessScope).Error; err != nil {
-			common.FailWithError(c, common.CodeForbidden, err, "observability.business_scope_forbidden")
+		tc, tenantErr := m.requestTenant(c)
+		if tenantErr != nil || m.bizScopeReader == nil {
+			common.FailWithCode(c, common.CodeForbidden, "business.module_governance.integration_disabled")
 			return
 		}
+		ref, scopeErr := m.bizScopeReader.GetActive(tenantcontext.With(c.Request.Context(), tc), req.BusinessScopeID, common.GetDataScope(c))
+		if scopeErr != nil {
+			common.FailWithError(c, common.CodeForbidden, scopeErr, "observability.business_scope_forbidden")
+			return
+		}
+		businessScope = ref
 	}
 	target := MonitoringTarget{
 		TenantID:        tenantID,

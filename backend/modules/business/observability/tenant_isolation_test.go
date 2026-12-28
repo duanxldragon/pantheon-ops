@@ -128,7 +128,7 @@ func assertTenantTargetIsolation(t *testing.T, db *gorm.DB) {
 			t.Fatal(err)
 		}
 	}
-	module := &ObservabilityModule{db: db}
+	module := newObservabilityTestModule(db)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	tenant.SetGin(c, obsTenant(11))
 	base, tenantID, err := module.tenantTargetDB(c)

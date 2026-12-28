@@ -7,7 +7,6 @@ import (
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/backup"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/configmap"
@@ -144,8 +143,8 @@ type Options struct {
 }
 
 // InitK8sModule registers Kubernetes business modules and returns target capabilities.
-func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
-	return InitK8sModuleWithOptions(r, db, hostService, Options{}, readers...)
+func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostLookup bizcap.HostLookupReader, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
+	return InitK8sModuleWithOptions(r, db, hostLookup, Options{}, readers...)
 }
 
 func initFallbackBackgroundContext(options Options) context.Context {
@@ -162,7 +161,7 @@ func initFallbackBackgroundContext(options Options) context.Context {
 	return ctx
 }
 
-func initInstallService(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, clusterSvc *cluster.ClusterService) *install.InstallService {
+func initInstallService(r *gin.RouterGroup, db *gorm.DB, hostLookup bizcap.HostLookupReader, options Options, clusterSvc *cluster.ClusterService) *install.InstallService {
 	// Initialize K8s Install module: canonical routes live under
 	// /api/v1/business/k8s/installs (registered below), while retaining the
 	// legacy /api/v1/install group for backward compatibility.
@@ -171,7 +170,7 @@ func initInstallService(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostS
 		panic(err)
 	}
 	installGroup.Use(k8sIdentityAndSecurityMiddleware())
-	installSvc := install.InitInstallModule(installGroup, db, hostService)
+	installSvc := install.InitInstallModule(installGroup, db, hostLookup)
 	installSvc.SetClusterService(clusterSvc)
 	if options.IntegrationEnabled != nil {
 		installSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
@@ -276,7 +275,7 @@ func wireSyncLifecycle(syncEngine *k8ssync.SyncEngine, options Options) {
 // InitK8sModuleWithOptions is InitK8sModule with explicit optional seams.
 // hostService is optional: when nil (CMDB disabled), K8s core still starts and
 // the install sub-feature returns integration_disabled.
-func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
+func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostLookup bizcap.HostLookupReader, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
 	if err := registerK8sPermissionRoutes(); err != nil {
 		panic(err)
 	}
@@ -303,7 +302,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	ingressSvc := ingress.NewIngressService(db, clusterSvc, namespaceSvc)
 	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
 
-	installSvc := initInstallService(r, db, hostService, options, clusterSvc)
+	installSvc := initInstallService(r, db, hostLookup, options, clusterSvc)
 	initBackupService(fallbackCtx, r, db, options, clusterSvc, namespaceSvc)
 
 	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
