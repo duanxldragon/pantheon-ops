@@ -48,8 +48,17 @@ test.describe.serial('Observability menu click verification', () => {
 
     try {
       await signInWithUi(page, adminCredentials);
+      // The shell lands on the system workspace; business menus live under 运维控制台.
+      const workspaceSwitch = page.locator('.app-shell__workspace-switch');
+      await expect(workspaceSwitch).toBeVisible({ timeout: 15000 });
+      await workspaceSwitch.getByText('运维控制台', { exact: true }).click();
+      await expect(page).toHaveURL(/\/ops\/workbench$/, { timeout: 15000 });
 
-      const obsMenu = page.locator('.arco-menu-item, .arco-menu-inline-header', { hasText: '可观测中心' }).first();
+      const sider = page.locator('.app-shell__sider');
+      const obsMenu = sider
+        .locator('.app-shell__menu-entry--level-0:visible')
+        .getByText('可观测中心', { exact: true })
+        .first();
       await expect(obsMenu).toBeVisible({ timeout: 15000 });
       await obsMenu.click();
       const destinations = [
@@ -59,7 +68,10 @@ test.describe.serial('Observability menu click verification', () => {
         { label: '链路追踪', path: '/business/observability/traces' },
       ];
       for (const destination of destinations) {
-        const item = page.locator('.arco-menu-item', { hasText: destination.label }).first();
+        const item = sider
+          .locator('.app-shell__menu-entry--level-1:visible')
+          .getByText(destination.label, { exact: true })
+          .first();
         if (!(await item.isVisible())) {
           await obsMenu.click();
         }

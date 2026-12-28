@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s2-cmdb-acceptance",
+  "title": "S2 CMDB Phase 4 验收波次（CMDB-001～016/018）",
+  "goal": "按路线图 S2 对 CMDB Phase 4 做验收准备与自动化实跑：建立 CMDB-001～016/018 验收矩阵，运行当前 HEAD 的 CMDB Go 测试与本地 verify-slice（真实后端 Playwright smoke 如环境允许），输出真实结果、真实缺陷（如发现）与未验证 gap，并给出 CMDB-018 冻结评审输入。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-26-ops-s0-baseline-audit",
+    "2026-12-26-ops-s1-architecture-audit"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s2-cmdb-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "建立 CMDB-001～016/018 验收矩阵，关联现有测试、smoke 与历史证据。",
+      "运行当前 HEAD 的 CMDB 后端 Go 测试（本地 MySQL/Redis，仅通过环境变量读取凭据）。",
+      "运行本地 verify-slice --scope cmdb（真实后端 Playwright smoke 与前端检查，环境允许时）。",
+      "记录每条 CMDB 验收项结果：通过/已有历史证据未重跑/未验证 gap。",
+      "如发现真实 P0/P1 缺陷，登记 CMDB-017 缺陷清单并能复现的最小证据；不借机扩大范围。"
+    ],
+    "out": [
+      "Windows WinRM 真机验收（维持维护者搁置，登记未验证限制）。",
+      "修改 CMDB 业务代码/API/DB/权限/菜单/i18n（缺陷修复另立 CMDB-017 任务）。",
+      "修改 Base、共享契约或历史归档 evidence。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s2-cmdb-acceptance.task.md",
+      ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/{commands.json,summary.md,review.md,acceptance-matrix.md}",
+      "docs/reviews/roadmap-2026-12/S2-CMDB-ACCEPTANCE.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "本地凭据只从 pantheon-ops/.env.local 按变量名读取，禁止在日志/证据/对话打印明文。",
+    "验收结果严格区分本轮实跑与历史证据；未覆盖项登记 gap，不伪造通过。",
+    "Windows WinRM 真机验收按维护者既有要求保持搁置。",
+    "发现真实缺陷时仅记录并最小化复现，不在验收任务内修代码。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/run-with-env.mjs backend go test -count=1 ./modules/business/cmdb/...",
+      "node scripts/verify-slice.mjs --infra local --scope cmdb --report .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/verify-slice-cmdb-report.json",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s2-cmdb-acceptance.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/review.md"
+    ],
+    "runtimeEvidence": [
+      "CMDB Go 测试日志（脱敏，不含凭据）。",
+      "verify-slice cmdb 报告、smoke 结果与（如可用）截图。",
+      "验收矩阵逐项结果与未验证 gap 清单。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只做验收与证据归档；发现缺陷登记为后续任务，不扩大范围改代码。",
+    "reviewerPosture": [
+      "核对验收矩阵逐项有真实测试/命令/历史证据，不把历史证据当本轮结果。",
+      "核对凭据未出现在日志/证据/报告。",
+      "核对未验证 gap（WinRM、外部真机等）显式记录。"
+    ]
+  },
+  "humanGates": [
+    "CMDB-015：Windows WinRM 真机验收是否继续搁置由维护者确认（当前保持搁置）。",
+    "CMDB-018 冻结评审：基于验收矩阵由维护者签署冻结范围与风险接受。"
+  ],
+  "acceptanceCriteria": [
+    "A1 CMDB-001～016/018 验收矩阵建立并逐项标注结果与证据。",
+    "A2 当前 HEAD CMDB Go 测试在本环境实跑并记录真实结果（通过或缺陷清单）。",
+    "A3 verify-slice cmdb 或等价真实后端 smoke 实跑并记录结果（环境不允许时明确 gap 与命令输出）。",
+    "A4 未发现未登记 P0 缺陷；发现真实缺陷已登记复现与后续任务。",
+    "A5 任务包/证据/评审通过聚焦校验；未改产品代码与 Base。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s2-cmdb-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/plan.md",
+      ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

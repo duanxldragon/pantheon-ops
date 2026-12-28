@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
@@ -121,6 +122,45 @@ func TestRecordingHostRoutesPassDataScopeAndOwnerTenant(t *testing.T) {
 	}
 	if resolver.calls != 1 || resolver.scope == nil || resolver.scope.Mode != common.DataScopeModeDept || resolver.scope.DeptID != 9 {
 		t.Fatalf("resolver did not receive caller DataScope: calls=%d scope=%+v", resolver.calls, resolver.scope)
+	}
+}
+
+func TestRecordingPolicyRoutesReturnCamelCaseJSON(t *testing.T) {
+	engine := newRecordingTestEngine(t, nil)
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/business/cmdb/recording/policy", strings.NewReader(`{"enabled":true,"retentionDays":7}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Test-User", "7")
+	req.Header.Set("X-Test-Tenant", "3")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	var env recordingEnvelope
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env.Code != http.StatusOK {
+		t.Fatalf("update policy response = %d %s", rec.Code, rec.Body.String())
+	}
+	var updated map[string]any
+	if err := json.Unmarshal(env.Data, &updated); err != nil {
+		t.Fatalf("decode update data: %v", err)
+	}
+	if updated["enabled"] != true || updated["retentionDays"] != float64(7) {
+		t.Fatalf("unexpected update payload: %s", env.Data)
+	}
+	if _, hasPascal := updated["Enabled"]; hasPascal {
+		t.Fatalf("policy payload must use camelCase keys: %s", env.Data)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/business/cmdb/recording/policy", nil)
+	req.Header.Set("X-Test-User", "7")
+	req.Header.Set("X-Test-Tenant", "3")
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env.Code != http.StatusOK {
+		t.Fatalf("get policy response = %d %s", rec.Code, rec.Body.String())
+	}
+	var fetched map[string]any
+	if err := json.Unmarshal(env.Data, &fetched); err != nil {
+		t.Fatalf("decode get data: %v", err)
+	}
+	if fetched["enabled"] != true || fetched["retentionDays"] != float64(7) {
+		t.Fatalf("unexpected get payload: %s", env.Data)
 	}
 }
 

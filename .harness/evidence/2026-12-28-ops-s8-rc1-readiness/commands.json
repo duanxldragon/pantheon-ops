@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s8-rc1-readiness",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-28-ops-s8-rc1-readiness/intake-card.md --profile pantheon",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "S8 intake card valid with Open Questions: none."
+    },
+    {
+      "command": "node .tmp/s6-rel001-docs-check.mjs > .harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-003-install-config-check.log 2>&1",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Inherited docs/config check: 30/30 PASS; log archived. Does not exercise an empty-environment end-to-end install."
+    },
+    {
+      "command": "node .tmp/s8-docs-audit.mjs > .harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-003-006-docs-audit.log 2>&1",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Document anchors audit: 66/66 anchors PASS; JSON archived as rc1-docs-audit.json."
+    },
+    {
+      "command": "go build -trimpath -o ../.tmp/rc1-candidate-server.exe ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Local Windows amd64 candidate binary built from current working tree (Go 1.26.12); not archived/committed. SHA256 recorded in rc1-011-candidate-build.json."
+    },
+    {
+      "command": "node .tmp/s8-candidate-facts.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Candidate facts recorded in rc1-011-candidate-build.json / rc1-011-candidate-facts.log: Base pantheon-base-v0.26.8/1bbf5785..., lock checksum bdac6037..., HEAD 07d54fdb... dirty working tree, migrations 116 SQL (58 up/58 down/1 preflight), frontend dist 207 files aggregate sha256, backend binary sha256. Not a release tag; final RC1 must rebuild from frozen clean commit."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet validation passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-s8-rc1-readiness/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict evidence validation passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-s8-rc1-readiness/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict review validation passed (review verdict covers material completeness; RC1-012 admission remains BLOCKED/pending)."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "TASK_INDEX regenerated and check passed."
+    },
+    {
+      "command": "node scripts/frontmatter-check.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Documentation frontmatter check passed for new/updated docs."
+    }
+  ],
+  "knownGaps": [
+    "RC1-R01 (P1): S3 FLOW-005-022 incomplete and on hold; maintainer must decide scope inclusion/exclusion.",
+    "RC1-R02 (P1): S0/S1 P1 governance items not all closed/accepted (S0-F-01 rescan, S0-F-02/03/04, S0-F-10 Base main branch protection BASE-M-006, ARCH-F-01/02).",
+    "RC1-R03 (P2 blocker): S5 check:security-patterns FAILED 29 fresh findings (8 Raw + 19 Exec + 2 hardcoded password template placeholders); S5 R-08 risk acceptance not signed.",
+    "RC1-R06: CMDB-015 WinRM on hold and CMDB-018 signoff pending maintenance decision.",
+    "RC1-R08/R09: production-scale capacity/performance/backup-recovery/new-release upgrade not validated; Base-owned installation manifest/doc drift 7 findings requires Base-first fix and foundation release sync.",
+    "RC1-R10: empty-environment end-to-end install not executed; centralized operations/security manuals and failure-recovery checklist gaps remain or need written acceptance.",
+    "RC1-R11 (P1 process gate): RC1-010 independent code/architecture review NOT EXECUTED; RC1-011 candidate build is from uncommitted working tree/not a release tag; RC1-012 maintainer admission signoff not completed.",
+    "RC1-R12: Docker daemon unavailable; historical live acceptance is on old Base v0.19.1 (2026-12-03/04); current candidate only verified on local isolated service slice.",
+    "RC1-012 admission decision is BLOCKED/pending; S8 material completeness does not mean RC1 is approved or releasable."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/plan.md",
+      ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/manifest.json"
+  }
+}

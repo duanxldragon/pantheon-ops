@@ -1,0 +1,52 @@
+{
+  "startedAt": "2026-12-27T11:03:30.347Z",
+  "checks": [
+    {
+      "name": "boot-default-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "modules-catalog-8-visible",
+      "ok": true,
+      "detail": "count=8"
+    },
+    {
+      "name": "modules-default-enabled-active",
+      "ok": true,
+      "detail": "[[\"business.bizscope\",\"enabled\",\"active\"],[\"business.cicd\",\"enabled\",\"active\"],[\"business.cmdb\",\"enabled\",\"active\"],[\"business.deploy\",\"enabled\",\"active\"],[\"business.filedist\",\"enabled\",\"active\"],[\"business.k8s\",\"enabled\",\"active\"],[\"business.observability\",\"enabled\",\"active\"],[\"business.service\",\"e"
+    },
+    {
+      "name": "disable-service-rejected-dependency-missing",
+      "ok": true,
+      "detail": "code=400 msg=business.module_governance.dependency_missing"
+    },
+    {
+      "name": "disable-internal-rejected",
+      "ok": true,
+      "detail": "code=403 msg=business.module_governance.module_not_disableable"
+    },
+    {
+      "name": "disable-observability-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T19:04:06.3678256+08:00\"}"
+    },
+    {
+      "name": "restart-required-before-restart",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"lastStartedAt\":\"2026-12-27T19:04:05.4871973+08:00\",\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T19:04:06.368+08:00\",\"backgroundTasks\":[{\"n"
+    },
+    {
+      "name": "boot-after-disable-healthy",
+      "ok": false,
+      "detail": "\n2026/12/27 19:04:21 \u001b[32mD:/workspace/go/pantheon-platform/pantheon-ops/backend/modules/business/filedist/distribution_lifecycle.go:138\n\u001b[0m\u001b[33m[23.508ms] \u001b[34;1m[rows:0]\u001b[0m SELECT * FROM `biz_file"
+    },
+    {
+      "name": "s4-run",
+      "ok": false,
+      "detail": "server boot 2 failed"
+    }
+  ],
+  "finishedAt": "2026-12-27T11:04:31.768Z",
+  "ok": false
+}

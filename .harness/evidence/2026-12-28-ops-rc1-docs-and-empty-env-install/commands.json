@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-rc1-docs-and-empty-env-install",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "docs/rc1-manual-closeout",
+    "consumerMainCommit": "0b51456b40e9485392b8c2cb87c76677dc312695",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/rc1-empty-install.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Fresh isolated MySQL database pantheon_rc1_empty_* with PANTHEON_ENV=production: missing PANTHEON_REDIS_ADDR fail-fast exit 1; missing token/setting/MFA secrets rejected exit 1; full env migrated (schema_migrations 1 row, max version 61, dirty 0), seeded admin (system_user admin=1), /healthz ready, admin login code 200. Temporary database dropped. Evidence: install-result.json, empty-env-install.log (sanitized, no credentials)."
+    }
+  ],
+  "knownGaps": [
+    "Trial ran on local Windows + local MySQL/Redis and isolated temporary DB; production-scale HA/backup/restore/upgrade remain RC1-R08 gaps.",
+    "Centralized manuals are documentation and link to existing runbooks/contracts; independent human review of final documentation is covered by RC1-010/RC1-012 signoff."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/plan.md",
+      ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/EXECUTION_QUEUE.md"
+    ]
+  }
+}

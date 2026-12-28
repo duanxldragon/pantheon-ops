@@ -295,6 +295,15 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	svc, _, hosts, _ := newScheduleTestService(t)
 	ctx := tenantCtx(3)
 	assertScheduleCreateValidationFailures(ctx, t, svc)
+	assertScheduleCreateOversizedParams(ctx, t, svc)
+	created := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
+	assertScheduleCreatedSnapshot(t, svc, created)
+	assertScheduleTenantIsolation(ctx, t, svc, created)
+	assertScheduleCreateForwardsDataScope(ctx, t, svc, hosts)
+}
+
+func assertScheduleCreateOversizedParams(ctx context.Context, t *testing.T, svc *Service) {
+	t.Helper()
 	// Params oversized with a declared string parameter and valid schema.
 	oversize := validScheduleRequest()
 	oversize.ScriptID = 2
@@ -302,8 +311,10 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	if _, err := svc.Create(ctx, 3, 7, oversize, nil); err == nil || err.Error() != keyParamsTooLong {
 		t.Fatalf("oversized params error = %v, want paramsTooLong", err)
 	}
+}
 
-	created := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
+func assertScheduleCreatedSnapshot(t *testing.T, svc *Service, created *Response) {
+	t.Helper()
 	if created.ID == 0 || !created.Enabled || created.NextFireAt == nil || *created.NextFireAt != "2026-12-21T10:05:00Z" {
 		t.Fatalf("unexpected created job: %+v", created)
 	}
@@ -314,6 +325,10 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	if err := svc.db.Model(&Lease{}).Where("job_id = ?", created.ID).Count(&leaseCount).Error; err != nil || leaseCount != 1 {
 		t.Fatalf("lease row count = %d err=%v", leaseCount, err)
 	}
+}
+
+func assertScheduleTenantIsolation(ctx context.Context, t *testing.T, svc *Service, created *Response) {
+	t.Helper()
 	// Duplicate name in the same tenant is rejected.
 	if _, err := svc.Create(ctx, 3, 8, validScheduleRequest(), nil); err == nil || err.Error() != keyNameExists {
 		t.Fatalf("duplicate name error = %v, want nameExists", err)
@@ -336,6 +351,10 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	if list, err := svc.List(ctx, 3, ListQuery{ScriptKind: "inspection"}); err != nil || len(list) != 0 {
 		t.Fatalf("kind filter list = %+v, err=%v", list, err)
 	}
+}
+
+func assertScheduleCreateForwardsDataScope(ctx context.Context, t *testing.T, svc *Service, hosts *scheduleFakeHosts) {
+	t.Helper()
 	// DataScope pointer is forwarded when validating hosts.
 	scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 55}
 	scopedReq := validScheduleRequest()

@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-permission-matrix",
+  "title": "S5 SEC-002 角色与业务权限矩阵验收",
+  "goal": "按路线图 S5 SEC-002 建立 CMDB、Service、Deploy、K8s、Observability、FileDist 等业务域权限矩阵，运行权限合同严格检查与既有 Go/前端权限测试，登记显式 gap 并产出报告。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-26-ops-s0-baseline-audit",
+    "2026-12-27-ops-s5-sec-context-propagation"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-permission-matrix.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "整理并验收 CMDB、Service、Deploy、K8s、Observability、FileDist 及相邻业务域权限键/动作类别矩阵。",
+      "运行 check:harness-permission-contract --strict、12 包 22 项 Go 权限路由/种子/隔离测试与前端 checkPermission 单测。",
+      "记录 22 条 warning 的审视结果和显式 gap（全角色跨域矩阵、独立评审等）。"
+    ],
+    "out": [
+      "新增/修改权限码、角色、菜单、i18n 或共享契约；修改 Base/system/**/锁文件/已发布迁移/历史证据。",
+      "替代 SEC-003～SEC-010 的 DataScope、远程执行、秘密治理、文件/录屏、输入安全、审计完整性与负向无副作用验收。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s5-sec-permission-matrix.task.md",
+      ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/{commands.json,summary.md,review.md,permission-matrix.md,go-test.log,permission-contract.log,frontend-checkPermission.log}",
+      "docs/reviews/roadmap-2026-12/S5-SEC-002-PERMISSION-MATRIX.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "不修改任何权限码、角色、菜单或 seed；矩阵以当前代码/种子与测试为准。",
+    "权限合同检查为 strict 模式，0 finding 才通过；warning 逐条记录为后续审视项，不静默忽略。",
+    "凭据由 .tmp/run-with-env.mjs 按变量名注入，不打印/落盘。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:harness-permission-contract",
+      "node .tmp/run-with-env.mjs backend go test -count=1 -timeout 10m ./modules/business/cmdb ./modules/business/cmdb/remote ./modules/business/cmdb/agent ./modules/business/cmdb/schedule ./modules/business/cmdb/script ./modules/business/deploy ./modules/business/filedist ./modules/business/k8s ./modules/business/observability ./modules/business/service ./modules/business/cicd/argocd ./modules/business/modulegovernance -run '<22 permission tests>'",
+      "cd frontend && npx vitest run tests/unit/core/permission/checkPermission.test.ts",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-permission-matrix.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/review.md"
+    ],
+    "runtimeEvidence": [
+      "权限合同严格检查日志（0 finding，22 warning）",
+      "12 包 22 项 Go 权限路由/种子/动作隔离测试 PASS 日志",
+      "前端 checkPermission 6 用例 PASS 日志",
+      "业务域权限矩阵与显式 gap"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "静态权限合同检查 + 既有权限测试实跑 + 矩阵整理；不修改权限语义。",
+    "reviewerPosture": [
+      "核对六个业务域及动作类别均被矩阵覆盖。",
+      "核对 22 条 warning 与未覆盖全角色矩阵等 gap 已显式登记，未夸大完成范围。"
+    ]
+  },
+  "humanGates": [
+    "22 条权限警告中 legacy Type F list 权限（business:deploy:credential:list、system:tenant:plan:list）与 list 权限近动作文案的审视由维护者/后续 SEC 决策；本切片不改变既有权限语义。"
+  ],
+  "acceptanceCriteria": [
+    "A1 CMDB、Service、Deploy、K8s、Observability、FileDist 权限键/动作类别矩阵齐全。",
+    "A2 权限合同严格检查 0 finding；Go 22 项权限测试与前端 checkPermission 6 用例全部 PASS。",
+    "A3 22 条 warning、跨角色全矩阵、独立评审等 gap 显式登记。",
+    "A4 任务包/证据/评审通过聚焦校验；未触碰禁止边界。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-permission-matrix.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-permission-matrix/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/EXECUTION_QUEUE.md"
+    ]
+  }
+}

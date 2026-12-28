@@ -257,6 +257,66 @@ func TestServiceInstanceUpgradeRequiresHealthyResult(t *testing.T) {
 	}
 }
 
+func TestServiceInstanceUninstallAllowedFromStoppedState(t *testing.T) {
+	manager := setupServiceTestDB(t)
+	scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 7}
+	app, err := manager.CreateApplication(CreateApplicationRequest{Code: "app-uninstall-stopped", Name: "Uninstall App", BusinessScopeID: 10}, "1", scope)
+	if err != nil {
+		t.Fatalf("create app: %v", err)
+	}
+	svc, err := manager.CreateService(CreateServiceRequest{ApplicationID: app.ID, Code: "api-uninstall", Name: "API", RuntimeType: "vm"}, "1", scope)
+	if err != nil {
+		t.Fatalf("create service: %v", err)
+	}
+	instance, err := manager.CreateInstance(context.Background(), CreateInstanceRequest{
+		ServiceID: svc.ID, Environment: "prod", TargetType: TargetTypeVM, HostID: 55,
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("create instance: %v", err)
+	}
+	installing, err := manager.TransitionState(context.Background(), InstanceStateTransitionRequest{
+		InstanceID: instance.ID, Action: TransitionActionInstall, ExpectedLifecycleVersion: instance.LifecycleVersion,
+		ObservedState: ObservedStateInstalling, CorrelationID: "uninstall-install-begin",
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("install begin: %v", err)
+	}
+	stopped, err := manager.TransitionState(context.Background(), InstanceStateTransitionRequest{
+		InstanceID: instance.ID, Action: TransitionActionInstall, ExpectedLifecycleVersion: installing.LifecycleVersion,
+		ObservedState: ObservedStateStopped, CorrelationID: "uninstall-install-done",
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("install done: %v", err)
+	}
+	stopping, err := manager.TransitionState(context.Background(), InstanceStateTransitionRequest{
+		InstanceID: instance.ID, Action: TransitionActionStop, ExpectedLifecycleVersion: stopped.LifecycleVersion,
+		ObservedState: ObservedStateStopping, CorrelationID: "uninstall-stop-begin",
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("stop begin from stopped: %v", err)
+	}
+	stoppedAgain, err := manager.TransitionState(context.Background(), InstanceStateTransitionRequest{
+		InstanceID: instance.ID, Action: TransitionActionStop, ExpectedLifecycleVersion: stopping.LifecycleVersion,
+		ObservedState: ObservedStateStopped, CorrelationID: "uninstall-stop-done",
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("stop finish from stopped: %v", err)
+	}
+	if stoppedAgain.ObservedState != ObservedStateStopped || stoppedAgain.DesiredState != DesiredStateStopped {
+		t.Fatalf("unexpected stopped state: %+v", stoppedAgain)
+	}
+	retired, err := manager.TransitionState(context.Background(), InstanceStateTransitionRequest{
+		InstanceID: instance.ID, Action: TransitionActionRetire, ExpectedLifecycleVersion: stoppedAgain.LifecycleVersion,
+		ObservedState: ObservedStateRetired, CorrelationID: "uninstall-retire",
+	}, "1", scope)
+	if err != nil {
+		t.Fatalf("retire after stopped uninstall: %v", err)
+	}
+	if retired.ObservedState != ObservedStateRetired || retired.DesiredState != DesiredStateRetired {
+		t.Fatalf("unexpected retired state: %+v", retired)
+	}
+}
+
 func stringPtr(value string) *string {
 	return &value
 }

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s5-sec-review-risk-acceptance",
+  "title": "S5 SEC-010 安全复核与风险接受",
+  "goal": "按路线图 S5 SEC-010 汇总 SEC-001～009 安全验收证据，复跑关键门禁并如实登记结果，建立 S5 风险登记册与维护者正式风险接受事项。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-27-ops-s5-sec-context-propagation",
+    "2026-12-27-ops-s5-sec-permission-matrix",
+    "2026-12-27-ops-s5-sec-datascope-resource-auth",
+    "2026-12-27-ops-s5-sec-remote-execution",
+    "2026-12-27-ops-s5-sec-secret-hygiene",
+    "2026-12-27-ops-s5-sec-file-recording-access",
+    "2026-12-27-ops-s5-sec-input-ssrf-injection",
+    "2026-12-27-ops-s5-sec-audit-integrity",
+    "2026-12-27-ops-s5-sec-negative-no-side-effect"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "汇总 SEC-001～SEC-009 实测证据与显式 gap，形成 S5 全景。",
+      "复跑 check:boundaries、check:security-patterns、check:harness-permission-contract、check-audit-coverage 并归档日志。",
+      "建立风险登记册 R-01～R-08，给出处置/接受建议与维护者正式签认事项。"
+    ],
+    "out": [
+      "修改产品代码、安全 baseline、权限码、共享契约、Base、系统域、锁文件、已发布迁移或历史证据。",
+      "代替维护者签署风险接受；重做 SEC-001～009 已交付细节；S6-S8。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+      ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/{commands.json,summary.md,review.md,acceptance-matrix.md,risk-register.md,boundaries.log,security-patterns.log,permission-contract.log,audit-coverage.log}",
+      "docs/reviews/roadmap-2026-12/S5-SEC-010-REVIEW-RISK-ACCEPTANCE.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ]
+  },
+  "implementationNotes": [
+    "安全模式检查失败如实登记，不擅自更新 security-pattern baseline。",
+    "审计覆盖脚本在 workspace 根或 --root .. 运行；避免子仓 --root . 误报。",
+    "凭据仅按变量名注入；不提交本地生成二进制与凭据。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:boundaries",
+      "npm run check:security-patterns",
+      "npm run check:harness-permission-contract",
+      "node scripts/harness/check-audit-coverage.mjs --root .. --strict",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/review.md"
+    ],
+    "runtimeEvidence": [
+      "check:boundaries PASS 0 findings (boundaries.log).",
+      "check:security-patterns FAILED 29 fresh findings; baseline unchanged (security-patterns.log).",
+      "check:harness-permission-contract PASS 0 findings/22 warnings (permission-contract.log).",
+      "check-audit-coverage PASS 0 findings/74 warnings/520 routes (audit-coverage.log).",
+      "S5 SEC-001..SEC-009 all have completed task packets and evidence directories."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "如实汇总证据与复跑门禁，失败/警告全部登记，不伪称全绿、不代替维护者签署。",
+    "reviewerPosture": [
+      "核对门禁结果与 S5 任务证据一致、风险登记册覆盖开放项与处置建议。",
+      "核对未修改 baseline/产品代码/禁止边界，正式风险接受待维护者签认。"
+    ]
+  },
+  "humanGates": [
+    "维护者正式风险接受签署；安全评审处理 security-pattern 29 fresh findings；真实外部环境/浏览器/双实例/独立评审补齐。"
+  ],
+  "acceptanceCriteria": [
+    "A1 S5 SEC-001～009 证据被汇总且可追溯，未夸大覆盖。",
+    "A2 四项门禁复跑/复核结果如实登记（含 security-patterns FAILED 与两处 warning 计数）。",
+    "A3 风险登记册登记 P2/P3 开放项与建议处置；已测范围无未解决 P0/P1。",
+    "A4 任务包/证据/评审通过聚焦校验；未触碰禁止边界；凭据未泄露；维护者正式签署状态显式保留。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s5-sec-review-risk-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/plan.md",
+      ".harness/tasks/2026-12-27-ops-s5-sec-review-risk-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}
