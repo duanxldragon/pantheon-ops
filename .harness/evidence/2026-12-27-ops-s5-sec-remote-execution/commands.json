@@ -4,7 +4,10 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "runtimeSensitive": true,
-  "agent": { "tool": "other", "adapter": "opencode" },
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
   "candidate": {
     "workingTreeDirty": true,
     "branch": "main",
@@ -66,6 +69,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/plan.md",
       ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-remote-execution/manifest.json"
   }
 }

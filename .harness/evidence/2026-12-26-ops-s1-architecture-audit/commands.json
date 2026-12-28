@@ -81,6 +81,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-26-ops-s1-architecture-audit/plan.md",
       ".harness/tasks/2026-12-26-ops-s1-architecture-audit/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-26-ops-s1-architecture-audit/manifest.json"
   }
 }

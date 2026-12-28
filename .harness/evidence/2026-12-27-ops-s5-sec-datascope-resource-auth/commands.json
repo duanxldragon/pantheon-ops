@@ -63,6 +63,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s5-sec-datascope-resource-auth/plan.md",
       ".harness/tasks/2026-12-27-ops-s5-sec-datascope-resource-auth/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-datascope-resource-auth/manifest.json"
   }
 }

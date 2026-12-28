@@ -69,6 +69,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/plan.md",
       ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-permission-matrix/manifest.json"
   }
 }

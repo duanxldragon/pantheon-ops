@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/ops
+business/*
 
 ## Dependency Layers
 

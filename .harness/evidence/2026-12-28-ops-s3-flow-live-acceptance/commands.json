@@ -72,6 +72,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/plan.md",
       ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/manifest.json"
   }
 }

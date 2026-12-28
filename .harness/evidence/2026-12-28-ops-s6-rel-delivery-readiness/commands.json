@@ -247,6 +247,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/plan.md",
       ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/manifest.json"
   }
 }

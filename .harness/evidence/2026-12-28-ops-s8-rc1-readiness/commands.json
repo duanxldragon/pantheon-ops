@@ -98,6 +98,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/plan.md",
       ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s8-rc1-readiness/manifest.json"
   }
 }

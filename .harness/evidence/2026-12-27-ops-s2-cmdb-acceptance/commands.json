@@ -95,6 +95,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/plan.md",
       ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/manifest.json"
   }
 }

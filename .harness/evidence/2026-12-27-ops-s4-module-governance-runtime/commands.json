@@ -98,6 +98,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s4-module-governance-runtime/plan.md",
       ".harness/tasks/2026-12-27-ops-s4-module-governance-runtime/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s4-module-governance-runtime/manifest.json"
   }
 }

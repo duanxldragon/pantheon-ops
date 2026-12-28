@@ -2,7 +2,7 @@
 title: S6 REL-001～014 交付、升级、恢复与容量性能验收任务包
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-28
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -20,7 +20,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/ops
+business/*
 
 ## Dependency Layers
 

@@ -2,7 +2,7 @@
 title: S7 统一工作台与交互收敛任务包
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-28
 linked_contracts:
   - frontend/AGENTS.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/ops
+business/*
 
 ## Dependency Layers
 

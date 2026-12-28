@@ -2,7 +2,7 @@
 title: S8 RC1-001～012 试点准备与准入材料任务包
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-28
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/ops
+business/*
 
 ## Dependency Layers
 

@@ -149,6 +149,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-26-ops-s0-baseline-audit/plan.md",
       ".harness/tasks/2026-12-26-ops-s0-baseline-audit/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-26-ops-s0-baseline-audit/manifest.json"
   }
 }

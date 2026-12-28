@@ -90,6 +90,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/plan.md",
       ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/manifest.json"
   }
 }

@@ -56,6 +56,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s3-flow-host-bizscope/plan.md",
       ".harness/tasks/2026-12-27-ops-s3-flow-host-bizscope/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s3-flow-host-bizscope/manifest.json"
   }
 }

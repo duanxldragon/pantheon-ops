@@ -77,6 +77,7 @@
     "planRefs": [
       ".harness/tasks/2026-12-27-ops-s5-sec-context-propagation/plan.md",
       ".harness/tasks/2026-12-27-ops-s5-sec-context-propagation/EXECUTION_QUEUE.md"
-    ]
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-s5-sec-context-propagation/manifest.json"
   }
 }

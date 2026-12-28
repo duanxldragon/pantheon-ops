@@ -2,7 +2,7 @@
 title: S5 SEC-010 安全复核与风险接受任务包
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-27
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/ops
+business/*
 
 ## Dependency Layers
 
