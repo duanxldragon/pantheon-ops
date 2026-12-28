@@ -3666,7 +3666,12 @@ const generatedkoKRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "변경 {{count}}건",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 차이 보기 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "배포 이력 보기",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기",
+  "business.k8s.observability.openMetrics": "메트릭 보기",
+  "business.k8s.observability.openLogs": "로그 보기",
+  "business.k8s.observability.openTraces": "트레이스 보기",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "배포 작업 보기",
+  "business.observability.alertCenter.eventDetail.openAudit": "감사 로그 보기"
 };
 
 export default generatedkoKRFallback;

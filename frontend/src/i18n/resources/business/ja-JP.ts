@@ -3666,7 +3666,12 @@ const generatedjaJPFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "差分 {{count}} 件",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 差分を確認 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "リリース履歴を表示",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ",
+  "business.k8s.observability.openMetrics": "メトリクスを表示",
+  "business.k8s.observability.openLogs": "ログを表示",
+  "business.k8s.observability.openTraces": "トレースを表示",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "デプロイタスクを表示",
+  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示"
 };
 
 export default generatedjaJPFallback;
