@@ -1,0 +1,39 @@
+{
+  "startedAt": "2026-12-28T09:42:51.380Z",
+  "commit": "0b51456b40e9485392b8c2cb87c76677dc312695",
+  "checks": {
+    "missingRedisFailFast": {
+      "passed": true,
+      "exitCode": 1,
+      "logTail": "R is required (production mode or PANTHEON_REDIS_REQUIRED=true)\",\"stacktrace\":\"main.initInfrastructure\\n\\tD:/workspace/go/pantheon-platform/pantheon-ops-arch/backend/cmd/server/main.go:114\\nmain.main\\n\\tD:/workspace/go/pantheon-platform/pantheon-ops-arch/backend/cmd/server/main.go:52\\nruntime.main\\n\\tD:/cache/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.windows-amd64/src/runtime/proc.go:290\"}\n"
+    },
+    "missingSecuritySecretsRejected": {
+      "passed": true,
+      "exitCode": 1,
+      "logTail": "_ACCESS_TOKEN_SECRET must be explicitly configured in production\",\"stacktrace\":\"main.initInfrastructure\\n\\tD:/workspace/go/pantheon-platform/pantheon-ops-arch/backend/cmd/server/main.go:96\\nmain.main\\n\\tD:/workspace/go/pantheon-platform/pantheon-ops-arch/backend/cmd/server/main.go:52\\nruntime.main\\n\\tD:/cache/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.windows-amd64/src/runtime/proc.go:290\"}\n"
+    },
+    "emptyEnvProductionStartup": {
+      "passed": true,
+      "healthy": true,
+      "portClass": "ephemeral-local",
+      "startupMs": 39291,
+      "logTail": "/maintenance.go:250\",\"message\":\"maintenance task finished\",\"task\":\"auth.login_log_retention\",\"duration\":0.0019897}\n{\"level\":\"info\",\"timestamp\":\"2026-12-28T17:43:48.165+0800\",\"caller\":\"maintenance/maintenance.go:250\",\"message\":\"maintenance task finished\",\"task\":\"auth.security_event_retention\",\"duration\":0.0022924}\n{\"level\":\"info\",\"timestamp\":\"2026-12-28T17:43:48.172+0800\",\"caller\":\"maintenance/maintenance.go:250\",\"message\":\"maintenance task finished\",\"task\":\"observability-query-workspace\",\"duration\":0.0058759}\n[GIN] 2026/12/28 - 17:43:48 | 200 |  768.6µs |       127.0.0.1 | GET      \"/healthz\"\n"
+    },
+    "firstAdminLogin": {
+      "ok": true,
+      "status": 200,
+      "code": 200,
+      "message": "success"
+    }
+  },
+  "migration": {
+    "schemaMigrations": "1\t61\t0",
+    "mysqlExit": 0,
+    "systemUserTableExit": 0,
+    "adminSeeded": "1"
+  },
+  "cleanup": {
+    "databaseDropped": true
+  },
+  "finishedAt": "2026-12-28T09:43:54.567Z"
+}
