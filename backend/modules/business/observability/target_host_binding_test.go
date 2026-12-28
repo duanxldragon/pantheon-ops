@@ -61,7 +61,7 @@ func TestCreateTargetDerivesEndpointFromCMDBHost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	module := &ObservabilityModule{db: db}
+	module := newObservabilityTestModule(db)
 	ctx, recorder := newTargetRequest(t, CreateTargetRequest{HostID: record.ID})
 	module.CreateTarget(ctx)
 	if code := responseCode(t, recorder); code != 200 {
@@ -115,7 +115,7 @@ func TestCreateTargetRejectsScopeMismatchAndForeignHost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	module := &ObservabilityModule{db: db}
+	module := newObservabilityTestModule(db)
 	ctx, recorder := newTargetRequest(t, CreateTargetRequest{HostID: record.ID, BusinessScopeID: scopeB.ID})
 	module.CreateTarget(ctx)
 	if code := responseCode(t, recorder); code != 400 {
@@ -162,7 +162,7 @@ func TestListTargetsFiltersByHostID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	module := &ObservabilityModule{db: db}
+	module := newObservabilityTestModule(db)
 	for _, hostID := range []uint64{hostA.ID, hostB.ID} {
 		ctx, recorder := newTargetRequest(t, CreateTargetRequest{HostID: hostID})
 		module.CreateTarget(ctx)

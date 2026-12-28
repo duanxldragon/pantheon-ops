@@ -16,7 +16,7 @@ func TestCreateTargetAllowsManualTargetWhenBizScopeIntegrationDisabled(t *testin
 	if err := db.AutoMigrate(&MonitoringTarget{}, &bizscope.BizScope{}, &host.Host{}); err != nil {
 		t.Fatal(err)
 	}
-	module := &ObservabilityModule{db: db}
+	module := newObservabilityTestModule(db)
 	module.SetIntegrationEnabledChecker(func(id string) bool {
 		return id != "observability.bizscope.filter" && id != "observability.cmdb.host_target"
 	})
