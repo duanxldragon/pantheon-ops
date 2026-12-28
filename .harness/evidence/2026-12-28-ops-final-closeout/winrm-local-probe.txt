@@ -1,0 +1,9 @@
+# Local Windows WinRM probe (2026-12-28)
+# Command: Get-Service WinRM; Get-NetTCPConnection -LocalPort 5985,5986
+Service: WinRM
+Status: Stopped
+StartType: Manual
+TCP 5985/5986 listeners: none
+Conclusion: local Windows dev host does not have WinRM enabled; CMDB WinRM real-machine
+verification remains SHELVED per maintainer authorization (CMDB-015 / RC1 scope exclusion).
+No system service was enabled or modified during this probe.

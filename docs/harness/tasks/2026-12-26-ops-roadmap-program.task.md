@@ -2,7 +2,7 @@
 title: Pantheon 路线图执行总任务（S0–S8 + BASE-M）
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-26
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

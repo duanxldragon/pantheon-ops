@@ -1,0 +1,90 @@
+{
+  "startedAt": "2026-12-28T10:09:45.681Z",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reuse-existing-acceptance-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bind-temp-credential",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "policy-default-disabled",
+      "ok": true,
+      "detail": "{\"enabled\":false,\"retentionDays\":30}"
+    },
+    {
+      "name": "webshell-disabled-session-runs",
+      "ok": true,
+      "detail": "controls=ready,pong,closed"
+    },
+    {
+      "name": "recording-default-off-no-entry",
+      "ok": true,
+      "detail": "items=0"
+    },
+    {
+      "name": "policy-update-json-contract",
+      "ok": true,
+      "detail": "{\"enabled\":true,\"retentionDays\":1}"
+    },
+    {
+      "name": "policy-readback-json-contract",
+      "ok": true,
+      "detail": "{\"enabled\":true,\"retentionDays\":1}"
+    },
+    {
+      "name": "webshell-recorded-session-runs",
+      "ok": true,
+      "detail": "controls=ready,pong,closed bytes=854"
+    },
+    {
+      "name": "recording-completed-entry",
+      "ok": true,
+      "detail": "{\"id\":2,\"hostId\":1,\"hostName\":\"115 真机\",\"sessionId\":\"48d62455a680890f57340834d26a3e4d\",\"actor\":\"1\",\"status\":\"completed\",\"format\":\"asciicast-v2\",\"cols\":120,\"rows\":36,\"eventCount\":4,\"bytes\":1177,\"startedAt\":\"2026-12-28T10:10:07Z\",\"endedAt\":\"2026-12-28T10:10:08Z\",\"expiresAt\":\"2026-12-29T10:10:07Z\"}"
+    },
+    {
+      "name": "recording-list-metadata-only",
+      "ok": true,
+      "detail": "metadata only"
+    },
+    {
+      "name": "recording-retention-expiry-set",
+      "ok": true,
+      "detail": "expiresAt=2026-12-29T10:10:07Z"
+    },
+    {
+      "name": "recording-detail-metadata-only",
+      "ok": true,
+      "detail": "metadata only"
+    },
+    {
+      "name": "recording-authorized-replay",
+      "ok": true,
+      "detail": "format=asciicast-v2 eventCount=4 headerVersion=2"
+    },
+    {
+      "name": "policy-restored",
+      "ok": true,
+      "detail": "{\"enabled\":false,\"retentionDays\":30}"
+    }
+  ],
+  "cleanup": {
+    "attempted": true
+  },
+  "finishedAt": "2026-12-28T10:10:08.650Z",
+  "ok": true
+}

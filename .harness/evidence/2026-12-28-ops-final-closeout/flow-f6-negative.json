@@ -1,0 +1,56 @@
+{
+  "startedAt": "2026-12-28T10:12:15.165Z",
+  "checks": [
+    {
+      "ok": true,
+      "code": 500,
+      "message": "k8s.kubeconfig_invalid",
+      "name": "k8s.malformedKubeconfigRejected"
+    },
+    {
+      "ok": true,
+      "createOk": false,
+      "code": 500,
+      "message": "k8s.cluster.create_failed",
+      "name": "k8s.unreachableClusterErrorLocatable"
+    },
+    {
+      "ok": true,
+      "createOk": false,
+      "createMessage": "k8s.kubeconfig_invalid",
+      "syncOk": false,
+      "syncMessage": "",
+      "name": "k8s.expiredCredentialErrorLocatable"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "createMessage": "success",
+      "testOk": false,
+      "testMessage": "cicd.argocd.server_test_failed",
+      "name": "argocd.unreachableServerErrorLocatable"
+    },
+    {
+      "ok": false,
+      "createOk": true,
+      "createMessage": "success",
+      "testOk": true,
+      "testMessage": "success",
+      "name": "argocd.expiredTokenErrorLocatable"
+    },
+    {
+      "ok": true,
+      "okCreated": false,
+      "code": 500,
+      "message": "cicd.argocd.app_create_failed",
+      "name": "argocd.invalidTokenAuthenticatedCallRejected"
+    },
+    {
+      "accepted": true,
+      "note": "ArgoCD /api/version is public; TestConnection does not prove token validity",
+      "name": "argocd.testConnectionAcceptsInvalidTokenFinding"
+    }
+  ],
+  "cleanup": {},
+  "finishedAt": "2026-12-28T10:12:53.582Z"
+}

@@ -28,3 +28,7 @@
 ## 结论
 
 存在有价值的历史真实环境证据（OBS/Velero/K8s Events/Deploy SSH/FileDist/ArgoCD/角色隔离），但**它们基于旧 Base 基线且未在当前候选上全量重跑**；RC1-008 结论为“历史真实环境验收已归档，当前候选真实环境复验未完成”。
+
+## 2026-12-28 最终状态
+
+当前候选已在 115 真实 K8s/Argo CD/Prometheus/Loki/Tempo + SSH/SFTP/WebShell/录屏环境完成 S3 与 CMDB 真机验收（15 PASS / 3 PARTIAL + 真机链路 11/11、16/16）；历史 2026-12-03/04 live acceptance 仅作旧基线参考。
