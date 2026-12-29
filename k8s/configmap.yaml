@@ -15,6 +15,7 @@ data:
   PANTHEON_API_RATE_LIMIT_MAX: "6000"
   PANTHEON_API_RATE_LIMIT_WINDOW_SECONDS: "60"
   PANTHEON_SHUTDOWN_TIMEOUT_SECONDS: "15"
+  PANTHEON_ENABLE_DYNAMIC_MODULES: "false"
   # Optional: OpenTelemetry endpoint
   # OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
   # Optional: CSP violation reporting

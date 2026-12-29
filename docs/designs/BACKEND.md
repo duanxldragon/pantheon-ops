@@ -6,7 +6,7 @@ status: Active
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
   - docs/contracts/SYSTEM_ORG_CONTRACT.md
-updated_at: 2026-11-04
+updated_at: 2026-12-19
 ---
 
 # 后端架构设计与开发规范
@@ -205,7 +205,7 @@ English version: [BACKEND.en.md](./BACKEND.en.md)
 - **组织可选化**: 企业后台默认启用组织能力；面向 C 端应用时可切到 `consumer` 并关闭 `org.enabled`。`system/iam` 用户 CRUD 不强制依赖 `system/org`，未来业务域只能通过 `pkg/capability` 或上下文能力判断消费开关，不允许直接依赖组织 Service。
 - **C 端用户兼容**: 不把性别、生日、会员等级、营销来源、实名认证状态等 C 端字段直接铺到 `system_user`；先使用 `system_user_profile_ext` 承载，只有成为高频筛选/排序字段后才评估提取为独立列或业务域档案表。
 - **单租户先行、租户就绪**: 当前平台继续按单租户运行，不引入真实租户模型；但新增 `biz_*` 表、唯一键、列表查询、导出和统计接口时，必须先判断未来是否需要 `tenant_id`、是否应采用“租户内唯一”，以及是否需要统一 tenant 过滤注入点。详见 `TENANT_READY_SINGLE_TENANT_DESIGN.md`。
-- **上传能力**: 当前统一上传能力物理归于平台公共包、配置源归于 `system/config`；运行时已消费 `upload.max_file_size / upload.allowed_types / upload.local_path / upload.public_base_url / upload.s3_*`。当前支持 `local` 与 `s3-compatible` 驱动；本地驱动走平台文件访问路由，S3 驱动直接返回对象访问 URL。
+- **上传能力**: 当前统一上传能力物理归于平台公共包、配置源归于 `system/config`；运行时已消费 `upload.max_file_size / upload.allowed_types / upload.local_path / upload.public_base_url / upload.s3_*`。当前支持 `local` 与 `s3-compatible` 驱动；本地驱动走平台文件访问路由，S3 驱动默认通过平台受保护下载代理访问（仅显式配置 `upload.public_base_url` 时拼装公开 URL）。
 - **系统设置缓存**: `GET /system/setting/list`、`GET /system/setting/group/:groupKey`、`GET /system/setting/public` 已接入进程内缓存；配置更新后自动失效，后台支持手动刷新与预热。
 - **系统设置审计**: 配置变更不单独新建审计表，而是复用 `system_log_oper`；更新分组时会写入结构化变更 payload，并对敏感配置只记录“已变更”状态，不记录明文前后值。
 - **日志治理约束**: 登录日志属于 `system/auth` 安全证据，操作日志属于 `system/audit` 统一审计流水；两者都不再默认开放“全表清空”，而是统一收敛为“按 `system/config -> audit` 设置中允许的保留期清理”或“按选择集删除”，并强制走二次验证链路。

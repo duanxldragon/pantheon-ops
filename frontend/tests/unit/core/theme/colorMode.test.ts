@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import {
   normalizeColorMode,
@@ -69,6 +69,93 @@ describe('initializePantheonColorMode', () => {
   it('returns a valid color mode', () => {
     const result = initializePantheonColorMode()
     expect(['light', 'dark']).toContain(result)
+  })
+})
+
+describe('colorMode environment boundaries', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('returns light and skips DOM writes when document is unavailable', () => {
+    vi.stubGlobal('document', undefined)
+    expect(getStoredColorMode()).toBe('light')
+    expect(() => applyColorMode('dark')).not.toThrow()
+    expect(initializePantheonColorMode()).toBe('light')
+  })
+
+  it('ignores system listener attachment when matchMedia has no addEventListener', () => {
+    const originalMatchMedia = globalThis.matchMedia
+    Object.defineProperty(globalThis, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: false, media: '(prefers-color-scheme: dark)' }),
+    })
+    try {
+      expect(initializePantheonColorMode()).toBe('light')
+    } finally {
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      })
+    }
+  })
+
+  it('handles system media changes for stored, system and unstored preferences', async () => {
+    vi.resetModules()
+    const { initializePantheonColorMode: initializeFresh } = await import(
+      '../../../../src/core/theme/colorMode'
+    )
+    const listeners: Array<() => void> = []
+    let matchesDark = false
+    const originalMatchMedia = globalThis.matchMedia
+    Object.defineProperty(globalThis, 'matchMedia', {
+      configurable: true,
+      value: () => ({
+        get matches() {
+          return matchesDark
+        },
+        media: '(prefers-color-scheme: dark)',
+        addEventListener: (_event: string, listener: () => void) => {
+          listeners.push(listener)
+        },
+        removeEventListener: () => undefined,
+      }),
+    })
+    const events: string[] = []
+    const handleEvent = (event: Event) => {
+      events.push((event as CustomEvent<string>).detail)
+    }
+    globalThis.addEventListener('pantheon-color-mode-change', handleEvent)
+    try {
+      localStorage.setItem('pantheon_color_mode', 'dark')
+      initializeFresh()
+      expect(listeners).toHaveLength(1)
+      matchesDark = true
+      const eventsBeforeMediaChange = events.length
+      listeners.forEach((listener) => listener())
+      expect(events).toHaveLength(eventsBeforeMediaChange)
+      expect(document.documentElement.dataset.colorMode).toBe('dark')
+      expect(events.at(-1)).toBe('dark')
+
+      localStorage.setItem('pantheon_color_mode', 'system')
+      matchesDark = false
+      listeners.forEach((listener) => listener())
+      expect(document.documentElement.dataset.colorMode).toBe('light')
+      expect(events.at(-1)).toBe('system')
+
+      localStorage.removeItem('pantheon_color_mode')
+      matchesDark = true
+      listeners.forEach((listener) => listener())
+      expect(document.documentElement.dataset.colorMode).toBe('dark')
+      expect(events.at(-1)).toBe('dark')
+    } finally {
+      globalThis.removeEventListener('pantheon-color-mode-change', handleEvent)
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      })
+    }
   })
 })
 

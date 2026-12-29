@@ -6,14 +6,14 @@ Pantheon Ops 是构建在 [Pantheon Base](https://github.com/duanxldragon/panthe
 
 ## 版本与 Base 消费
 
-| 项 | 当前值 |
-| --- | --- |
-| Ops 产品版本（[`VERSION`](./VERSION)） | `0.26.8` |
-| 消费的 Base 正式发行 | `pantheon-base-v0.26.8`（release line `release/0.26`） |
-| 消费的 Base 提交 | `1bbf57854b89941bfa7178285e05b07423743adb`（2026-12-25 锁定） |
-| 锁文件 | [`foundation-release.lock.json`](./foundation-release.lock.json)（`releaseVersion`、`baseCommit`、资产与共享路径 SHA-256 的唯一权威来源） |
-| Base 变更记录 | [Base 发布说明索引](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.md) / [v0.26.8](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.8.md) |
-| 继承说明 | [`docs/PROJECT_INHERITANCE.md`](./docs/PROJECT_INHERITANCE.md)（升级、重建、所有权与验证门禁） |
+| 项                                     | 当前值                                                                                                                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ops 产品版本（[`VERSION`](./VERSION)） | `0.26.10`                                                                                                                                                                                                                    |
+| 消费的 Base 正式发行                   | `pantheon-base-v0.26.10`（release line `release/0.26`）                                                                                                                                                                      |
+| 消费的 Base 提交                       | `ffda334d1a9283b2b2f3c3342f2a0531b893cd58`（2026-12-29 锁定）                                                                                                                                                                |
+| 锁文件                                 | [`foundation-release.lock.json`](./foundation-release.lock.json)（`releaseVersion`、`baseCommit`、资产与共享路径 SHA-256 的唯一权威来源）                                                                                    |
+| Base 变更记录                          | [Base 发布说明索引](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.md) / [v0.26.10](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.10.md) |
+| 继承说明                               | [`docs/PROJECT_INHERITANCE.md`](./docs/PROJECT_INHERITANCE.md)（升级、重建、所有权与验证门禁）                                                                                                                               |
 
 `VERSION` 必须与锁文件的 `releaseVersion` 数值一致。升级 Base 时使用 `npm run fetch:base-release -- --release pantheon-base-vX.Y.Z` 获取并校验官方资产，再通过 `npm run rebuild:from-base` 重建，不手工复制 Base 文件。
 
@@ -21,19 +21,19 @@ Pantheon Ops 是构建在 [Pantheon Base](https://github.com/duanxldragon/panthe
 
 当前处于试点交付准备阶段，尚未完成试点验收。以下能力按源码与装配现状描述，不等于当前候选已通过全部验收。
 
-| 领域 | 当前实现与说明 |
-| --- | --- |
-| CMDB | 主机、分组、标签、状态与引用关系；主机资产清单、分组匹配与导入导出相关能力。 |
-| BizScope | 业务域、环境与资源绑定，为其他业务域提供范围与环境上下文。 |
-| Service | 应用、服务、服务实例及生命周期管理，向部署与 K8s 提供实例关联。 |
-| Deploy | 软件包、任务模板、部署任务、SSH 执行、队列/租约/checkpoint、取消、重试与回滚相关能力。 |
-| K8s | 集群与 namespace 绑定、工作负载、镜像 Release、RBAC 同步与变更保护；Helm 专用模块只做登记记录，不执行 Chart 安装。 |
-| Observability | Prometheus/VM、Loki、Tempo 等 provider 查询、告警与工作区维护相关能力。 |
-| FileDist | 文件分发任务、存储与执行相关能力；真实传输需按目标环境单独验收。 |
-| CICD / ArgoCD | ArgoCD provider 与 GitOps 应用集成；生产 webhook 沿用既定合同。 |
-| ModuleGovernance | 业务模块目录、模块启用/禁用计划、集成开关与后台任务生命周期治理。 |
-| OpsInit | Ops overlay 组合根：业务模块装配、菜单/权限/i18n seed、品牌配置与运维工作台。 |
-| Credential / Secrets | 凭据与业务加密密钥相关共享能力，供部署、K8s、可观测等业务模块复用。 |
+| 领域                 | 当前实现与说明                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| CMDB                 | 主机、分组、标签、状态与引用关系；主机资产清单、分组匹配与导入导出相关能力。                                       |
+| BizScope             | 业务域、环境与资源绑定，为其他业务域提供范围与环境上下文。                                                         |
+| Service              | 应用、服务、服务实例及生命周期管理，向部署与 K8s 提供实例关联。                                                    |
+| Deploy               | 软件包、任务模板、部署任务、SSH 执行、队列/租约/checkpoint、取消、重试与回滚相关能力。                             |
+| K8s                  | 集群与 namespace 绑定、工作负载、镜像 Release、RBAC 同步与变更保护；Helm 专用模块只做登记记录，不执行 Chart 安装。 |
+| Observability        | Prometheus/VM、Loki、Tempo 等 provider 查询、告警与工作区维护相关能力。                                            |
+| FileDist             | 文件分发任务、存储与执行相关能力；真实传输需按目标环境单独验收。                                                   |
+| CICD / ArgoCD        | ArgoCD provider 与 GitOps 应用集成；生产 webhook 沿用既定合同。                                                    |
+| ModuleGovernance     | 业务模块目录、模块启用/禁用计划、集成开关与后台任务生命周期治理。                                                  |
+| OpsInit              | Ops overlay 组合根：业务模块装配、菜单/权限/i18n seed、品牌配置与运维工作台。                                      |
+| Credential / Secrets | 凭据与业务加密密钥相关共享能力，供部署、K8s、可观测等业务模块复用。                                                |
 
 Helm 专用接口只提供发布记录登记、查询和删除登记，不执行 Chart 安装、升级、回滚或卸载。新建记录固定为 `registered`，请求中的运行状态不作为执行结果保存；所有响应的 `status` 和兼容字段 `effectiveStatus` 均为 `registered`，历史原始状态保留在 `storedStatus`，不重写历史数据库行。删除登记不会卸载集群资源。
 

@@ -58,4 +58,25 @@ describe('CodeDiffViewer', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'common.codeDiff.split' }));
     expect(container.querySelector('.code-diff-viewer__split')).not.toBeNull();
   });
+
+  it('renders loading/error states while keeping the CodeMirror host mounted across transitions', () => {
+    const onRetry = vi.fn();
+    const { rerender, container } = render(<CodeDiffViewer original="a" modified="b" loading />);
+    expect(container.querySelector('.page-loading')).not.toBeNull();
+    const hostWhileLoading = container.querySelector('.code-diff-viewer__cm-host');
+    expect(hostWhileLoading).not.toBeNull();
+    expect(
+      (container.querySelector('.code-diff-viewer__content') as HTMLElement).style.display,
+    ).toBe('none');
+    rerender(<CodeDiffViewer original="a" modified="b" error="Diff failed" onRetry={onRetry} />);
+    expect(screen.getByText('Diff failed')).toBeTruthy();
+    expect(container.querySelector('.code-diff-viewer__cm-host')).toBe(hostWhileLoading);
+    fireEvent.click(screen.getByRole('button', { name: /common.retry|重试/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(<CodeDiffViewer original="a" modified="b" />);
+    expect(container.querySelector('.code-diff-viewer__cm-host')).toBe(hostWhileLoading);
+    expect(
+      (container.querySelector('.code-diff-viewer__content') as HTMLElement).style.display,
+    ).toBe('block');
+  });
 });

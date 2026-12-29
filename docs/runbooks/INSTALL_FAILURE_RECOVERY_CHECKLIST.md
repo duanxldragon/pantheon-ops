@@ -1,6 +1,6 @@
 # Pantheon Ops 空环境安装与失败恢复清单
 
-- 适用基线：`pantheon-base-v0.26.8`（Foundation Release 锁定快照）+ `pantheon-ops` 当前 `main`。
+- 适用基线：`pantheon-base-v0.26.10`（Foundation Release 锁定快照）+ `pantheon-ops` 当前 `main`。
 - 目标：在空环境完成安装/初始化，并在任一步失败时给出可核对的恢复动作；配套权威入口：[DEPLOYMENT_GUIDE.md](../DEPLOYMENT_GUIDE.md)、[VERSION_MANAGEMENT_GUIDE.md](../VERSION_MANAGEMENT_GUIDE.md)、[PRODUCTION_BACKUP_RESTORE_DRILL_G2.md](./PRODUCTION_BACKUP_RESTORE_DRILL_G2.md)、[RC1_TROUBLESHOOTING_RUNBOOK.md](../operations/RC1_TROUBLESHOOTING_RUNBOOK.md)。
 - 凭据红线：命令示例中的 `CHANGE_ME*`/`<...>` 必须由密钥系统或本地被忽略 `.env.local` 注入；禁止把真实值写入 shell 历史、日志、证据或提交。
 
@@ -26,7 +26,7 @@ PANTHEON_ENABLE_DYNAMIC_MODULES=false
 ```
 
 - [ ] 业务模块额外密钥（按启用模块配置，缺省时相关功能应拒绝而非降级明文）：`PANTHEON_DEPLOY_CREDENTIAL_KEY`、`PANTHEON_BUSINESS_SECRET_KEY`、`PANTHEON_K8S_KUBECONFIG_KEY`、`PANTHEON_ARGOCD_ENCRYPTION_KEY`。
-- [ ] 镜像/产物：使用与 `VERSION` 一致的 `pantheon-base` 后端镜像 tag（当前 `v0.26.8`）；K8s 清单 `k8s/secret.yaml.example` 的 7 个 active 必需键、`configmap.yaml` 的 `PANTHEON_ENABLE_DYNAMIC_MODULES=false` 与 `pantheon_base` 库名已在 Base PR #608 修正，随下一次 foundation release 同步。
+- [ ] 镜像/产物：使用与 `VERSION` 一致的 `pantheon-base` 后端镜像 tag（当前 `v0.26.10`）；K8s 清单 `k8s/secret.yaml.example` 的 7 个 active 必需键、`configmap.yaml` 的 `PANTHEON_ENABLE_DYNAMIC_MODULES=false` 与 `pantheon_base` 库名已在 Base v0.26.9/v0.26.10 同步。
 - [ ] 先用非生产/隔离库演练安装并记录证据；禁止把演练凭据用于生产。
 
 ## 2. 空环境安装步骤（逐项可核对）
@@ -44,19 +44,19 @@ PANTHEON_ENABLE_DYNAMIC_MODULES=false
 
 ## 3. 失败模式与恢复清单
 
-| 阶段/症状 | 常见原因 | 定位方式（脱敏） | 恢复动作 | 验证 |
-| --- | --- | --- | --- | --- |
-| 启动即退出：缺少环境变量 | §4 必需键缺失（如令牌 secret、`PANTHEON_REDIS_*`、`PANTHEON_DSN`） | 启动日志错误 key/变量名 | 补齐环境变量后重启；不得用默认值/弱密钥绕过 | `/healthz` 200 |
-| 启动即退出：Redis fail-fast | 生产模式缺 `PANTHEON_REDIS_ADDR` 或连接失败（认证链/会话依赖 Redis） | 日志 Redis 地址/连接错误 | 修复 Redis 地址/密码/网络；确认 `PANTHEON_REDIS_ADDR` 有效后重启 | 启动成功，登录可用 |
-| 数据库连接/权限失败 | DSN 错误、库不存在、账号缺 DDL/DML 权限、库名非 `pantheon_base` | 启动日志 MySQL 错误码（表/库名） | 创建空库与授权账号；修正 DSN；不手工改 `schema_migrations` | `SELECT 1` 成功，迁移启动 |
-| 迁移失败 / dirty=true | 迁移中断、前置检查失败、重复启动 | `schema_migrations` version/dirty、迁移日志 | **不要手工清 dirty 掩盖**；按 preflight/dirty 守卫与升级恢复手册处理：修复数据/权限后重跑迁移；必要时从备份恢复后重试 | 迁移单行 `dirty=false`，版本匹配 |
-| Seed/首次管理员失败 | `PANTHEON_INITIAL_ADMIN_PASSWORD` <12 位或已存在冲突数据 | 启动日志 seed 错误 | 提供合规密码/清理冲突测试数据后重启；生产库不可随意清空 | 登录成功 |
-| 端口占用 / 健康检查失败 | 端口冲突、启动未完成 | 端口监听与日志 | 更换端口或等待启动完成；确认依赖可达 | `/healthz` `/readyz` 200 |
-| 登录成功但页面空白/样式异常 | 前端 dist 未构建/网关未代理 `/api`/CORS origin 不匹配 | 浏览器 console/network、网关日志 | 重新构建前端；修正代理与 `PANTHEON_ALLOWED_ORIGINS`；清缓存硬刷新 | 登录页/工作台渲染，无 console error |
-| K8s 部署镜像拉取/启动失败 | 清单镜像 tag 旧（历史 `v0.12.0` 已修）或缺 Secret 键（历史缺 7 个 active 键已修） | Pod events / `k8s/secret.yaml.example` diff | 使用 `VERSION` 对应 tag；按 `DEPLOYMENT_GUIDE.md` §4 补齐 secret keys；同步下一次 foundation release 后复核 | Pod Ready，`/healthz` 200 |
-| 模块启动 panic（如 `audit.policy.invalid_registration`） | 历史缺陷：停用 observability 后重启仍 bootstrap | 启动日志 panic key | 2026-12-27 起已按持久化 module desired state 跳过 bootstrap；确认使用修复后候选并核查模块状态 | 重启稳定；模块诊断正常 |
-| MFA/登录策略阻断 | 生产开启 MFA 但未绑定 TOTP；`login.mfa_enabled` 配置错误 | 登录响应错误 key、系统设置 | 由管理员通过受控流程完成 TOTP 绑定/救援；修正系统设置；不得关闭 MFA 绕过生产基线 | 登录 + MFA 全流程通过 |
-| 外部集成不可用（Prometheus/K8s/ArgoCD/S3 等） | 网络/白名单/凭据错误、功能未接入 | 模块诊断与集成测试响应的稳定错误 key | 按 RC1 排障手册逐层修复；不可用时登记受控 gap（`EXTERNAL_PROVIDER_UNAVAILABLE`），不得伪造通过 | 集成测试 200/健康 |
+| 阶段/症状                                                | 常见原因                                                                          | 定位方式（脱敏）                            | 恢复动作                                                                                                              | 验证                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 启动即退出：缺少环境变量                                 | §4 必需键缺失（如令牌 secret、`PANTHEON_REDIS_*`、`PANTHEON_DSN`）                | 启动日志错误 key/变量名                     | 补齐环境变量后重启；不得用默认值/弱密钥绕过                                                                           | `/healthz` 200                      |
+| 启动即退出：Redis fail-fast                              | 生产模式缺 `PANTHEON_REDIS_ADDR` 或连接失败（认证链/会话依赖 Redis）              | 日志 Redis 地址/连接错误                    | 修复 Redis 地址/密码/网络；确认 `PANTHEON_REDIS_ADDR` 有效后重启                                                      | 启动成功，登录可用                  |
+| 数据库连接/权限失败                                      | DSN 错误、库不存在、账号缺 DDL/DML 权限、库名非 `pantheon_base`                   | 启动日志 MySQL 错误码（表/库名）            | 创建空库与授权账号；修正 DSN；不手工改 `schema_migrations`                                                            | `SELECT 1` 成功，迁移启动           |
+| 迁移失败 / dirty=true                                    | 迁移中断、前置检查失败、重复启动                                                  | `schema_migrations` version/dirty、迁移日志 | **不要手工清 dirty 掩盖**；按 preflight/dirty 守卫与升级恢复手册处理：修复数据/权限后重跑迁移；必要时从备份恢复后重试 | 迁移单行 `dirty=false`，版本匹配    |
+| Seed/首次管理员失败                                      | `PANTHEON_INITIAL_ADMIN_PASSWORD` <12 位或已存在冲突数据                          | 启动日志 seed 错误                          | 提供合规密码/清理冲突测试数据后重启；生产库不可随意清空                                                               | 登录成功                            |
+| 端口占用 / 健康检查失败                                  | 端口冲突、启动未完成                                                              | 端口监听与日志                              | 更换端口或等待启动完成；确认依赖可达                                                                                  | `/healthz` `/readyz` 200            |
+| 登录成功但页面空白/样式异常                              | 前端 dist 未构建/网关未代理 `/api`/CORS origin 不匹配                             | 浏览器 console/network、网关日志            | 重新构建前端；修正代理与 `PANTHEON_ALLOWED_ORIGINS`；清缓存硬刷新                                                     | 登录页/工作台渲染，无 console error |
+| K8s 部署镜像拉取/启动失败                                | 清单镜像 tag 旧（历史 `v0.12.0` 已修）或缺 Secret 键（历史缺 7 个 active 键已修） | Pod events / `k8s/secret.yaml.example` diff | 使用 `VERSION` 对应 tag；按 `DEPLOYMENT_GUIDE.md` §4 补齐 secret keys；同步下一次 foundation release 后复核           | Pod Ready，`/healthz` 200           |
+| 模块启动 panic（如 `audit.policy.invalid_registration`） | 历史缺陷：停用 observability 后重启仍 bootstrap                                   | 启动日志 panic key                          | 2026-12-27 起已按持久化 module desired state 跳过 bootstrap；确认使用修复后候选并核查模块状态                         | 重启稳定；模块诊断正常              |
+| MFA/登录策略阻断                                         | 生产开启 MFA 但未绑定 TOTP；`login.mfa_enabled` 配置错误                          | 登录响应错误 key、系统设置                  | 由管理员通过受控流程完成 TOTP 绑定/救援；修正系统设置；不得关闭 MFA 绕过生产基线                                      | 登录 + MFA 全流程通过               |
+| 外部集成不可用（Prometheus/K8s/ArgoCD/S3 等）            | 网络/白名单/凭据错误、功能未接入                                                  | 模块诊断与集成测试响应的稳定错误 key        | 按 RC1 排障手册逐层修复；不可用时登记受控 gap（`EXTERNAL_PROVIDER_UNAVAILABLE`），不得伪造通过                        | 集成测试 200/健康                   |
 
 ## 4. 回滚与恢复原则
 

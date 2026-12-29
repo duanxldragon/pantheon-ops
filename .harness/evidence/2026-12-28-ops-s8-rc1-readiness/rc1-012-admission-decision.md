@@ -78,3 +78,8 @@
 - RC1-010 独立只读评审结果见 `rc1-010-independent-review-result.md`（首轮发现 PR #319 P1 幂等中间件认证前重放风险，已由 `329c15c0` 修复并通过复审 approved）。
 - 受控残余限制见 `rc1-009-known-risks.md` 最终收尾状态与 `docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md`。
 - 签署记录：维护者授权代理收口（2026-12-28）；无人工签名。
+
+## 2026-12-29 更新：Foundation 同步完成
+
+- RC1-R09 关闭：Base v0.26.10 已发布并由 Ops 通过官方 release 资产锁定/重建消费；最终候选基线更新为 Base `pantheon-base-v0.26.10`（`ffda334d1a9283b2b2f3c3342f2a0531b893cd58`）。
+- 仍保留受控限制：FLOW-013 部分场景、F7 告警结构化关联/分组/close、ArgoCD `/api/version` 连接测试发现、WinRM 搁置、生产规模/多副本/全角色浏览器矩阵上线前 Gate；RC1 正式人工签署仍为委托授权记录。

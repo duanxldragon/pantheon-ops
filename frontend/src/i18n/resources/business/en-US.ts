@@ -1980,6 +1980,9 @@ const generatedenUSFallback = {
   "business.k8s.workload.status.degraded": "Degraded",
   "business.k8s.workload.status.not_ready": "Not Ready",
   "business.k8s.workload.status.failed": "Failed",
+  "business.k8s.observability.openMetrics": "View metrics",
+  "business.k8s.observability.openLogs": "View logs",
+  "business.k8s.observability.openTraces": "View traces",
   "operations.module_governance.menu": "Ops Platform Settings",
   "business.module_governance.menu.title": "Ops Platform Settings",
   "business.module_governance.title": "Ops Platform Settings",
@@ -2178,6 +2181,8 @@ const generatedenUSFallback = {
   "business.observability.monitoring.backToInstance": "Back to Service Instance",
   "business.observability.monitoring.clearInstanceFilter": "Show All Targets",
   "business.observability.monitoring.instanceTargetEmpty": "No monitoring scrape target is registered for this service instance's host yet",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "View deploy tasks",
+  "business.observability.alertCenter.eventDetail.openAudit": "View audit log",
   "app.workspace.ops": "Operations Console",
   "business.opsinit.workbench.title": "Operations Workbench",
   "business.opsinit.workbench.subtitle": "See the failed deployments that need action and the common operations entries you are authorized to use.",
@@ -3666,12 +3671,7 @@ const generatedenUSFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} Modified",
   "business.cicd.argocd.feedback.viewDiff": "Inspect Manifest Diff ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "View Release History",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads",
-  "business.k8s.observability.openMetrics": "View metrics",
-  "business.k8s.observability.openLogs": "View logs",
-  "business.k8s.observability.openTraces": "View traces",
-  "business.observability.alertCenter.eventDetail.openDeployTasks": "View deploy tasks",
-  "business.observability.alertCenter.eventDetail.openAudit": "View audit log"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads"
 };
 
 export default generatedenUSFallback;

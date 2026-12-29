@@ -35,11 +35,15 @@ vim secret.yaml
 kubectl apply -f secret.yaml
 ```
 
-**Required secrets**:
-- `PANTHEON_DSN`: MySQL connection string
+**Required secrets** (see `docs/DEPLOYMENT_GUIDE.md` §4 for full requirements):
+
+- `PANTHEON_DSN`: MySQL connection string (database `pantheon_base`)
 - `PANTHEON_REDIS_ADDR`: Redis host:port
 - `PANTHEON_REDIS_PASSWORD`: Redis password
 - `PANTHEON_METRICS_BEARER_TOKEN`: Metrics endpoint auth token
+- `PANTHEON_INITIAL_ADMIN_PASSWORD`: first-boot admin password (>= 12 chars)
+- `PANTHEON_ACCESS_TOKEN_SECRET`, `PANTHEON_REFRESH_TOKEN_SECRET`, `PANTHEON_OP_TOKEN_SECRET`, `PANTHEON_SETTING_SECRET`, `PANTHEON_MFA_SECRET`: signing/encryption secrets (each >= 32 bytes)
+- `PANTHEON_ALLOWED_ORIGINS`: production frontend origins (comma-separated)
 
 ### 3. Apply ConfigMap
 
@@ -48,6 +52,7 @@ kubectl apply -f configmap.yaml
 ```
 
 **Review configuration** in `configmap.yaml` before applying. Key settings:
+
 - `PANTHEON_ENV`: Set to `production`
 - `PANTHEON_AUTO_MIGRATE`: Set to `false` (run migrations manually)
 - Rate limiting: Adjust `PANTHEON_API_RATE_LIMIT_MAX` based on load
@@ -59,6 +64,7 @@ kubectl apply -f backend/
 ```
 
 This creates:
+
 - **Deployment**: 3 replicas with rolling update strategy
 - **Service**: ClusterIP service on port 8080
 - **HPA**: Autoscaler (3-10 replicas based on CPU/memory)
@@ -66,6 +72,7 @@ This creates:
 ### 5. Configure Ingress
 
 **Edit `ingress.yaml`**:
+
 - Replace `pantheon.example.com` with your actual domain
 - Update `cert-manager.io/cluster-issuer` if using different issuer
 - Adjust rate limiting annotations if needed
@@ -104,23 +111,26 @@ curl https://pantheon.example.com/health
 
 ### Per Pod
 
-| Resource | Request | Limit |
-|----------|---------|-------|
-| CPU | 250m | 1000m (1 core) |
-| Memory | 512Mi | 1Gi |
+| Resource | Request | Limit          |
+| -------- | ------- | -------------- |
+| CPU      | 250m    | 1000m (1 core) |
+| Memory   | 512Mi   | 1Gi            |
 
 ### Cluster Sizing Recommendations
 
 **Small** (Development/Staging):
+
 - 3 nodes: 2 vCPU, 4GB RAM each
 - Total: 6 vCPU, 12GB RAM
 
 **Medium** (Production - Low/Medium Traffic):
+
 - 5 nodes: 4 vCPU, 8GB RAM each
 - Total: 20 vCPU, 40GB RAM
 - Supports up to 10 pods (autoscaling)
 
 **Large** (Production - High Traffic):
+
 - 10+ nodes: 8 vCPU, 16GB RAM each
 - Use autoscaling node groups
 - Supports 20+ pods
@@ -130,6 +140,7 @@ curl https://pantheon.example.com/health
 ### Scaling
 
 **Manual Scaling**:
+
 ```bash
 kubectl scale deployment pantheon-backend -n pantheon --replicas=5
 ```
@@ -137,6 +148,7 @@ kubectl scale deployment pantheon-backend -n pantheon --replicas=5
 **Autoscaling**:
 
 HPA is configured to scale 3-10 replicas based on:
+
 - CPU utilization: 70% threshold
 - Memory utilization: 80% threshold
 
@@ -151,6 +163,7 @@ kubectl describe hpa pantheon-backend-hpa -n pantheon
 ### Updating
 
 **Update to new version**:
+
 ```bash
 # Option 1: Set image directly
 kubectl set image deployment/pantheon-backend \
@@ -165,6 +178,7 @@ kubectl rollout status deployment/pantheon-backend -n pantheon
 ```
 
 **Rollback**:
+
 ```bash
 # Rollback to previous version
 kubectl rollout undo deployment/pantheon-backend -n pantheon
@@ -238,6 +252,7 @@ kubectl get events -n pantheon --watch
 **Symptoms**: Pods in `Pending`, `CrashLoopBackOff`, or `Error` state.
 
 **Diagnosis**:
+
 ```bash
 # Describe pod to see events
 kubectl describe pod -n pantheon pantheon-backend-xxxxx-yyyyy
@@ -250,6 +265,7 @@ kubectl logs -n pantheon pantheon-backend-xxxxx-yyyyy --previous
 ```
 
 **Common causes**:
+
 - Database connection failure (check `PANTHEON_DSN` in secret)
 - Redis connection failure (check `PANTHEON_REDIS_ADDR`)
 - Insufficient resources (check node capacity)
@@ -318,11 +334,13 @@ kubectl get deployment pantheon-backend -n pantheon -o yaml | grep -A 5 resource
 ### Secret Management
 
 **Production recommendations**:
+
 - Use **Sealed Secrets** (bitnami-labs/sealed-secrets)
 - Use **External Secrets Operator** (external-secrets/external-secrets)
 - Use cloud provider secret management (AWS Secrets Manager, GCP Secret Manager, Azure Key Vault)
 
 **Never**:
+
 - Commit actual secrets to git
 - Store secrets in plain text
 - Share secrets via insecure channels
@@ -330,6 +348,7 @@ kubectl get deployment pantheon-backend -n pantheon -o yaml | grep -A 5 resource
 ### Network Security
 
 **Recommended**:
+
 ```bash
 # Add NetworkPolicy to restrict pod-to-pod traffic
 kubectl apply -f network-policy.yaml
@@ -338,6 +357,7 @@ kubectl apply -f network-policy.yaml
 ### RBAC
 
 Follow least-privilege principle:
+
 - Service accounts should have minimal permissions
 - Use separate service accounts for different components
 - Review ClusterRole bindings regularly
@@ -345,6 +365,7 @@ Follow least-privilege principle:
 ### Image Security
 
 **Best practices**:
+
 - Scan images for vulnerabilities before deployment
 - Use specific image tags (not `:latest`)
 - Pull from trusted registries only
@@ -360,7 +381,7 @@ name: Deploy to Kubernetes
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
 
 jobs:
   deploy:
@@ -398,6 +419,7 @@ kubectl exec -it -n pantheon deployment/pantheon-backend -- sh
 ```
 
 **Recommendation**: Use a separate Job for migrations:
+
 ```yaml
 apiVersion: batch/v1
 kind: Job
@@ -408,12 +430,12 @@ spec:
   template:
     spec:
       containers:
-      - name: migration
-        image: ghcr.io/duanxldragon/pantheon-base/backend:v0.11.2
-        command: ["/app/migrate"]
-        envFrom:
-        - secretRef:
-            name: pantheon-secret
+        - name: migration
+          image: ghcr.io/duanxldragon/pantheon-base/backend:v0.26.10
+          command: ["/app/migrate"]
+          envFrom:
+            - secretRef:
+                name: pantheon-secret
       restartPolicy: Never
 ```
 
@@ -422,17 +444,20 @@ spec:
 ### Regular Tasks
 
 **Weekly**:
+
 - Review pod logs for errors
 - Check resource usage trends
 - Review HPA scaling events
 
 **Monthly**:
+
 - Update Kubernetes cluster
 - Update application images
 - Review and rotate secrets
 - Check for security updates
 
 **Quarterly**:
+
 - Review and optimize resource limits
 - Audit RBAC permissions
 - Review network policies
@@ -441,6 +466,7 @@ spec:
 ## 🆘 Support
 
 For issues or questions:
+
 - **Documentation**: [docs/DEPLOYMENT_GUIDE.md](../docs/DEPLOYMENT_GUIDE.md)
 - **Architecture**: [docs/designs/](../docs/designs/)
 - **GitHub Issues**: https://github.com/duanxldragon/pantheon-base/issues

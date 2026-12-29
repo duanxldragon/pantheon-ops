@@ -6,7 +6,7 @@ status: Active
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
   - docs/contracts/DOCUMENT_GOVERNANCE_CONTRACT.md
-updated_at: 2026-11-04
+updated_at: 2026-12-15
 ---
 
 # 代码质量与安全治理策略
@@ -38,7 +38,7 @@ English version: [QUALITY_AND_SECURITY_STRATEGY.en.md](./QUALITY_AND_SECURITY_ST
 
 风险优先用于日常整改投入与合并审查；不自动豁免发布门禁。当前 `.github/workflows/release-gate.yml` 对 foundation release 候选要求 SonarCloud 分析，并要求未解决的 BUG / VULNERABILITY / CODE_SMELL 为零。这是现行发布阶段的额外硬条件，和前述不主动为低风险风格重构的投入原则分别适用。
 
-Agent 必须保留和满足现行门禁，不能将“外部对比：无”解释为发布阶段不执行 Sonar。门禁范围、阈值、required/advisory 或豁免调整属于维护者的质量门禁触点；本轮只校准说明，不降低门禁。具体执行以 workflow 为准，远程实际结果需候选 run 证据。
+Agent 必须保留和满足现行门禁，不能将“外部对比：无”解释为发布阶段不执行 Sonar。门禁范围、阈值、required/advisory 或豁免调整属于维护者的质量门禁触点；具体执行以 workflow 为准，远程实际结果需候选 run 证据。
 
 ## 2. 仓库分层
 
@@ -51,7 +51,7 @@ Agent 必须保留和满足现行门禁，不能将“外部对比：无”解�
 - GitHub required checks 未通过。
 - CodeQL 命中可达的高危安全问题。
 - `system/auth`、`system/iam`、`system/config`、权限、审计、共享 `pkg/*`、生成器、CI、凭据处理出现未解释的高风险变更。
-目标阈值：
+  目标阈值：
 
 - New Code 覆盖率默认不低于 `80%`，例外必须在 PR 中说明补测计划。
 - 高风险改动必须在 PR 中写明 residual risk、回滚方式和补充验证，而不是依赖额外人工审批才允许合并。
@@ -115,7 +115,7 @@ GitHub Actions 是主门禁，负责：
 
 Branch Protection 只要求 GitHub-native checks。不要把 Codacy 或其他外部扫描器的 check 加入 required checks。
 
-作用于 `main` 的 ruleset（`solo dev merge rules`）自 2026-09-08 起同时要求 `Quality Gates` 与 `Security Gates` 两个 required status checks；`Security Gates` 失败的 PR 不能合并，安全门禁不再只是 push/定期扫描阶段的信号。
+作用于 `main` 的 ruleset（`solo dev merge rules`）当前要求 `Quality Gates`、`Security Gates`、`Unit Tests` 与 `CI Summary` 四个 required status checks；任一失败的 PR 不能合并。SonarCloud 由 `.github/workflows/sonarcloud.yml` 在 PR 与 `main` 上执行 `SonarCloud Code Analysis`（当前不属于合并必需检查），但 Foundation Release Gate 要求候选 commit 的 `main` 分析 Quality Gate 为 `OK` 且未解决 `BUG` / `VULNERABILITY` / `CODE_SMELL` 均为 0。
 
 ### 3.2 CodeQL
 

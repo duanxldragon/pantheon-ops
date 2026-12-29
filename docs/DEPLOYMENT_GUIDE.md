@@ -7,12 +7,12 @@
 
 `pantheon-base` 提供单体后端与前端静态资源镜像。生产运行依赖：
 
-| 组件 | 支持版本 | 用途 |
-| --- | --- | --- |
-| MySQL | 8.0+ | `pantheon_base` 主数据库 |
-| Redis | 7.0+ | 认证会话、令牌吊销、限流与 Casbin watcher |
-| 对象存储 | 可选，S3 兼容 | `upload.storage_driver=s3` 时的文件存储（AWS S3 / MinIO / RustFS / OSS 兼容网关） |
-| OTLP 后端 | 可选 | OpenTelemetry traces |
+| 组件      | 支持版本      | 用途                                                                              |
+| --------- | ------------- | --------------------------------------------------------------------------------- |
+| MySQL     | 8.0+          | `pantheon_base` 主数据库                                                          |
+| Redis     | 7.0+          | 认证会话、令牌吊销、限流与 Casbin watcher                                         |
+| 对象存储  | 可选，S3 兼容 | `upload.storage_driver=s3` 时的文件存储（AWS S3 / MinIO / RustFS / OSS 兼容网关） |
+| OTLP 后端 | 可选          | OpenTelemetry traces                                                              |
 
 仓库根目录的 `docker-compose.yml` 只启动 MySQL 与 Redis，供本地开发和验证使用；它不是完整生产编排文件。仓库当前也不提供可直接应用的 Kubernetes manifests。生产平台应基于本指南维护自己的 Secret、Deployment、Service、Ingress、备份和告警配置。
 
@@ -29,7 +29,7 @@ docker build \
 docker push registry.example.com/pantheon-base:pantheon-base-vX.Y.Z
 ```
 
-Dockerfile 使用 Node.js 24 构建前端、Go 1.26.10 构建后端，最终进程以非 root 用户运行。不要从未通过 `Release Gate Summary` 的 commit 构建生产镜像。
+Dockerfile 使用 Node.js 24 构建前端、Go 1.26.12 构建后端，最终进程以非 root 用户运行。不要从未通过 `Release Gate Summary` 的 commit 构建生产镜像。
 
 ## 3. 数据库初始化
 
@@ -45,10 +45,10 @@ Dockerfile 使用 Node.js 24 构建前端、Go 1.26.10 构建后端，最终进�
 
 **例外（AUD-001c）**：低代码生成的业务表不在此禁令覆盖范围内——它们只在运行时才有 schema，由生成模块的 `Migrate()`（内部为 GORM `AutoMigrate`）经 `BootstrapFunc` 在启动时创建，不受开关控制。逐类对号入座：
 
-| 表 | 由谁创建 | 受 `PANTHEON_AUTO_MIGRATE` 控制 |
-| --- | --- | --- |
-| 平台表（`system_*` / `platform_*`） | `backend/pkg/database/migrations/` 版本化迁移 | 是（生产恒 false，只走迁移） |
-| 低代码生成的业务表及其关联表 | 生成模块的 `Migrate()`，经 `BootstrapFunc` 在启动时执行，内部为 `AutoMigrate` | **否**（始终 AutoMigrate） |
+| 表                                  | 由谁创建                                                                      | 受 `PANTHEON_AUTO_MIGRATE` 控制 |
+| ----------------------------------- | ----------------------------------------------------------------------------- | ------------------------------- |
+| 平台表（`system_*` / `platform_*`） | `backend/pkg/database/migrations/` 版本化迁移                                 | 是（生产恒 false，只走迁移）    |
+| 低代码生成的业务表及其关联表        | 生成模块的 `Migrate()`，经 `BootstrapFunc` 在启动时执行，内部为 `AutoMigrate` | **否**（始终 AutoMigrate）      |
 
 这条例外不是免费的，两条操作后果：
 
@@ -63,10 +63,10 @@ Dockerfile 使用 Node.js 24 构建前端、Go 1.26.10 构建后端，最终进�
 
 `platform.tenant_mode` 决定这个部署是否启用租户维度，默认 `compat`：
 
-| 模式 | 行为 | 适用 |
-| --- | --- | --- |
-| `compat`（默认） | 所有请求解析到平台全局作用域（`tenant_id = 0`），不校验 membership，Casbin 全部 `tenant:0` | 单租户部署、存量部署升级到本版本后的初始状态 |
-| `multi` | 按合同 §3 解析租户上下文：主体 claim / 平台声明 / `X-Tenant-Id`（需平台能力），并在读写上强制 `tenant_id` 谓词 | 需要多租户控制台、租户配额与租户成员管理的部署 |
+| 模式             | 行为                                                                                                           | 适用                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `compat`（默认） | 所有请求解析到平台全局作用域（`tenant_id = 0`），不校验 membership，Casbin 全部 `tenant:0`                     | 单租户部署、存量部署升级到本版本后的初始状态   |
+| `multi`          | 按合同 §3 解析租户上下文：主体 claim / 平台声明 / `X-Tenant-Id`（需平台能力），并在读写上强制 `tenant_id` 谓词 | 需要多租户控制台、租户配额与租户成员管理的部署 |
 
 - **开启方式**：在「系统设置 → 平台 → `platform.tenant_mode`」改为 `multi`，或直接更新 `system_setting` 后重启（读取有 5 秒进程内缓存）。该设置是公开配置，租户切换器与租户控制台据此渲染。
 - **单向**：`multi` 是 `compat` 的超集。存在未删除且 `tenant_id > 0` 的租户时，降级回 `compat` 会被拒绝（`setting_service.guardTenantModeDowngrade`）；真需要回退时按数据回滚处理，禁止在 `multi` 写入后直接改回 `compat` 继续运行（合同 §6）。
@@ -81,26 +81,26 @@ Dockerfile 使用 Node.js 24 构建前端、Go 1.26.10 构建后端，最终进�
 
 生产环境至少配置以下变量：
 
-| 变量 | 要求 |
-| --- | --- |
-| `PANTHEON_ENV` | 固定为 `production` |
-| `PANTHEON_DSN` | 指向独占的 `pantheon_base` 数据库 |
-| `PANTHEON_REDIS_ADDR` | Redis 地址；认证链依赖 Redis。生产缺地址或连接失败时启动直接失败（fail-fast） |
-| `PANTHEON_REDIS_PASSWORD` | Redis 密码 |
-| `PANTHEON_REDIS_REQUIRED` | 可选；设为 `true` 时非生产环境也强制 Redis fail-fast（默认仅生产强制） |
-| `PANTHEON_INITIAL_ADMIN_PASSWORD` | 首次 seed 使用，至少 12 位 |
-| `PANTHEON_ACCESS_TOKEN_SECRET` | 至少 32 字节 |
-| `PANTHEON_REFRESH_TOKEN_SECRET` | 至少 32 字节 |
-| `PANTHEON_OP_TOKEN_SECRET` | 至少 32 字节 |
-| `PANTHEON_SETTING_SECRET` | 至少 32 字节 |
-| `PANTHEON_MFA_SECRET` | 至少 32 字节 |
-| `PANTHEON_ALLOWED_ORIGINS` | 明确列出生产前端 origin |
-| `PANTHEON_ENABLE_DYNAMIC_MODULES` | 固定为 `false` |
+| 变量                              | 要求                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `PANTHEON_ENV`                    | 固定为 `production`                                                           |
+| `PANTHEON_DSN`                    | 指向独占的 `pantheon_base` 数据库                                             |
+| `PANTHEON_REDIS_ADDR`             | Redis 地址；认证链依赖 Redis。生产缺地址或连接失败时启动直接失败（fail-fast） |
+| `PANTHEON_REDIS_PASSWORD`         | Redis 密码                                                                    |
+| `PANTHEON_REDIS_REQUIRED`         | 可选；设为 `true` 时非生产环境也强制 Redis fail-fast（默认仅生产强制）        |
+| `PANTHEON_INITIAL_ADMIN_PASSWORD` | 首次 seed 使用，至少 12 位                                                    |
+| `PANTHEON_ACCESS_TOKEN_SECRET`    | 至少 32 字节                                                                  |
+| `PANTHEON_REFRESH_TOKEN_SECRET`   | 至少 32 字节                                                                  |
+| `PANTHEON_OP_TOKEN_SECRET`        | 至少 32 字节                                                                  |
+| `PANTHEON_SETTING_SECRET`         | 至少 32 字节                                                                  |
+| `PANTHEON_MFA_SECRET`             | 至少 32 字节                                                                  |
+| `PANTHEON_ALLOWED_ORIGINS`        | 明确列出生产前端 origin                                                       |
+| `PANTHEON_ENABLE_DYNAMIC_MODULES` | 固定为 `false`                                                                |
 
 生产环境还必须在**系统设置**（非环境变量）中开启登录二次验证基线：
 
-| 设置键 | 生产要求 | 说明 |
-| --- | --- | --- |
+| 设置键              | 生产要求                            | 说明                                                                                                                        |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `login.mfa_enabled` | 必须为 `true`（即 `mfa_enabled=1`） | 种子默认值 `false` 仅供开发环境；生产部署基线要求显式开启 TOTP 二次验证（见第 7 节发布验证第 9 项）。未开启视为发布不通过。 |
 
 可从 `.env.example` 复制变量名，但必须通过集群 Secret、Vault 或等价密钥系统注入真实值。不要提交生产 `.env`、DSN、密码或 token。

@@ -1980,6 +1980,9 @@ const generatedfrFRFallback = {
   "business.k8s.workload.status.degraded": "Dégradé",
   "business.k8s.workload.status.not_ready": "Non prêt",
   "business.k8s.workload.status.failed": "En échec",
+  "business.k8s.observability.openMetrics": "Voir les métriques",
+  "business.k8s.observability.openLogs": "Voir les journaux",
+  "business.k8s.observability.openTraces": "Voir les traces",
   "operations.module_governance.menu": "Paramètres de la plateforme Ops",
   "business.module_governance.menu.title": "Paramètres de la plateforme Ops",
   "business.module_governance.title": "Paramètres de la plateforme Ops",
@@ -2178,6 +2181,8 @@ const generatedfrFRFallback = {
   "business.observability.monitoring.backToInstance": "Retour à l’instance de service",
   "business.observability.monitoring.clearInstanceFilter": "Afficher toutes les cibles",
   "business.observability.monitoring.instanceTargetEmpty": "Aucune cible de collecte n’est encore enregistrée pour l’hôte de cette instance de service",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "Voir les tâches de déploiement",
+  "business.observability.alertCenter.eventDetail.openAudit": "Voir le journal d'audit",
   "app.workspace.ops": "Console d’exploitation",
   "business.opsinit.workbench.title": "Poste de travail exploitation",
   "business.opsinit.workbench.subtitle": "Voir les déploiements en échec à traiter et les entrées d’exploitation autorisées.",
@@ -3666,12 +3671,7 @@ const generatedfrFRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} modifié(s)",
   "business.cicd.argocd.feedback.viewDiff": "Voir le diff Manifest ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "Voir l’historique",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace",
-  "business.k8s.observability.openMetrics": "Voir les métriques",
-  "business.k8s.observability.openLogs": "Voir les journaux",
-  "business.k8s.observability.openTraces": "Voir les traces",
-  "business.observability.alertCenter.eventDetail.openDeployTasks": "Voir les tâches de déploiement",
-  "business.observability.alertCenter.eventDetail.openAudit": "Voir le journal d'audit"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace"
 };
 
 export default generatedfrFRFallback;

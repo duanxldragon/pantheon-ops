@@ -5,7 +5,7 @@ layer: platform
 status: Active
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-updated_at: 2026-11-04
+updated_at: 2026-12-19
 ---
 
 # 前端架构设计与 UI 规范
@@ -23,6 +23,7 @@ English version: [FRONTEND.en.md](./FRONTEND.en.md)
 - 本文与 `FRONTEND_UI_SPEC.md` 负责架构、语义和原则，不再承担最终数值事实表职责
 
 ## 1. 架构目标：模块化、声明式、解耦
+
 前端底座是一个“壳”，业务模块通过配置化的形式向壳注册自己。
 
 ## 1.1 当前阶段原则
@@ -35,6 +36,7 @@ English version: [FRONTEND.en.md](./FRONTEND.en.md)
 尤其是认证、安全、权限、配置类页面，必须先在文档中明确页面类型、交互状态和模块边界，再进入编码阶段。
 
 ## 2. 视觉规范 (The Indigo Identity)
+
 - **色调**: 核心 Indigo Blue (#165DFF)，辅助色 Neutral Gray (#F2F3F5)。
 - **风格参考**: 参考 `awesome-design-md` 的 Markdown 设计系统方法，审美方向偏 Figma：界面骨架克制、内容区可有少量多彩点缀、pill/circle 几何、精确 focus 反馈。
 - **去 AI 味**: 禁止默认紫蓝渐变、通用三栏卡片、彩色圆形 icon 堆叠、无信息架构的卡片墙。
@@ -57,6 +59,7 @@ English version: [FRONTEND.en.md](./FRONTEND.en.md)
 - Modal / Drawer 属于统一浮层系统，不再把页面压缩塞进浮层。
 
 ## 3. 核心交互细节 (Awesome Design Details)
+
 - **去线化布局 (Lineless Layout)**: 减少物理分割线，通过 24px/32px 的 **负空间 (Negative Space)** 产生视觉切片。
 - **状态表现 (Status Semantic)**:
   - **Success**: 背景 `#E8FFFB`, 文字 `#00B42A` (青色系)。
@@ -67,23 +70,29 @@ English version: [FRONTEND.en.md](./FRONTEND.en.md)
   - **Inputs**: 聚焦时边框色改为 Indigo，并增加 `2px` 的外发光扩散。
 - **动效 (Motion)**: 统一使用短时长 `ease-out` 或 Arco 默认动效，不使用带明显回弹的娱乐化转场。
 
-
 ## 4. 模块解耦注册 (Module Registration)
+
 业务模块存放在 `src/modules/business/`，系统模块存放在 `src/modules/system/`；页面模块通过 `index.ts` 导出 `ModuleConfig`，由 `src/core/router/modules.ts` **显式注册**。
 
 ### 4.1 注册配置示例
+
 ```typescript
 export const OrderModule = {
-  name: 'order',
+  name: "order",
   routes: [
-    { path: 'order/list', titleKey: 'biz.order.menu.list', component: React.lazy(() => import('./pages/list')) }
-  ]
+    {
+      path: "order/list",
+      titleKey: "biz.order.menu.list",
+      component: React.lazy(() => import("./pages/list")),
+    },
+  ],
 };
 ```
 
 > 注意：当前真实类型以 `frontend/src/core/router/types.ts` 为准，`ModuleConfig` 已升级为包含 `scope / menus / permissions / i18nNamespaces / pagePermission` 的模块 manifest。
 
 ## 5. 多语言方案 (Dynamic I18n)
+
 - **i18next**: 核心引擎。
 - **Backend Sync**: 应用启动时调用 `/api/v1/system/i18n/pack` 接口，拉取数据库中的全量翻译并注入资源池。
 - **Fallback Resources**: 前端内置 `zh-CN`、`en-US`、`ja-JP`、`ko-KR`、`fr-FR` 最小语言包；其中新增语言可先回退到英文骨架，再由 `system/config -> i18n` 运行时资产覆盖。
@@ -96,6 +105,7 @@ export const OrderModule = {
 - **扩语种策略**: 前端不预先无限制扩充 locale；只有在出现明确市场需求时，才新增对应 fallback locale，并要求与基准语言包保持完整 key 对齐。
 
 ## 6. 组件开发标准 (Arco Design)
+
 - **严禁大量手写 CSS**: 优先使用 Arco Design 的属性（如 `Grid`, `Space`）进行布局。
 - **Form 封装**: 统一使用表单校验，并配合后端返回的业务错误码显示 Tip。
 - **Fetch 封装**: 统一处理 Token 注入、401/403 异常拦截及 RequestID 日志跟踪。
@@ -104,6 +114,7 @@ export const OrderModule = {
 - **语种扩展验收**: 新增 fallback locale 时，不要求预先支持所有语言，但一旦新增，就必须同步补齐本地资源、通过 `check:i18n-hardcode`、通过 `audit:i18n-locales`，并完成一次 `npm run build` 验证，确保语言切换、动态菜单、导入导出结果与错误反馈都不回退到硬编码。
 
 ## 7. 当前页面闭环
+
 - **登录页**: `src/modules/auth/Login.tsx`，已从 `system/user` 迁出，完成 access/refresh token 持久化、用户信息写入与真实 TOTP MFA 登录链路；当 `login.mfa_enabled=true` 且用户未绑定因子时，页面进入现场绑定态，优先展示二维码，并保留手动密钥与 `otpauth://` URI 复制兜底。
 - **认证 API**: `src/modules/auth/api.ts`，统一承接 login / refresh / logout / getMe / updatePassword。
 - **会话活动与锁屏**: `src/core/layout/index.tsx` 已接入空闲计时、活动上报、锁屏按钮与解锁遮罩；锁屏属于 `platform` 壳层能力，不退出会话、不清空已打开标签，但仍受 `login.session_idle_minutes` 控制。
@@ -149,7 +160,7 @@ export const OrderModule = {
 - **用户扩展档案契约**: 用户相关 API 类型已预留 `profileExt`，用于 C 端或混合模式下的扩展档案展示与编辑。后台管理页默认不渲染任意 JSON 字段，后续应由具体业务页面或受控表单定义字段语义，避免把未知 PII 直接散落到通用用户列表。
 - **平台壳层语言解析**: 当前运行时语言优先级固定为 `本次登录选择 > 用户偏好 > 系统默认`。登录页语言下拉属于当前登录会话的显式壳层选择，进入系统后不得再被账号历史偏好或默认语言反向覆盖；登出时必须清理该会话级语言覆盖，避免污染下一位登录主体。
 - **平台壳层偏好持久化**: 当前登录用户的 `theme / language / layoutMode / densityMode` 已通过 `GET/PUT /api/v1/auth/me/preferences` 收口到 `platform` 壳层偏好链路；`system/config` 的公开设置继续只负责默认值。系统内语言切换当前默认只作用于本次会话，不自动写入 `preference_json.language`；用户偏好仅在“当前会话没有显式语言覆盖”时参与解析。
-- **上传配置消费**: 个人中心与用户管理头像上传都已接入 `/system/upload`，会实时遵守 `upload.max_file_size / upload.allowed_types / upload.public_base_url / upload.s3_*`；本地驱动下返回平台文件 URL，S3 驱动下返回对象访问 URL。
+- **上传配置消费**: 个人中心与用户管理头像上传都已接入 `/system/upload`，会实时遵守 `upload.max_file_size / upload.allowed_types / upload.public_base_url / upload.s3_*`；本地驱动下返回平台文件 URL，S3 驱动下默认返回平台受保护下载代理 URL（仅显式配置 `upload.public_base_url` 时返回公开 URL）。
 - **设置审计详情**: 系统设置页底部已补最近配置变更审计表，支持查看操作人、操作 IP、变更字段、状态与操作时间，敏感字段只展示“已变更”而不回显明文。
 - **设置缓存刷新**: 系统设置页已补“刷新设置缓存”入口，允许管理员按当前分组手动预热缓存。
 - **字典管理页**: 已新增 `src/modules/system/dict/DictPage.tsx`，采用左侧字典类型 + 右侧字典项的主从布局，支持类型筛选、字典项排序、状态和颜色维护；类型与字典项都支持各自的 CSV 模板下载、导出与导入。
@@ -158,6 +169,7 @@ export const OrderModule = {
 - **操作日志页**: `src/modules/system/audit/OperationLogList.tsx` 已支持按筛选条件导出 CSV，并把危险动作收口为“按 `system/config -> audit` 设置动态下发的保留期清理”与“按选择集批量删除”；危险动作继续要求独立权限点和二次验证。
 
 ## 8. 交互补充
+
 - **列表筛选**: 用户页支持用户名、昵称、部门、岗位、状态筛选，并与分页、排序联动；角色页支持角色名称、角色标识、状态筛选，并与分页、排序联动；菜单页支持标题键、路径、显示状态筛选，并与排序联动；岗位页支持所属部门、岗位编码、岗位名称、状态筛选，并与分页、排序联动；部门页支持部门名称、状态、治理视角（缺负责人 / 无岗位 / 空部门）筛选，并与树排序联动；字典页支持按 `dictCode / dictName / status` 筛选字典类型，并与右侧字典项主从联动。
 - **按钮权限**: 增删改、批量状态更新与敏感动作按钮通过 `usePermission` 按细粒度权限点控制，例如 `system:user:create`、`system:user:reset`、`system:user:batch-update`、`system:dept:batch-update`、`system:role:update`、`system:permission:delete`、`system:dict:update`；`admin` 角色默认拥有全部操作能力。
 - **表单校验**: 用户页对密码长度、邮箱格式、角色必选以及部门/岗位选择做前端约束；角色页对角色名称、角色标识必填做前端校验；菜单页对标题键必填做前端校验；部门/岗位页分别对名称、编码等关键字段做必填校验。

@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "baseRepo": "duanxldragon/pantheon-base",
   "releaseLine": "release/0.26",
-  "releaseVersion": "pantheon-base-v0.26.8",
-  "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+  "releaseVersion": "pantheon-base-v0.26.10",
+  "baseCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58",
   "consumerMode": "foundation-release-consumer",
   "releaseArtifact": {
     "githubRepo": "duanxldragon/pantheon-base",
-    "assetName": "foundation-release-pantheon-base-v0.26.8.tgz",
-    "localPath": ".foundation/releases/pantheon-base-v0.26.8",
-    "checksum": "bdac60374c6ef4913a7823cf3114686703550bf865ea3e91a1bf467617474ecf"
+    "assetName": "foundation-release-pantheon-base-v0.26.10.tgz",
+    "localPath": ".foundation/releases/pantheon-base-v0.26.10",
+    "checksum": "cea2e8b2c50dc0ee28b88311bf793de8a7bbdfc3e45fb7b8e9a877ef621d3cbd"
   },
   "repoSnapshot": {
     "assetName": "repo.tar",
-    "sha256": "655d464ff7e4e0b87a25701562df9fad812a8d1aeaf7bce4e8af03da33664f57",
-    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "sha256": "756a68e28253d0a82855b02c9759b63e7d21f544bf84040f8645a8f9b1b467d7",
+    "baseCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58",
     "generatedFrom": "git-archive"
   },
   "sharedPaths": {
@@ -84,6 +84,6 @@
       "docs/designs/WORKFLOW.md"
     ]
   },
-  "lockedAt": "2026-12-25T04:53:41.475Z",
+  "lockedAt": "2026-12-29T01:50:12.974Z",
   "lockedBy": "github-foundation-release-consumer"
 }

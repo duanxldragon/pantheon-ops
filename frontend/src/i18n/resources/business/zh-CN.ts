@@ -1980,6 +1980,9 @@ const generatedzhCNFallback = {
   "business.k8s.workload.status.degraded": "异常降级",
   "business.k8s.workload.status.not_ready": "未就绪",
   "business.k8s.workload.status.failed": "失败",
+  "business.k8s.observability.openMetrics": "查看指标",
+  "business.k8s.observability.openLogs": "查看日志",
+  "business.k8s.observability.openTraces": "查看链路",
   "operations.module_governance.menu": "运维平台设置",
   "business.module_governance.menu.title": "运维平台设置",
   "business.module_governance.title": "运维平台设置",
@@ -2178,6 +2181,8 @@ const generatedzhCNFallback = {
   "business.observability.monitoring.backToInstance": "返回服务实例",
   "business.observability.monitoring.clearInstanceFilter": "显示全部目标",
   "business.observability.monitoring.instanceTargetEmpty": "当前服务实例关联的主机尚未注册监控采集目标",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "查看部署任务",
+  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计",
   "app.workspace.ops": "运维控制台",
   "business.opsinit.workbench.title": "运维工作台",
   "business.opsinit.workbench.subtitle": "按授权查看待处置的失败部署与常用运维入口。",
@@ -3666,12 +3671,7 @@ const generatedzhCNFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "配置差异 {{count}} 项",
   "business.cicd.argocd.feedback.viewDiff": "查看配置差异 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "查看发布历史",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载",
-  "business.k8s.observability.openMetrics": "查看指标",
-  "business.k8s.observability.openLogs": "查看日志",
-  "business.k8s.observability.openTraces": "查看链路",
-  "business.observability.alertCenter.eventDetail.openDeployTasks": "查看部署任务",
-  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载"
 };
 
 export default generatedzhCNFallback;

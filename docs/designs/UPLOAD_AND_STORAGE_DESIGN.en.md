@@ -5,7 +5,7 @@ layer: system/config
 status: Active
 linked_contracts:
   - docs/contracts/SYSTEM_CONFIG_CONTRACT.md
-updated_at: 2026-04-29
+updated_at: 2026-12-19
 ---
 
 # Upload and Storage Design
@@ -105,7 +105,12 @@ Compatibility note:
 ### 4.2 Current Default Semantics
 
 - `local`: write files locally, then expose them through platform routes
-- `s3`: write to object storage, then return either object URLs or assembled public URLs
+- `s3`: write to object storage; without an explicit `upload.public_base_url`, return the protected platform download proxy URL (`/api/v1/system/upload/files/*filepath`) instead of a direct object-store Endpoint/Bucket URL; a public URL is assembled only when a public base URL is explicitly configured
+- Upload configuration read failures (other than a missing row that keeps defaults) fail closed; `upload.max_file_size` is enforced before the upload handler reads the body, and the unified upload endpoint is exempt from the generic 10MB request-body cap
+- Local writes use a sibling temporary file and an atomic commit with cleanup on failure; existing targets are rejected; symlinks are resolved for the storage root and existing parents to block escapes
+- File type validation checks both the extension allowlist and real content signatures (images, PDF, ZIP/DOCX/XLSX, GZ/TGZ, DOC/XLS, TAR); unknown signatures fail closed
+- Response and object-metadata `Content-Type` is generated server-side from the verified extension, never from client multipart headers or object-store metadata; non-image downloads force `Content-Disposition: attachment`
+- The download proxy requires authentication; in multi mode it only allows the current tenant's `t{tenantID}/` prefix, rejecting cross-tenant requests before touching storage
 
 ## 5. Local Storage Design
 
@@ -131,7 +136,7 @@ If `upload.public_base_url` is configured, it may be used to assemble the final 
 
 ## 6. S3-Compatible Storage Design
 
-Any S3-compatible implementation can be plugged in with zero code changes, purely via the `upload.s3_*` settings. Verified implementations include: AWS S3, MinIO, RustFS, and OSS-compatible gateways. For local development, RustFS or MinIO provide a single-binary S3 API (endpoint like `http://127.0.0.1:9000` — the `http://` prefix is mandatory, otherwise the endpoint is parsed as an HTTPS domain).
+Any S3-compatible implementation is intended to work with zero code changes via `upload.s3_*` settings; the design-compatibility target includes AWS S3, MinIO, RustFS, and OSS-compatible gateways. Design compatibility does not mean every implementation has completed end-to-end integration acceptance for the current version. See §6.4 for verification status in this release. For local development, RustFS or MinIO provide a single-binary S3 API (endpoint like `http://127.0.0.1:9000` — the `http://` prefix is mandatory, otherwise the endpoint is parsed as an HTTPS domain).
 
 ### 6.1 Required Configuration
 
@@ -145,7 +150,7 @@ Any S3-compatible implementation can be plugged in with zero code changes, purel
 
 - initialize the bucket target
 - write objects successfully
-- generate usable object-access URLs
+- return the protected platform download proxy URL by default (`/api/v1/system/upload/files/*filepath`); assemble a public URL only when `upload.public_base_url` is explicitly configured
 
 ### 6.3 Error Semantics
 
@@ -157,6 +162,12 @@ At minimum, distinguish:
 - invalid endpoint
 - bucket initialization failure
 - upload failure
+
+### 6.4 Compatibility and verification status (2026-12-19)
+
+- **Design compatibility**: AWS S3, MinIO, RustFS and OSS-compatible gateways can be configured through `upload.s3_*`.
+- **Real end-to-end verification this round**: RustFS 1.1.0 (isolated local instance) covered real upload, protected proxy download (`nosniff`/`Content-Length`), and cross-tenant download denial. Evidence is in the [final-closure summary](../../.harness/evidence/2026-12-19-base-foundation-final-closure/summary.md).
+- **Not tested this round**: real end-to-end integration with AWS S3, MinIO, or OSS-compatible gateways. Untested targets are not verified; the maintainer must decide on follow-up testing or explicit acceptance.
 
 ## 7. File Validation Rules
 
