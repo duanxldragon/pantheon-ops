@@ -53,6 +53,10 @@ export interface AlertRuleRow {
   interval: number;
   forDuration: number;
   severity: string;
+  resourceType?: string;
+  resourceId?: number;
+  resourceName?: string;
+  groupKey?: string;
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
   notificationChannels?: number[];
@@ -67,6 +71,10 @@ export interface AlertEventRow {
   ruleName: string;
   severity: string;
   status: string;
+  resourceType?: string;
+  resourceId?: number;
+  resourceName?: string;
+  groupKey?: string;
   value: number;
   query?: string;
   labels?: Record<string, string>;
@@ -77,6 +85,8 @@ export interface AlertEventRow {
   acknowledgedBy?: string;
   silencedUntil?: string;
   dispositionNote?: string;
+  closedAt?: string;
+  closedBy?: string;
   createdAt?: string;
 }
 
@@ -98,6 +108,10 @@ export interface AlertRulePayload {
   interval: number;
   forDuration: number;
   severity: 'critical' | 'warning' | 'info';
+  resourceType?: string;
+  resourceId?: number;
+  resourceName?: string;
+  groupKey?: string;
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
   notificationChannels?: number[];
@@ -456,6 +470,13 @@ export const silenceAlertEvent = (id: number, durationMinutes: number, reason?: 
 export const resolveAlertEvent = (id: number, note?: string) =>
   apiRequest<AlertEventRow>({
     url: `${workspacePrefix}/alert-events/${id}/resolve`,
+    method: 'POST',
+    data: { note: note || '' },
+  });
+
+export const closeAlertEvent = (id: number, note?: string) =>
+  apiRequest<AlertEventRow>({
+    url: `${workspacePrefix}/alert-events/${id}/close`,
     method: 'POST',
     data: { note: note || '' },
   });

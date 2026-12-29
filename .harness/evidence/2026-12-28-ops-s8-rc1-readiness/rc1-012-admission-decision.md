@@ -83,3 +83,11 @@
 
 - RC1-R09 关闭：Base v0.26.10 已发布并由 Ops 通过官方 release 资产锁定/重建消费；最终候选基线更新为 Base `pantheon-base-v0.26.10`（`ffda334d1a9283b2b2f3c3342f2a0531b893cd58`）。
 - 仍保留受控限制：FLOW-013 部分场景、F7 告警结构化关联/分组/close、ArgoCD `/api/version` 连接测试发现、WinRM 搁置、生产规模/多副本/全角色浏览器矩阵上线前 Gate；RC1 正式人工签署仍为委托授权记录。
+
+## 2026-12-29 残余项收口更新
+
+- 任务包：`2026-12-29-ops-residual-closeout`；证据目录：`.harness/evidence/2026-12-29-ops-residual-closeout/`。
+- 本轮关闭：FLOW-013/F6 四异常场景（OutOfSync、Pod 未就绪、资源漂移、Namespace 缺失）；ArgoCD `TestConnection` 认证端点（无效 token 拒绝）；FLOW-021/F7 告警结构化资源/显式分组/close（迁移 `000062`，409 `observability.alert_event_closed`，close 幂等，AlertCenter 五语言）；MOD-007 AlertEvaluator leader 租约 + FileDist standby 双副本验证；全角色浏览器 403 矩阵（270 页面单元格 0 mismatch、32 API 403 单元格 0 failed）；RC1-R08 本地隔离演练（binlog PITR、密钥恢复、合成容量与 HTTP 基线、重启持久化）。
+- RC1-011 候选事实已刷新：Base `pantheon-base-v0.26.10`、Ops `0.26.10`、迁移 59 up/59 down/1 preflight（latest `000062`）、dist 207 files；候选仍为未提交工作树草案，提交后如机器校验值变化以最终提交为准。
+- 仍保留受控限制：真实生产硬件规模容量/性能/恢复基线（上线前 Gate，G2/G3）；RC1 正式人工签署（本记录为维护者委托授权，非人工签名）；WinRM 真机验收搁置；CI 外部 `RELEASE_GATE_TOKEN` Secret 配置（仅影响 PR auto-merge）。本地可执行门禁（含 CGO `-race` 分阶段覆盖 99/99 含测试包、迁移链、overlay/shared-drift/inheritance）全部通过；CGO `-race` 单次全量调用在本机资源竞争下两次未完整通过，原始失败日志已归档，未表述为单次全量通过。
+- 准入结论维持：**approved for RC1 pilot with documented controlled limitations**（基于维护者委托授权记录，不伪造人工签名）。

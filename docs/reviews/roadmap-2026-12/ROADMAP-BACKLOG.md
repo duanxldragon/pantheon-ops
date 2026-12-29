@@ -3,7 +3,7 @@ title: Pantheon 路线图执行 Backlog（按规划任务 ID 映射）
 doc_type: Plan
 layer: business/*
 status: Active
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/README.md
@@ -64,7 +64,7 @@ linked_contracts:
 | CMDB-017 | CMDB 缺陷修复            | P0/P1  | CMDB-001..016 | `2026-12-27-ops-s2-cmdb-defect-*`                 | 每条真实缺陷单独任务/PR/测试/证据                             |
 | CMDB-018 | CMDB 冻结评审            | P0     | CMDB-017      | `2026-12-27-ops-s2-cmdb-freeze-review`            | P0 清零；P1 修复或书面接受；冻结范围/限制/负责人              |
 
-## S3：核心业务闭环完善（P1）— completed with documented gaps 2026-12-28（FLOW-001～004 completed 2026-12-27；FLOW-005～022 见 `S3-FLOW-005-022-ACCEPTANCE.md`：15 PASS / 3 PARTIAL；F1 P1 修复 `ef16f3cf`；F2 幂等重放、F3 回滚错误映射、F4 K8s 可观测上下文深链、F5 告警→部署/审计深链由 PR #319 关闭；F6 负向补证；F7 结构化资源关联/分组/close 作为受控限制登记）
+## S3：核心业务闭环完善（P1）— completed 2026-12-29（FLOW-001～004 completed 2026-12-27；FLOW-005～022 见 `S3-FLOW-005-022-ACCEPTANCE.md`：15 PASS / 3 PARTIAL；F1 P1 修复 `ef16f3cf`；F2 幂等重放、F3 回滚错误映射、F4 K8s 可观测上下文深链、F5 告警→部署/审计深链由 PR #319 关闭；F6 负向补证；2026-12-29 残余收口：FLOW-013/F6 四场景与 ArgoCD 认证 TestConnection 通过、FLOW-021/F7 结构化资源/分组/close 通过（迁移 000062、AlertCenter 五语言））
 
 | 任务 ID  | 标题                         | 优先级 | 依赖                | 建议 Harness 任务 ID                               |
 | -------- | ---------------------------- | ------ | ------------------- | -------------------------------------------------- |
@@ -94,7 +94,7 @@ linked_contracts:
 - S3 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/acceptance-matrix.md)、[验收报告](./S3-FLOW-005-022-ACCEPTANCE.md)。
 - 结果：FLOW-005～022 全部形成结论（15 PASS / 3 PARTIAL）；真实环境覆盖 115 k3s、Argo CD、Prometheus、Loki、Tempo 与隔离临时库后端。修复 F1（回滚 uninstall 自 stopped 状态 `business.service.state_invalid`，`ef16f3cf`）；保留 gap：FLOW-013 异常场景矩阵、FLOW-014 K8s 可观测性上下文、FLOW-022 告警到部署变更/审计与状态呈现、FLOW-021 结构化资源关联/分组/close、FLOW-017 HTTP 幂等重放语义与独立评审 gap。
 
-## S4：模块治理运行时验收（P1）— completed（2026-12-27，MOD-001～012 见 `S4-MODULE-GOVERNANCE-ACCEPTANCE.md`；MOD-007 多副本 gap 保留 Human Gate）
+## S4：模块治理运行时验收（P1）— completed 2026-12-29（MOD-001～012 见 `S4-MODULE-GOVERNANCE-ACCEPTANCE.md`；2026-12-29 MOD-007 多副本收口：AlertEvaluator MySQL leader 租约与 FileDist standby/TransferEngine 可重启双副本验证通过）
 
 | 任务 ID | 标题                 | 优先级 | 依赖               | 建议 Harness 任务 ID                             |
 | ------- | -------------------- | ------ | ------------------ | ------------------------------------------------ |
@@ -126,7 +126,7 @@ linked_contracts:
 | SEC-009 | 负向测试无副作用断言   | P1     | SEC-003, SEC-004   | `2026-12-27-ops-s5-sec-negative-no-side-effect` |
 | SEC-010 | 安全复核与风险接受     | P1     | SEC-001..009       | `2026-12-27-ops-s5-sec-review-risk-acceptance`  |
 
-## S6：交付、升级、恢复和性能（P1/P2）— completed with documented gaps 2026-12-28（REL-001～014 见 `2026-12-28-ops-s6-rel-delivery-readiness`；REL-012/013 仅本地模型/微基准，生产规模容量/性能基线、生产备份/密钥恢复、新 release 升级与独立评审 gap 保留）
+## S6：交付、升级、恢复和性能（P1/P2）— completed with documented gaps 2026-12-29（REL-001～014 见 `2026-12-28-ops-s6-rel-delivery-readiness`；2026-12-29 RC1-R08 本地隔离演练通过：MySQL binlog PITR、密钥恢复 live restart、合成 3000 hosts/300 services/600 instances/3000 alertEvents 容量与 4 条 HTTP 基线、重启持久化；真实生产硬件规模容量/性能基线与生产环境恢复仍保留上线前 Gate）
 
 | 任务 ID | 标题                         | 优先级 | 依赖      | 建议 Harness 任务 ID                            |
 | ------- | ---------------------------- | ------ | --------- | ----------------------------------------------- |
@@ -148,7 +148,7 @@ linked_contracts:
 - S6 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/acceptance-matrix.md)、[验收报告](./S6-REL-DELIVERY-READINESS.md)。
 - 结果：REL-001～004、006～007 主要可测项通过；REL-005、008～013 通过/部分通过并保留显式 gap；REL-014 未触发整改；7 项 Base 共享安装文档/清单漂移只读登记（Base-first）。
 
-## S7：统一工作台与交互收敛（P2）— completed with documented gaps 2026-12-28（UX-001～008 见 `2026-12-28-ops-s7-ux-workbench-convergence`；仅既有工作台服务总览与受限角色反例，全角色逐页 403 矩阵、截图人工验收与生产环境 gap 保留）
+## S7：统一工作台与交互收敛（P2）— completed with documented gaps 2026-12-29（UX-001～008 见 `2026-12-28-ops-s7-ux-workbench-convergence`；2026-12-29 全角色浏览器 403 矩阵完成：5 角色 × 54 页面 = 270 页面单元格 0 mismatch、0 page error，32 代表 API 403 单元格 0 failed；维护者最终视觉验收与生产环境仍保留 gap）
 
 | 任务 ID | 标题                 | 优先级 | 依赖                        | 建议 Harness 任务 ID                          |
 | ------- | -------------------- | ------ | --------------------------- | --------------------------------------------- |
@@ -164,7 +164,7 @@ linked_contracts:
 - S7 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/acceptance-matrix.md)、[验收报告](./S7-UX-WORKBENCH-CONVERGENCE.md)。
 - 结果：最终 `verify-slice --scope service --infra local` 17 步全绿（单测 97 文件/613 tests、Go service `-race`、smoke 25/25、build/lint/静态门禁）；只读服务总览+权限门控深链+5 语言 i18n；6 张截图归档但未人工查看；未新增菜单/权限码/后端接口，未重写画布；全角色逐页 403 矩阵、独立评审与生产环境验收 gap 保留。
 
-## S8：RC1 试点准备与发布（P1/P2）— completed 2026-12-28（RC1-001～012；R10 文档与空环境安装 4/4 通过 PR #317；R01/R02/R03/R06/R09 已关闭或记录；RC1-010 独立只读评审已执行；RC1-012 按维护者委托授权记录收口，残余为受控限制；详见 `S8-RC1-READINESS.md`、`S9-FINAL-CLOSEOUT.md`）
+## S8：RC1 试点准备与发布（P1/P2）— completed 2026-12-29（RC1-001～012；R10 文档与空环境安装 4/4 通过 PR #317；R01/R02/R03/R06/R09 已关闭；2026-12-29 R01 的 F6/F7/ArgoCD、R04 全角色 403 矩阵、R07 MOD-007 多副本、R08 本地隔离演练均收口；RC1-010 独立只读评审已执行；RC1-011 候选事实刷新至 Base v0.26.10 / 59 up/59 down/1 preflight；RC1-012 按维护者委托授权记录收口，残余为真实生产硬件规模/人工签署/`RELEASE_GATE_TOKEN`/WinRM 搁置等外部受控限制；详见 `S8-RC1-READINESS.md`、`S9-FINAL-CLOSEOUT.md`）
 
 | 任务 ID | 标题               | 优先级 | 依赖             | 建议 Harness 任务 ID                          |
 | ------- | ------------------ | ------ | ---------------- | --------------------------------------------- |
@@ -186,13 +186,13 @@ linked_contracts:
 
 ## Base 维护任务（`pantheon-base`，并行但严格限界）— completed
 
-| 任务 ID    | 标题                       | 优先级 | 依赖     | 现状/备注                                                        |
-| ---------- | -------------------------- | ------ | -------- | ---------------------------------------------------------------- |
-| BASE-M-001 | Foundation Release 稳定性  | P1     | —        | completed — v0.26.8 官方 release 消费/overlay/shared drift 校验 PASS（S6） |
-| BASE-M-002 | 通用后台缺陷修复           | P1     | 真实缺陷 | completed — 本轮无满足门槛的通用缺陷；Base main CI green          |
-| BASE-M-003 | IAM/租户/权限/审计安全修复 | P1     | 真实缺陷 | completed — 无新增通用安全缺陷；S5 证据与门禁保持通过             |
-| BASE-M-004 | 通用组件与 Token 回归      | P2     | —        | completed — Base 组件/Token/前端契约与单测 CI green               |
-| BASE-M-005 | 通用国际化基础设施         | P2     | —        | completed — v0.26.8 i18n contract bridge 任务完成（Base）         |
+| 任务 ID    | 标题                       | 优先级 | 依赖     | 现状/备注                                                                                   |
+| ---------- | -------------------------- | ------ | -------- | ------------------------------------------------------------------------------------------- |
+| BASE-M-001 | Foundation Release 稳定性  | P1     | —        | completed — v0.26.8 官方 release 消费/overlay/shared drift 校验 PASS（S6）                  |
+| BASE-M-002 | 通用后台缺陷修复           | P1     | 真实缺陷 | completed — 本轮无满足门槛的通用缺陷；Base main CI green                                    |
+| BASE-M-003 | IAM/租户/权限/审计安全修复 | P1     | 真实缺陷 | completed — 无新增通用安全缺陷；S5 证据与门禁保持通过                                       |
+| BASE-M-004 | 通用组件与 Token 回归      | P2     | —        | completed — Base 组件/Token/前端契约与单测 CI green                                         |
+| BASE-M-005 | 通用国际化基础设施         | P2     | —        | completed — v0.26.8 i18n contract bridge 任务完成（Base）                                   |
 | BASE-M-006 | CI 与供应链安全门禁        | P1     | S0-F-10  | completed — Base main 分支保护已恢复（Quality Gates + Security Gates, enforce_admins=true） |
 
 ## 推荐后续执行顺序
@@ -205,4 +205,5 @@ linked_contracts:
 
 ## 最终收尾
 
-- 最终收尾报告：[S9-FINAL-CLOSEOUT.md](./S9-FINAL-CLOSEOUT.md)（2026-12-28）。S0–S8 + BASE-M 规划任务全部收口；受控残余限制见报告与 RC1 风险登记。
+- 最终收尾报告：[S9-FINAL-CLOSEOUT.md](./S9-FINAL-CLOSEOUT.md)（2026-12-28；2026-12-29 残余项收口更新）。S0–S8 + BASE-M 规划任务全部收口；受控残余限制见报告与 RC1 风险登记。
+- 2026-12-29 残余项收口：`2026-12-29-ops-residual-closeout` 完成 FLOW-013/F6 四场景与 ArgoCD TestConnection 认证修复、F7 结构化告警关联/分组/close（迁移 000062）、MOD-007 多副本 leader 租约/FileDist standby、RC1-R08 本地隔离演练、全角色浏览器 403 矩阵与候选事实刷新；证据归档 `.harness/evidence/2026-12-29-ops-residual-closeout/`，显式保留生产硬件规模、人工签署、`RELEASE_GATE_TOKEN` 与 WinRM 搁置 gap。

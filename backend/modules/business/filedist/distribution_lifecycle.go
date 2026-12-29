@@ -35,8 +35,13 @@ func (s *DistributionService) executionContext() context.Context {
 	return context.Background()
 }
 
-// Start acquires exclusive lifecycle ownership before reconciling interrupted
-// work. Composition must call it after migration/policy wiring and before HTTP.
+const distributionLifecyclePollInterval = 500 * time.Millisecond
+
+// Start joins the distributed FileDist lifecycle as a leader when the recovery
+// lease is free, or as a passive standby when another replica owns it. The
+// second replica must remain startable for a multi-replica deployment; it takes
+// over recovery/dispatch only after the current owner releases or loses the
+// MySQL GET_LOCK lease.
 func (s *DistributionService) Start(ctx context.Context) error {
 	if ctx == nil || s.db == nil || s.transferEngine == nil {
 		return errors.New("database.not_initialized")
@@ -46,26 +51,18 @@ func (s *DistributionService) Start(ctx context.Context) error {
 	if s.runtimeStopped {
 		return errors.New(executionInterruptedKey)
 	}
-	if s.runtimeCtxFn != nil {
-		return s.runtimeCtxFn().Err()
+	if s.lifecycleCancel != nil {
+		return nil
 	}
-	release, checkLease, err := acquireDistributionLease(ctx, s.db)
-	if err != nil {
-		return err
-	}
-	if err := s.recoverInterruptedTasks(ctx); err != nil {
-		release()
-		return err
-	}
-	runtimeCtx, runtimeCancel := context.WithCancel(ctx)
-	s.runtimeCtxFn = func() context.Context { return runtimeCtx }
-	s.runtimeCancel = runtimeCancel
-	s.runtimeDone = make(chan struct{})
-	s.runtimeLeaseDone = make(chan struct{})
-	s.releaseLease = release
-	s.transferEngine.Start(runtimeCtx)
-	go monitorDistributionLease(runtimeCtx, s.runtimeLeaseDone, checkLease, s.runtimeCancel)
-	go s.runDispatcher(runtimeCtx, s.runtimeDone)
+	lifeCtx, lifeCancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.lifecycleCancel = lifeCancel
+	s.lifecycleDone = done
+	s.runtimeCtxFn = func() context.Context { return canceled }
+	s.runtimeLeader = false
+	go s.runLifecycle(lifeCtx, done)
 	return nil
 }
 
@@ -73,19 +70,99 @@ func (s *DistributionService) Start(ctx context.Context) error {
 func (s *DistributionService) Stop() {
 	s.runtimeMu.Lock()
 	s.runtimeStopped = true
-	cancel, done, leaseDone, release := s.runtimeCancel, s.runtimeDone, s.runtimeLeaseDone, s.releaseLease
-	s.releaseLease = nil
+	cancel := s.lifecycleCancel
+	done := s.lifecycleDone
 	s.runtimeMu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+	if done != nil {
 		<-done
-		<-leaseDone
 	}
 	if s.transferEngine != nil {
 		s.transferEngine.Stop()
 	}
-	if release != nil {
+}
+
+// IsLeader reports whether this service currently owns the FileDist execution
+// lease and is dispatching transfer work.
+func (s *DistributionService) IsLeader() bool {
+	s.runtimeMu.Lock()
+	defer s.runtimeMu.Unlock()
+	return s.runtimeLeader
+}
+
+func (s *DistributionService) runLifecycle(ctx context.Context, done chan struct{}) {
+	defer close(done)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		release, checkLease, err := acquireDistributionLease(ctx, s.db)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(distributionLifecyclePollInterval):
+			}
+			continue
+		}
+		runtimeCtx, runtimeCancel := context.WithCancel(ctx)
+		if err := s.recoverInterruptedTasks(runtimeCtx); err != nil {
+			runtimeCancel()
+			release()
+			if ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(distributionLifecyclePollInterval):
+			}
+			continue
+		}
+		s.runtimeMu.Lock()
+		if s.runtimeStopped || ctx.Err() != nil {
+			s.runtimeMu.Unlock()
+			runtimeCancel()
+			release()
+			return
+		}
+		leaseDone := make(chan struct{})
+		s.runtimeCtxFn = func() context.Context { return runtimeCtx }
+		s.runtimeCancel = runtimeCancel
+		s.releaseLease = release
+		s.runtimeLeaseDone = leaseDone
+		s.runtimeLeader = true
+		s.runtimeMu.Unlock()
+
+		s.transferEngine.Start(runtimeCtx)
+		dispatchDone := make(chan struct{})
+		go s.runDispatcher(runtimeCtx, dispatchDone)
+		go monitorDistributionLease(runtimeCtx, leaseDone, checkLease, runtimeCancel)
+
+		<-runtimeCtx.Done()
+		runtimeCancel()
+		s.transferEngine.Stop()
+		<-dispatchDone
+		<-leaseDone
 		release()
+
+		s.runtimeMu.Lock()
+		canceled, cancel := context.WithCancel(context.Background())
+		cancel()
+		s.runtimeCtxFn = func() context.Context { return canceled }
+		s.runtimeCancel = nil
+		s.releaseLease = nil
+		s.runtimeLeaseDone = nil
+		s.runtimeLeader = false
+		s.runtimeMu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
 	}
 }
 

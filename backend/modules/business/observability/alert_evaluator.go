@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -32,7 +33,15 @@ type AlertEvaluator struct {
 	stopCh              chan struct{}
 	stopOnce            sync.Once
 	stopped             bool
+	started             bool
 	wg                  sync.WaitGroup
+	holderID            string
+	leaseKey            string
+	leaseTTL            time.Duration
+	renewInterval       time.Duration
+	leaderMode          atomic.Bool
+	isLeader            atomic.Bool
+	loopDone            chan struct{}
 }
 
 type ruleEvaluator struct {
@@ -62,53 +71,66 @@ func NewAlertEvaluator(db *gorm.DB, datasourceService *DatasourceService, alertR
 		notificationService: notificationService,
 		evaluators:          make(map[uint64]*ruleEvaluator),
 		stopCh:              make(chan struct{}),
+		holderID:            defaultEvaluatorHolderID(),
+		leaseKey:            alertEvaluatorLeaseKey,
+		loopDone:            make(chan struct{}),
 	}
 }
 
-// Start begins evaluating all enabled alert rules.
+// Start begins leader election and evaluates all enabled alert rules only on
+// the elected replica. Multiple replicas share one MySQL lease row so one rule
+// firing episode produces exactly one event/notification in the cluster.
 func (e *AlertEvaluator) Start(ctx context.Context) {
-	// Load all enabled rules
-	var rules []AlertRule
-	if err := e.db.Where("enabled = ?", true).Find(&rules).Error; err != nil {
+	if e == nil {
 		return
 	}
-
-	// Start evaluator for each rule
-	for _, rule := range rules {
-		e.AddRule(&rule)
+	if ctx == nil {
+		ctx = context.Background()
 	}
-
-	// Watch for context cancellation or explicit Stop; either releases the
-	// watcher so no permanent goroutine is left behind.
-	go func() {
-		select {
-		case <-ctx.Done():
-			e.Stop()
-		case <-e.stopCh:
-		}
-	}()
+	e.mu.Lock()
+	if e.stopped || e.started {
+		e.mu.Unlock()
+		return
+	}
+	e.started = true
+	e.leaderMode.Store(true)
+	e.mu.Unlock()
+	go e.leaderLoop(ctx)
 }
 
-// Stop stops all rule evaluators.
+// Stop stops all rule evaluators and releases the leader lease.
 func (e *AlertEvaluator) Stop() {
+	if e == nil {
+		return
+	}
 	e.stopOnce.Do(func() {
-		close(e.stopCh)
 		e.mu.Lock()
 		e.stopped = true
-		for _, ev := range e.evaluators {
-			ev.ticker.Stop()
-			close(ev.stopCh)
-		}
-		e.evaluators = make(map[uint64]*ruleEvaluator)
+		started := e.started
 		e.mu.Unlock()
+		close(e.stopCh)
+		e.stopRuleEvaluators()
+		if started {
+			<-e.loopDone
+		}
+		e.releaseLease()
 		// Wait until every evaluation loop, including an in-flight rule
 		// evaluation, has returned before reporting the task stopped.
 		e.wg.Wait()
 	})
 }
 
-// AddRule starts evaluating a new rule, bound to the tenant recorded on the row.
+// AddRule starts evaluating a new rule on the leader, bound to the tenant
+// recorded on the row. Followers ignore local adds and reload from the database
+// when they acquire leadership.
 func (e *AlertEvaluator) AddRule(rule *AlertRule) {
+	if e.leaderMode.Load() && !e.isLeader.Load() {
+		return
+	}
+	e.addRule(rule)
+}
+
+func (e *AlertEvaluator) addRule(rule *AlertRule) {
 	if rule == nil || !rule.Enabled || rule.Interval <= 0 {
 		return
 	}
@@ -166,8 +188,16 @@ func (e *AlertEvaluator) AddRule(rule *AlertRule) {
 	}()
 }
 
-// RemoveRule stops evaluating a rule.
+// RemoveRule stops evaluating a rule on the leader. Followers reload from the
+// database on their next leadership acquisition.
 func (e *AlertEvaluator) RemoveRule(ruleID uint64) {
+	if e.leaderMode.Load() && !e.isLeader.Load() {
+		return
+	}
+	e.removeRule(ruleID)
+}
+
+func (e *AlertEvaluator) removeRule(ruleID uint64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -192,6 +222,9 @@ func (e *AlertEvaluator) evaluateLoop(ev *ruleEvaluator) {
 }
 
 func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
+	if e.leaderMode.Load() && !e.isLeader.Load() {
+		return
+	}
 	rule := ev.rule
 
 	// Get datasource inside the rule's tenant

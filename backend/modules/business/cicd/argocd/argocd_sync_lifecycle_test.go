@@ -276,7 +276,7 @@ func TestReconcileRetriesDisconnectedServer(t *testing.T) {
 	db, app := newObservationFixture(t)
 	var probes atomic.Int32
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/version" {
+		if r.URL.Path == argoCDApplicationsPath {
 			probes.Add(1)
 			w.WriteHeader(http.StatusOK)
 			return
@@ -316,7 +316,7 @@ func TestReconcileExpiresPendingHistoryDuringServerOutage(t *testing.T) {
 	}
 	var probes, applicationReads atomic.Int32
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/version" {
+		if r.URL.Path == argoCDApplicationsPath {
 			probes.Add(1)
 		} else {
 			applicationReads.Add(1)
@@ -371,7 +371,7 @@ func TestReconcileServerOutagePreservesRecentPendingHistory(t *testing.T) {
 	before, _ := readObservationFixture(t, db, app.ID)
 	var applicationReads atomic.Int32
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/version" {
+		if r.URL.Path != argoCDApplicationsPath {
 			applicationReads.Add(1)
 		}
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -402,7 +402,7 @@ func TestReconcilerStopCancelsInFlightServerProbe(t *testing.T) {
 	}
 	started, requestCanceled := make(chan struct{}), make(chan struct{})
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/version" {
+		if r.URL.Path != argoCDApplicationsPath {
 			t.Errorf("unexpected application request during cancellation: %s", r.URL.Path)
 			return
 		}

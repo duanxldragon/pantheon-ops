@@ -3,7 +3,7 @@ title: S4 模块治理运行时验收报告（MOD-001～012）
 doc_type: Acceptance
 layer: business/*
 status: Active
-updated_at: 2026-12-27
+updated_at: 2026-12-29
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md
@@ -55,3 +55,10 @@ linked_contracts:
 
 1. 维护者确认 MOD-007 多副本一致性是否接受当前实例级语义或单独立项（不阻塞 RC1 前其他 S5～S8 验收推进）。
 2. 进入 S5 安全/权限/审计验收（SEC-001～010）；P2 已登记项（`S0-F-02/03/04` 等）按路线图继续收敛。
+
+## 2026-12-29 MOD-007 多副本收口更新
+
+- **AlertEvaluator leader 租约**：新增 `biz_observability_alert_evaluator_lease` 单行表与 `alert_evaluator_leader.go`，`lease_key=observability:alert-evaluator`，默认 TTL 30s、续期 10s，使用 MySQL 条件 UPDATE CAS 抢占过期/空租约；follower 不评估规则，获取领导权后从数据库重载启用规则，Stop 时释放租约并等待评估 goroutine 退出。
+- **FileDist 多副本 standby**：`DistributionService.Start` 改为后台生命周期循环（500ms 轮询），未获 `GET_LOCK` 的副本以 standby 健康启动；leader 切换后 TransferEngine 支持重启（队列/停止信号按代重建并等待旧 worker 退出），shared desired config 对两副本可见。
+- **双副本 live 验证**（`mod007-multi-replica-result.json`，两真实后端实例）：2 实例健康；模块目录均 8 项且状态一致；两实例后台任务均注册（各 10 项、evaluator running）；停用/启用共享配置对 replica B 可见（disabledSeenByB=false、reenabledSeenByB=true）；同一规则在双实例下仅产生 1 个 firing 事件/通知（totalA=1/totalB=1）。
+- **剩余边界**：租约为 AlertEvaluator 与 FileDist 生命周期提供多副本一致性；其它后台任务按既有实现语义运行，真实生产多副本长稳/故障切换压测仍属生产上线前验证范围。

@@ -3,7 +3,7 @@ title: S7 统一工作台与交互收敛报告（UX-001～008）
 doc_type: Acceptance
 layer: business/*
 status: Active
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 linked_contracts:
   - frontend/AGENTS.md
   - docs/PROJECT_INHERITANCE.md
@@ -63,3 +63,12 @@ linked_contracts:
 1. 维护者查看 6 张截图并做最终视觉/功能验收，确认交互/文案/响应式可接受。
 2. 在 RC1/隔离环境补齐全角色逐页 403 浏览器矩阵与真实外部系统回归（与 S5 R-05、S8 RC1 计划对齐）。
 3. 其余模块画布/工作台一致性收敛如需要，另立最小切片任务，不在本任务扩大 diff。
+
+## 2026-12-29 全角色浏览器 403 矩阵收口更新
+
+- `node .tmp/role-matrix-browser.mjs .tmp/role-matrix-rerun4` **PASS**（`role-matrix-browser-result.json`、`role-matrix-browser.log`，本地隔离后端 + Playwright Chromium）：
+  - 发现 54 个页面、50 个带 pagePerm、280 个权限键；5 个角色（admin / r09-viewer / r09-operator / r09-system-viewer / r09-guest）× 54 页面 = **270 个页面单元 0 mismatch、0 page error**。
+  - 角色汇总：admin 54/54 允许；r09-viewer 50 允许/4 拒绝；r09-operator 35/19；r09-system-viewer 16/38；r09-guest 1/53。
+  - **32 个代表性 API 403 单元 0 failed**（受限角色实际调用 API 返回 403 且无越权副作用）。
+- 说明：矩阵覆盖页面深链与代表 API 反例，受限角色页面拒绝态按既有权限门控判定；未替代维护者最终视觉验收，也不覆盖真实生产/外部环境。
+- 本轮不新增页面路由/菜单/权限码，不修改 S7 既有工作台视觉与交互。

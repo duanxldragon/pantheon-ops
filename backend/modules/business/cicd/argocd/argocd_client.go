@@ -31,6 +31,11 @@ var errSyncRequestRejected = errors.New(appSyncFailedKey)
 // authorizationBearerPrefix is the RFC 6750 scheme Argo CD expects in front of the API token.
 const authorizationBearerPrefix = "Bearer "
 
+// argoCDApplicationsPath is an authenticated endpoint: /api/version and
+// /api/v1/session/userinfo both answer anonymously, so neither proves that the
+// stored token is accepted.
+const argoCDApplicationsPath = "/api/v1/applications"
+
 // ArgoCDClient wraps HTTP client for ArgoCD API communication.
 //
 //nolint:revive // the exported client name keeps the Argo CD domain prefix for API clarity.
@@ -111,9 +116,10 @@ func serverTLSConfig(caCertPEM string) (*tls.Config, error) {
 	return &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}, nil
 }
 
-// TestConnection tests connectivity to ArgoCD server.
+// TestConnection tests connectivity and token validity against an authenticated
+// Argo CD endpoint. A publicly reachable server with an invalid token must fail.
 func (c *ArgoCDClient) TestConnection(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+"/api/version", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+argoCDApplicationsPath, nil)
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}

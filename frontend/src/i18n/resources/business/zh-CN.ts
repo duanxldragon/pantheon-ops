@@ -3671,7 +3671,22 @@ const generatedzhCNFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "配置差异 {{count}} 项",
   "business.cicd.argocd.feedback.viewDiff": "查看配置差异 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "查看发布历史",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载",
+  "business.observability.alertCenter.eventStatus.closed": "已关闭",
+  "business.observability.alertCenter.eventDetail.actionClose": "关闭告警",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "告警已手动关闭",
+  "business.observability.alertCenter.field.resource": "关联资源",
+  "business.observability.alertCenter.field.groupKey": "告警分组",
+  "business.observability.alertCenter.field.resourceType": "资源类型",
+  "business.observability.alertCenter.field.resourceId": "资源 ID",
+  "business.observability.alertCenter.field.resourceName": "资源名称",
+  "business.observability.alertCenter.field.closedAt": "关闭时间",
+  "business.observability.alertCenter.field.closedBy": "关闭人",
+  "business.observability.alertCenter.resourceType.service": "服务",
+  "business.observability.alertCenter.resourceType.service_instance": "服务实例",
+  "business.observability.alertCenter.resourceType.host": "主机",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "告警已关闭，无法继续处置"
 };
 
 export default generatedzhCNFallback;

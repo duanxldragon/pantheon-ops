@@ -1,0 +1,225 @@
+{
+  "startedAt": "2026-12-29T05:50:37.061Z",
+  "drills": {
+    "pitr": {
+      "database": "r08_pitr_1798523437065",
+      "mysqlVersion": "8.0.36",
+      "logBin": "ON",
+      "binlogFormat": "ROW",
+      "migrateOutput": "migrate_ok",
+      "backup": {
+        "durationMs": null,
+        "bytes": 102470,
+        "sha256": "0669fea9b1483633b6c4fc39a622e0b3ea1c5f5a6a687a1aa23bd5c3f9826e58"
+      },
+      "binlog": {
+        "file": "binlog.000021",
+        "startPos": "131744410",
+        "endPos": "131746041"
+      },
+      "atBackup": {
+        "payloadRows": 3,
+        "id1Label": "original-1",
+        "probe": "before"
+      },
+      "afterReplay": {
+        "payloadRows": 3,
+        "id1Label": "updated-after-backup",
+        "deletedRowCount": 0,
+        "insertedRowCount": 1,
+        "probe": "after-backup"
+      },
+      "appLayer": {
+        "migrationsHealthy": true,
+        "probeRows": 0
+      },
+      "ok": true
+    },
+    "app": {
+      "keyRecovery": {
+        "encryptedAtRest": true,
+        "ciphertextPrefixOk": true,
+        "sameKeyConnected": true,
+        "wrongKeyFailClosed": true,
+        "wrongKeyMessageKey": "argocd.ciphertext_tampered",
+        "restoredKeyConnected": true
+      },
+      "perf": {
+        "endpoints": [
+          {
+            "name": "health",
+            "requests": 80,
+            "concurrency": 8,
+            "errors": 0,
+            "elapsedMs": 412.7,
+            "rps": 193.9,
+            "p50Ms": 29.99,
+            "p95Ms": 98.49,
+            "p99Ms": 126.01,
+            "maxMs": 126.01
+          },
+          {
+            "name": "cmdbHosts",
+            "requests": 80,
+            "concurrency": 8,
+            "errors": 0,
+            "elapsedMs": 848.6,
+            "rps": 94.3,
+            "p50Ms": 80.8,
+            "p95Ms": 121.18,
+            "p99Ms": 131.34,
+            "maxMs": 131.34
+          },
+          {
+            "name": "serviceServices",
+            "requests": 80,
+            "concurrency": 8,
+            "errors": 0,
+            "elapsedMs": 1012.8,
+            "rps": 79,
+            "p50Ms": 82.82,
+            "p95Ms": 192.35,
+            "p99Ms": 202.08,
+            "maxMs": 202.08
+          },
+          {
+            "name": "alertEvents",
+            "requests": 80,
+            "concurrency": 8,
+            "errors": 0,
+            "elapsedMs": 874.6,
+            "rps": 91.5,
+            "p50Ms": 84.15,
+            "p95Ms": 110.55,
+            "p99Ms": 145.93,
+            "maxMs": 145.93
+          }
+        ],
+        "workingSetBytes": 65826816,
+        "note": "Local isolated backend + local MySQL/Redis; Node fetch client; includes HTTP/auth middleware/DB query/serialization."
+      },
+      "syntheticCapacity": {
+        "fixture": {
+          "hosts": 3000,
+          "services": 300,
+          "instances": 600,
+          "alertEvents": 3000
+        },
+        "dimensionsCovered": [
+          "hosts",
+          "services",
+          "service_instances",
+          "alert_events"
+        ],
+        "note": "Local synthetic scale fixture (not production hardware capacity); formulas for remaining dimensions recorded in RC1-R08 report."
+      },
+      "restartPersistence": {
+        "hostListOk": true,
+        "totalHosts": 3000,
+        "persisted": true
+      },
+      "ok": true
+    }
+  },
+  "checks": [
+    {
+      "ok": true,
+      "atBackup": {
+        "payloadRows": 3,
+        "id1Label": "original-1",
+        "probe": "before"
+      },
+      "afterReplay": {
+        "payloadRows": 3,
+        "id1Label": "updated-after-backup",
+        "deletedRowCount": 0,
+        "insertedRowCount": 1,
+        "probe": "after-backup"
+      },
+      "binlog": {
+        "file": "binlog.000021",
+        "startPos": "131744410",
+        "endPos": "131746041"
+      },
+      "name": "r08.mysqlBinlogPitrDrill"
+    },
+    {
+      "encryptedAtRest": true,
+      "ciphertextPrefixOk": true,
+      "sameKeyConnected": true,
+      "wrongKeyFailClosed": true,
+      "wrongKeyMessageKey": "argocd.ciphertext_tampered",
+      "restoredKeyConnected": true,
+      "ok": true,
+      "name": "r08.keyRecoveryLiveRestart"
+    },
+    {
+      "ok": true,
+      "fixture": {
+        "hosts": 3000,
+        "services": 300,
+        "instances": 600,
+        "alertEvents": 3000
+      },
+      "perf": [
+        {
+          "name": "health",
+          "requests": 80,
+          "concurrency": 8,
+          "errors": 0,
+          "elapsedMs": 412.7,
+          "rps": 193.9,
+          "p50Ms": 29.99,
+          "p95Ms": 98.49,
+          "p99Ms": 126.01,
+          "maxMs": 126.01
+        },
+        {
+          "name": "cmdbHosts",
+          "requests": 80,
+          "concurrency": 8,
+          "errors": 0,
+          "elapsedMs": 848.6,
+          "rps": 94.3,
+          "p50Ms": 80.8,
+          "p95Ms": 121.18,
+          "p99Ms": 131.34,
+          "maxMs": 131.34
+        },
+        {
+          "name": "serviceServices",
+          "requests": 80,
+          "concurrency": 8,
+          "errors": 0,
+          "elapsedMs": 1012.8,
+          "rps": 79,
+          "p50Ms": 82.82,
+          "p95Ms": 192.35,
+          "p99Ms": 202.08,
+          "maxMs": 202.08
+        },
+        {
+          "name": "alertEvents",
+          "requests": 80,
+          "concurrency": 8,
+          "errors": 0,
+          "elapsedMs": 874.6,
+          "rps": 91.5,
+          "p50Ms": 84.15,
+          "p95Ms": 110.55,
+          "p99Ms": 145.93,
+          "maxMs": 145.93
+        }
+      ],
+      "workingSetBytes": 65826816,
+      "restart": {
+        "hostListOk": true,
+        "totalHosts": 3000,
+        "persisted": true
+      },
+      "name": "r08.syntheticCapacityAndHttpBaseline"
+    }
+  ],
+  "finishedAt": "2026-12-29T05:57:08.975Z",
+  "verdict": "PASS"
+}

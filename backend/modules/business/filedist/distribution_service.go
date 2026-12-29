@@ -39,6 +39,9 @@ type DistributionService struct {
 	runtimeDone      chan struct{}
 	runtimeLeaseDone chan struct{}
 	releaseLease     func()
+	lifecycleCancel  context.CancelFunc
+	lifecycleDone    chan struct{}
+	runtimeLeader    bool
 	runtimeStopped   bool
 	tenantCtx        *tenant.Context
 }

@@ -3,7 +3,7 @@ title: S3 FLOW-005～022 核心业务闭环真实环境验收报告
 doc_type: Acceptance
 layer: business/*
 status: Active
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md
@@ -65,3 +65,10 @@ S3 FLOW-005～022 验收补齐完成：**15 PASS / 3 PARTIAL（显式 gap 与后
 - F6（FLOW-013）：真机负向补证（非法/不可达/过期 kubeconfig、ArgoCD 不可达、无效 token 认证调用拒绝）；发现 ArgoCD `/api/version` 公共端点导致连接测试不验证 token（认证调用仍 fail-closed），登记为受控 follow-up；OutOfSync/Pod 未就绪/缺 namespace/资源漂移在 115 现有样例仓储无法无损构造，作为受控限制接受。
 - F7（FLOW-021）：labels 定位资源 + ack/silence/resolve/去重闭环保留；结构化资源外键、显式分组、独立 close 接口作为受控限制登记，不阻断单实例 RC1 试点。
 - 最终收口见 [S9-FINAL-CLOSEOUT.md](./S9-FINAL-CLOSEOUT.md)。
+
+## 2026-12-29 残余项收口更新（F6/F7/ArgoCD）
+
+- **FLOW-013/F6 四场景构造通过**（`flow-f6-full-result.json`，隔离临时库后端 + 真实集群）：OutOfSync→同步后 Synced；Pod 未就绪（replicas=1/ready=0，workload progressing、Argo health Progressing）；资源漂移（patch live 后 refresh 为 OutOfSync，diff 2 项且包含 live/target 差异）；缺失 namespace（sync 操作 Failed，错误信息 `namespaces "<name>" not found` 可定位、状态 OutOfSync/Missing）。临时 Gitea 仓库已删除。
+- **ArgoCD TestConnection 修复**：`/api/version` 与 `/api/v1/session/userinfo` 对无效 token 均匿名返回 200，最终改用认证端点 `/api/v1/applications`；无效 token 连接测试返回 `cicd.argocd.server_test_failed`，无效 token 认证创建调用仍返回 `cicd.argocd.app_create_failed`，真实集群/namespace 绑定与有效 token 连接通过。
+- **FLOW-021/F7 告警结构化关联收口**：迁移 `000062` 新增规则/事件 `resource_type`/`resource_id`/`resource_name`/`group_key` 与事件 `closed_by`/`closed_at`；规则/事件支持结构化资源过滤与显式分组键，Pod 默认分组键为 `rule:<id>:pod:<name>`；新增 `POST /alert-events/:id/close`，close 为终态且幂等，随后 ack/silence/resolve 返回 409 `observability.alert_event_closed`；AlertCenter 前端展示/操作与五语言同步（`f7-alert-live-result.json`）。
+- 原 15 PASS / 3 PARTIAL 记分保留为 2026-12-28 真实环境验收历史快照；本轮将 FLOW-013/F6 场景与 F7/ArgoCD follow-up 收口。

@@ -82,11 +82,11 @@ func TestArgoCDClient_TestConnection(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				assert.Equal(t, "/api/version", r.URL.Path)
-				assert.Contains(t, r.Header.Get("Authorization"), "Bearer ")
+				assert.Equal(t, argoCDApplicationsPath, r.URL.Path)
+				assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
 				w.WriteHeader(tt.statusCode)
 				if tt.statusCode == http.StatusOK {
-					w.Write([]byte(`{"Version":"v2.8.0"}`))
+					w.Write([]byte(`{"items":[]}`))
 				}
 			}))
 			defer server.Close()
@@ -104,6 +104,37 @@ func TestArgoCDClient_TestConnection(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestArgoCDClient_TestConnectionRejectsInvalidTokenWhileVersionIsPublic(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/version":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"Version":"v2.8.0"}`))
+		case argoCDApplicationsPath:
+			if r.Header.Get("Authorization") != "Bearer valid-token" {
+				http.Error(w, `{"message":"invalid session token"}`, http.StatusUnauthorized)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"items":[]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	invalid, err := newTestArgoCDClient(server.URL, "invalid-token", "")
+	require.NoError(t, err)
+	require.Error(t, invalid.TestConnection(ctx), "invalid token must be rejected even though /api/version is public")
+
+	valid, err := newTestArgoCDClient(server.URL, "valid-token", "")
+	require.NoError(t, err)
+	assert.NoError(t, valid.TestConnection(ctx))
 }
 
 func TestArgoCDClient_GetVersion(t *testing.T) {

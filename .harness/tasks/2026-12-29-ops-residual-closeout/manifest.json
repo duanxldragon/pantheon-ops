@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-residual-closeout",
+  "title": "路线图残余项收口：FLOW-013/F6 异常场景、F7 告警结构化关联、MOD-007 多副本、RC1-R08 演练与全角色 403 矩阵",
+  "goal": "收口路线图与 RC1 残余项：构造并验证 FLOW-013/F6 全量异常场景与 ArgoCD TestConnection 认证 token 校验；实现 F7 告警结构化资源/显式分组/close 与迁移 000062；实现 MOD-007 多副本 leader 租约与 FileDist standby；完成 RC1-R08 本地隔离演练与全角色浏览器 403 矩阵；归档证据、更新 RC1/路线图收口文档并通过完整 CGO race 门禁。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-29-ops-v02610-foundation-consume",
+    "2026-12-28-ops-s8-rc1-readiness"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-residual-closeout.task.md",
+  "baseline": {
+    "mainCommit": "bf00e3b2",
+    "foundationVersion": "pantheon-base-v0.26.10",
+    "foundationCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
+    ".harness/tasks/2026-12-29-ops-residual-closeout/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "ArgoCD TestConnection 改用认证端点 /api/v1/applications 并拒绝无效 token。",
+      "迁移 000062：告警规则/事件结构化资源、显式分组、close 终态字段/索引与 evaluator leader 租约表。",
+      "F7 告警结构化资源关联、显式分组、close 接口/幂等/409 closed 与 AlertCenter 前端五语言。",
+      "MOD-007 AlertEvaluator MySQL leader 租约与 FileDist 多副本 standby/TransferEngine 重启。",
+      "FLOW-013/F6 全量异常场景、F7/MOD-007 live 验证、RC1-R08 本地隔离演练、全角色浏览器 403 矩阵。",
+      "RC1-011 候选事实刷新、RC1/路线图/STATUS/TASK_INDEX 收口文档与 task evidence。"
+    ],
+    "out": [
+      "修改 Base 共享实现或 system 域。",
+      "真实生产/预发硬件规模压测、WinRM 真机验收、人工签署替签与凭据落盘。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-29-ops-residual-closeout/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-29-ops-residual-closeout.task.md",
+      ".harness/evidence/2026-12-29-ops-residual-closeout/{flow-f6-full-result.json,f7-alert-live-result.json,mod007-multi-replica-result.json,role-matrix-browser-result.json,role-matrix-browser.log,rc1-r08-drill-result.json,rc1-r08-drill.log,go-database-test.log,go-opsinit-test.log,go-observability-test.log,go-argocd-test.log,go-race-full-attempt1-parallel.log,go-race-full-attempt2-p4.log,go-race-retry-observability.log,go-race-retry-login.log,go-race-retry-deploy.log,go-race-retry-i18n.log,go-race-pkg-rest.log,frontend-build.log,frontend-lint.log,frontend-vitest-observability.log,commands.json,summary.md,review.md}",
+      "backend/modules/business/observability/migrations/000062_observability_alert_resource_group_close_lease.{up,down}.sql",
+      "backend/modules/business/observability/{alert_evaluator_leader.go,alert_evaluator_leader_test.go,alert_event_resource_group_close_test.go}",
+      "frontend/tests/unit/business/observability/alert-center-close.test.ts"
+    ],
+    "modify": [
+      "business-overlay.json",
+      "backend/modules/business/cicd/argocd/{argocd_client.go,argocd_client_test.go,argocd_sync_lifecycle_test.go,tenant_runtime_test.go}",
+      "backend/modules/business/filedist/{distribution_lifecycle.go,distribution_lifecycle_test.go,distribution_service.go,transfer_engine.go}",
+      "backend/modules/business/observability/{alert_evaluator.go,alert_rule_model.go,alert_rule_service.go,audit_policy.go,observability_handler.go}",
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts",
+      "frontend/src/modules/business/observability/{AlertCenter.tsx,AlertCenterPanels.tsx,alertCenterColumns.tsx,api.ts}",
+      "frontend/src/modules/business/observability/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "docs/reviews/roadmap-2026-12/{S3-FLOW-005-022-ACCEPTANCE.md,S4-MODULE-GOVERNANCE-ACCEPTANCE.md,S6-REL-DELIVERY-READINESS.md,S7-UX-WORKBENCH-CONVERGENCE.md,S8-RC1-READINESS.md,S9-FINAL-CLOSEOUT.md,ROADMAP-BACKLOG.md}",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{rc1-009-known-risks.md,rc1-011-candidate-build.json,rc1-011-candidate-facts.log,rc1-011-candidate-facts-console.log,rc1-012-admission-decision.md}",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      ".env.local"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "implementationNotes": [
+    "等价替代但不削弱既有语义：F7 保留 labels 定位并新增结构化资源外键/分组/close；close 为终态，后续 ack/silence/resolve 返回 409 observability.alert_event_closed，重复 close 幂等。",
+    "迁移 000062 全部语句守护表/列/索引存在性，兼容模块 bootstrap AutoMigrate 尚未建表或已加列的场景，并支持 down 重放。",
+    "MOD-007 采用 MySQL 单行 CAS 租约（lease_key=observability:alert-evaluator，TTL 30s，续期间隔 10s）；FileDist 第二副本以 standby 启动并轮询 GET_LOCK，leader 失效后接管。",
+    "RC1-R08 演练在本地隔离栈（合成 3000 hosts/300 services/600 instances/3000 alert events + 本地 MySQL binlog/密钥恢复）执行，明确不代表真实生产硬件规模基线。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "python .tmp/with-env.py go test -count=1 ./modules/business/cicd/argocd/... ./modules/business/filedist/... ./modules/business/observability/... ./modules/business/opsinit/... ./pkg/database/...",
+      "node .tmp/flow-f6-full-e2e.mjs .tmp/flow-f6-full-rerun2",
+      "node .tmp/f7-alert-live.mjs .tmp/f7-alert-live-rerun",
+      "node .tmp/mod007-multi-replica-e2e.mjs .tmp/mod007-multi-replica-rerun",
+      "node .tmp/role-matrix-browser.mjs .tmp/role-matrix-rerun4",
+      "node .tmp/rc1-r08-drill.mjs .tmp/rc1-r08-rerun",
+      "cd frontend && npm run lint && npx vitest run tests/unit/business/observability && npm run build",
+      "cd backend && CGO_ENABLED=1 go test -race（加载 ../.env.local；本机单次全量两次因资源竞争未完成，按 4 个失败包串行复跑 + 其余 16 个 pkg/* 分组完成 99/99 含测试包 race 覆盖，原始失败与通过日志归档）",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-29-ops-residual-closeout.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-29-ops-residual-closeout/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-29-ops-residual-closeout/review.md",
+      "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs && node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict"
+    ],
+    "runtimeEvidence": [
+      "flow-f6-full-result.json（F6/FLOW-013 全场景 + 无效 token 拒绝）",
+      "f7-alert-live-result.json（F7 结构化资源/分组/close）",
+      "mod007-multi-replica-result.json（MOD-007 双副本）",
+      "role-matrix-browser-result.json（5×54=270 页面单元格 0 mismatch、32 API 403 单元格）",
+      "rc1-r08-drill-result.json（binlog PITR、密钥恢复、合成容量/HTTP 基线）",
+      "go-race-full-attempt1/2 原始失败日志、go-race-retry-*.log、go-race-pkg-rest.log（99/99 含测试包 CGO -race 覆盖，分阶段完成）与定向 Go 日志、frontend build/lint/vitest 日志"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-residual-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-29-ops-residual-closeout/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "实现最小必要改动并逐项真实运行验证；外部/生产硬件/人工签署缺口诚实登记。",
+    "reviewerPosture": [
+      "核对 F6/F7/MOD-007/R08/矩阵每项有真实结果 JSON 与日志。",
+      "核对迁移幂等/down/重放与 race 全量结果。",
+      "核对剩余 gap（生产硬件规模、人工正式签署、RELEASE_GATE_TOKEN、WinRM 搁置）显式保留。"
+    ]
+  },
+  "humanGates": [
+    "维护者已授权代理完成残余项收口并提交 PR 合并，仅保留 main 分支。",
+    "WinRM 真机验收按此前授权继续搁置；生产硬件规模压测与人工签署需真实外部条件。"
+  ],
+  "acceptanceCriteria": [
+    "A1 ArgoCD TestConnection 对无效 token 拒绝且认证调用 fail-closed。",
+    "A2 F7 结构化资源/显式分组/close（409 closed、幂等）后端+前端+迁移测试与 live 证据通过。",
+    "A3 MOD-007 双副本 leader 租约单事件、FileDist standby 与共享配置可见性验证通过。",
+    "A4 FLOW-013/F6 四个异常场景与全角色浏览器 403 矩阵（270 单元格 0 mismatch、32 API 403 单元格）通过。",
+    "A5 RC1-R08 binlog PITR/密钥恢复/合成容量与 HTTP 基线本地隔离验证通过并注明非生产硬件。",
+    "A6 CGO -race 分阶段覆盖 99/99 含测试包（原始全量失败日志与通过日志归档）、前端门禁、迁移链与 harness strict 门禁通过；文档/证据/候选事实更新并保留显式 gap。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-residual-closeout/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-29-ops-residual-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-residual-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-residual-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-residual-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-29-ops-residual-closeout/plan.md",
+      ".harness/tasks/2026-12-29-ops-residual-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

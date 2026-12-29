@@ -1,0 +1,48 @@
+{
+  "startedAt": "2026-12-29T05:20:23.055Z",
+  "checks": [
+    {
+      "ok": true,
+      "portA": 59959,
+      "portB": 59960,
+      "name": "mod007.twoReplicasHealthy"
+    },
+    {
+      "ok": true,
+      "countA": 8,
+      "countB": 8,
+      "sameStates": true,
+      "name": "mod007.moduleCatalogConsistentAcrossReplicas"
+    },
+    {
+      "ok": true,
+      "evaluatorA": {
+        "running": true,
+        "moduleId": "business.observability"
+      },
+      "evaluatorB": {
+        "running": true,
+        "moduleId": "business.observability"
+      },
+      "taskCountA": 10,
+      "taskCountB": 10,
+      "name": "mod007.backgroundTaskRegisteredOnEachReplica"
+    },
+    {
+      "ok": true,
+      "disabledSeenByB": false,
+      "reenabledSeenByB": true,
+      "name": "mod007.sharedDesiredConfigVisibleAcrossReplicas"
+    },
+    {
+      "ok": true,
+      "ruleId": 1,
+      "firingEventsA": 1,
+      "firingEventsB": 1,
+      "totalA": 1,
+      "totalB": 1,
+      "name": "mod007.alertEvaluatorSingleLeaderSingleEvent"
+    }
+  ],
+  "finishedAt": "2026-12-29T05:22:17.530Z"
+}

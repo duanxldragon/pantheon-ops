@@ -3671,7 +3671,22 @@ const generatedkoKRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "변경 {{count}}건",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 차이 보기 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "배포 이력 보기",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기",
+  "business.observability.alertCenter.eventStatus.closed": "종료됨",
+  "business.observability.alertCenter.eventDetail.actionClose": "알림 닫기",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "알림이 수동으로 종료됨",
+  "business.observability.alertCenter.field.resource": "연결된 리소스",
+  "business.observability.alertCenter.field.groupKey": "알림 그룹",
+  "business.observability.alertCenter.field.resourceType": "리소스 유형",
+  "business.observability.alertCenter.field.resourceId": "리소스 ID",
+  "business.observability.alertCenter.field.resourceName": "리소스 이름",
+  "business.observability.alertCenter.field.closedAt": "종료 시각",
+  "business.observability.alertCenter.field.closedBy": "종료한 사용자",
+  "business.observability.alertCenter.resourceType.service": "서비스",
+  "business.observability.alertCenter.resourceType.service_instance": "서비스 인스턴스",
+  "business.observability.alertCenter.resourceType.host": "호스트",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "알림이 종료되어 더 이상 처리할 수 없습니다"
 };
 
 export default generatedkoKRFallback;
