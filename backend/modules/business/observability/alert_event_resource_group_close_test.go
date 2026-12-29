@@ -67,7 +67,7 @@ func TestAlertEventStructuredResourceGroupAndClose(t *testing.T) {
 	}
 
 	closed, err := svc.CloseEvent(eventID, "bob", "duplicate alert", scope)
-	if err != nil || closed.Status != "closed" || closed.ClosedBy != "bob" || closed.ClosedAt == nil || closed.DispositionNote != "duplicate alert" {
+	if err != nil || closed.Status != alertEventStatusClosed || closed.ClosedBy != "bob" || closed.ClosedAt == nil || closed.DispositionNote != "duplicate alert" {
 		t.Fatalf("close event: %+v err=%v", closed, err)
 	}
 	if _, err := svc.AckEvent(eventID, "alice", "late ack", scope); !errors.Is(err, errAlertEventClosed) {
@@ -78,7 +78,7 @@ func TestAlertEventStructuredResourceGroupAndClose(t *testing.T) {
 	}
 	// Closing an already closed event is idempotent and keeps its original actor.
 	again, err := svc.CloseEvent(eventID, "carol", "", scope)
-	if err != nil || again.Status != "closed" || again.ClosedBy != "bob" {
+	if err != nil || again.Status != alertEventStatusClosed || again.ClosedBy != "bob" {
 		t.Fatalf("idempotent close: %+v err=%v", again, err)
 	}
 

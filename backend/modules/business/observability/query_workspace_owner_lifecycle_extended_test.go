@@ -18,6 +18,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const lifecycleModeClosed = "closed"
+
 type lifecycleReaderFunc func(context.Context, uint64, uint64) (businessauth.OwnerLifecycle, error)
 
 func (f lifecycleReaderFunc) ReadOwnerLifecycle(ctx context.Context, tenantID, actorID uint64) (businessauth.OwnerLifecycle, error) {
@@ -541,7 +543,7 @@ func prepareLifecycleStartupStore(t *testing.T, db *gorm.DB, mode string, expect
 	switch mode {
 	case "pool1":
 		pool.SetMaxOpenConns(1)
-	case "closed":
+	case lifecycleModeClosed:
 		if err := pool.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -572,7 +574,7 @@ func captureInitObservabilityPanic(target *gorm.DB) (any, int) {
 
 func assertRejectedStartupSideEffects(t *testing.T, db, target *gorm.DB, mode string, expected error) {
 	t.Helper()
-	if mode == "closed" {
+	if mode == lifecycleModeClosed {
 		recovered, routeCount := captureInitObservabilityPanic(target)
 		failure, ok := recovered.(error)
 		if !ok || !errors.Is(failure, expected) || routeCount != 0 {
@@ -627,7 +629,7 @@ func TestWorkspaceLifecycleStartupCapabilityAndPoolGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"missing", "incompatible", "typednil", "nil", "invalid", "closed", "pool1", "pool2", "pool0"} {
+	for _, mode := range []string{"missing", "incompatible", "typednil", "nil", "invalid", lifecycleModeClosed, "pool1", "pool2", "pool0"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()

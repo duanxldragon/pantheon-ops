@@ -21,6 +21,9 @@ import (
 // trimming so the handler can answer 400 instead of a provider failure.
 var errAlertRuleInvalid = errors.New("observability.alert_rule_invalid")
 
+// alertEventStatusClosed is the terminal status for explicitly closed alert events.
+const alertEventStatusClosed = "closed"
+
 // errAlertEventClosed marks a terminal closed alert event; closed events reject
 // further ack/silence/resolve transitions.
 var errAlertEventClosed = errors.New("observability.alert_event_closed")
@@ -508,7 +511,7 @@ func (s *AlertRuleService) AckEvent(id uint64, actor, note string, scopes ...*co
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
-	if event.Status == "closed" || event.ClosedAt != nil {
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
 		return nil, errAlertEventClosed
 	}
 	now := time.Now().UTC()
@@ -536,7 +539,7 @@ func (s *AlertRuleService) SilenceEvent(id uint64, actor string, durationMinutes
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
-	if event.Status == "closed" || event.ClosedAt != nil {
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
 		return nil, errAlertEventClosed
 	}
 	now := time.Now().UTC()
@@ -564,7 +567,7 @@ func (s *AlertRuleService) ResolveEvent(id uint64, actor, note string, scopes ..
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
-	if event.Status == "closed" || event.ClosedAt != nil {
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
 		return nil, errAlertEventClosed
 	}
 	now := time.Now().UTC()
@@ -593,11 +596,11 @@ func (s *AlertRuleService) CloseEvent(id uint64, actor, note string, scopes ...*
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
-	if event.Status == "closed" || event.ClosedAt != nil {
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
 		return s.toEventResponse(&event), nil
 	}
 	now := time.Now().UTC()
-	event.Status = "closed"
+	event.Status = alertEventStatusClosed
 	event.ClosedAt = &now
 	event.ClosedBy = strings.TrimSpace(actor)
 	if event.AckBy == "" {
