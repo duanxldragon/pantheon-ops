@@ -17696,7 +17696,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-009-known-risks.md",
-      "sha256": "54c9c6410097729a3ef2de835c1592648e5b2548d54c351dbd99644b8edcb75e"
+      "sha256": "e13ba0e858dea6d18cbb64d5a3100ee91e20af9c52c9be52a21085cb2f47d331"
     },
     {
       "path": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-010-independent-review-package.md",
@@ -17712,7 +17712,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-012-admission-decision.md",
-      "sha256": "f629bac41ff40f239f063ce5914ce65bd64c083da3f25e4d8450713127c8c0ca"
+      "sha256": "6738d75cbaf6d12384f8d8b5fc9de643327ae85e8e9b130d46ba73ecb93c4007"
     },
     {
       "path": ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-docs-audit.json",
@@ -17732,7 +17732,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/review.md",
-      "sha256": "1644f3c682f29487f80ce10e2beef65793026d614631a22d02ebca8edcb66dd3"
+      "sha256": "6e106db3f0c677dcca010c1f36abb9dbb14295d23e00a8d3fcbdf03653536ee8"
     },
     {
       "path": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/summary.md",
@@ -20264,11 +20264,11 @@
     },
     {
       "path": "README.en.md",
-      "sha256": "57e0ca57efbec3c87359809b457290d22c5d4772974cece5c481ded7ee52ad33"
+      "sha256": "6284485eb4976762c5d8332fe829ede17592ec5ed3ce4f99f26b9c8557fe2704"
     },
     {
       "path": "README.md",
-      "sha256": "59db10e8647855c32bb02596f784853d104e65ceaf9ea43bbd13f00a66281492"
+      "sha256": "ebdf7087c4ea1b3ee649dda54a215dca910c1762c8c55e4c58405d58f5867d84"
     },
     {
       "path": "RELEASE_NOTES_v1.2.0.md",
@@ -22988,7 +22988,7 @@
     },
     {
       "path": "business-overlay.json",
-      "sha256": "e012a889b6809537046c5c1087949b3e387c5b110e882d47538de414b2b306ae"
+      "sha256": "2e8b3485728db95e7fb0252baaf5e4d04d98ed47353a04ad41acf22734ce0f81"
     },
     {
       "path": "config/business-ui-contract-baseline.json",
@@ -24652,11 +24652,11 @@
     },
     {
       "path": "docs/operations/RC1_SECURITY_MANUAL.md",
-      "sha256": "39bb6fc0567a6d4c1b05c28f2852356f976a19c90ce51161750d70b1bfaa426c"
+      "sha256": "d510a004abb8315f8ef6961779d2c8c6c122021c0eed351e9cbb8fed76ac56cf"
     },
     {
       "path": "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
-      "sha256": "92b6a3bd5cc9f3efb3ccd1875ae505d358e6bf01ccb9ecae2dd102d81bde54f1"
+      "sha256": "51e61721ceeedf7dafb19bd4836747de98714caf8a0783cfef292ce59eb55bb3"
     },
     {
       "path": "docs/quality-governance/security-gates/baseline-report.md",
@@ -24700,11 +24700,11 @@
     },
     {
       "path": "docs/release-notes/README.en.md",
-      "sha256": "19ad72c71d6f501e6df065d8da60b7e4aba9d168b5a3ec89ecb2d375f0ef9a9f"
+      "sha256": "04d85ad3090126ae43378f35b12d4daa7c3319115a7429d6f40af624ec6a91d3"
     },
     {
       "path": "docs/release-notes/README.md",
-      "sha256": "aa488d289b04c32a5e9c3a7fb2366a7e5b585b598133b264770a3f7488a578e8"
+      "sha256": "690ac305d2678e340a0b1f0fc39de87bed22493ec031dab1d45ebe60a8ddae9a"
     },
     {
       "path": "docs/release-notes/RELEASE_NOTES_v0.13.1.md",
@@ -25188,11 +25188,11 @@
     },
     {
       "path": "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
-      "sha256": "26c7b5d24644718df967037e55f89fa6d35f9e63d0e3dc0bdf033e5f95fa9d26"
+      "sha256": "875d2d3c02e27bb1f52657235099aad272eeb1d5ab1f1241244b7dd14484d6e2"
     },
     {
       "path": "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md",
-      "sha256": "dc6d19f3bfac3baf4f10a8dfd962b6fdcdd817a5184b7ea9f94836f82dc64f35"
+      "sha256": "75face6603216c5d5bcd637c6b90ade4f113cf351adc97405a2a581cceae8074"
     },
     {
       "path": "docs/standards/FRONTEND-COMPONENT-USAGE.md",
@@ -26765,6 +26765,10 @@
     {
       "path": "tests/scripts/harness-runtime-evidence.test.mjs",
       "sha256": "f8afb2d19db6934637d6044ebd90e52cb9072c56a61f5dc3c17502cd84e40e8e"
+    },
+    {
+      "path": "tests/scripts/merge-queue-workflow.test.mjs",
+      "sha256": "6df9c9a32dca1dc4b5cd611932891e29e2316a8320ce417a1fb46e30eab64c87"
     },
     {
       "path": "tests/scripts/pr-automation-workflow.test.mjs",

@@ -20,3 +20,8 @@
 ## 已知缺口
 
 - 本会话无独立只读评审，review gap 已记录在 `review.md` 与 manifest humanGates；Ops 变更未在本会话提交或创建 PR。
+
+## CI 自愈补记（2026-12-29）
+
+- Docs Governance `test:scripts` 暴露 clean rebuild 覆盖 Ops 适配的 `tests/scripts/merge-queue-workflow.test.mjs`（Base 版本断言 `.github/workflows/ci.yml` / Base 检查名，Ops 无该 workflow）。
+- 修复：将该测试文件声明进 `business-overlay.json` 的 `repositoryOverlayPaths`，恢复 Ops 检查名适配，重跑 clean rebuild 确认保留（owned+generated 6699）；本地 `test:scripts` 312/312 PASS，`check:business-overlay` OK。

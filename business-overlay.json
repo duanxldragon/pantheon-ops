@@ -176,6 +176,7 @@
     "scripts/harness/check-runtime-evidence.mjs",
     "tests/scripts/harness-runtime-evidence.test.mjs",
     "tests/scripts/pr-automation-workflow.test.mjs",
+    "tests/scripts/merge-queue-workflow.test.mjs",
     ".prettierignore",
     "AGENTS.en.md",
     "config/runtime-evidence-legacy-artifacts.json",
