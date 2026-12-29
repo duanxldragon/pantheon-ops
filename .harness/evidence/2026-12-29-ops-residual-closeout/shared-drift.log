@@ -1,0 +1,11 @@
+ALLOWED_DRIFT backend/modules/business/business.go 鈥?overlay hook: initOverlayBusinessModules call is the ops business-module extension point reserved by base
+ALLOWED_DRIFT backend/modules/system/iam/menu/component_registry.go 鈥?overlay hook: mergeMenuComponentKeys with businessOverlayMenuComponentKeys, extension point reserved by base
+ALLOWED_DRIFT frontend/package.json 鈥?overlay scripts: business smoke suites (test:smoke:business:*) declared by ops only
+ALLOWED_DRIFT frontend/scripts/cleanup-generated-modules.mjs 鈥?overlay: preserve business-overlay-owned files during generated-module cleanup
+ALLOWED_DRIFT frontend/src/core/router/componentRegistry.ts 鈥?overlay hook: businessOverlayComponentRegistry import/merge, extension point reserved by base
+ALLOWED_DRIFT frontend/src/core/router/modules.ts 鈥?overlay hook: overlayBusinessModules import, extension point reserved by base
+ALLOWED_DRIFT frontend/tests/smoke/README.md 鈥?overlay docs: ops business smoke suite index appended below base content
+ALLOWED_DRIFT backend/modules/business/business_overlay_registry.go 鈥?ops-only overlay registry file required by the business-overlay contract
+ALLOWED_DRIFT backend/modules/system/iam/menu/business_overlay_component_registry.go 鈥?ops-only overlay registry file required by the business-overlay contract
+ALLOWED_DRIFT frontend/src/core/router/businessOverlayComponentRegistry.ts 鈥?ops-only overlay registry file required by the business-overlay contract
+OK shared drift check: 965 shared files compared, 955 identical to base, 10 allowlisted drift, 623 business-overlay files skipped, 54 derived business migrations verified (base=D:\workspace\go\pantheon-platform\pantheon-ops\.foundation\releases\pantheon-base-v0.26.10\repo)

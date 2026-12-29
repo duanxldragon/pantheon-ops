@@ -138,5 +138,20 @@
   "business.observability.monitoring.clearInstanceFilter": "显示全部目标",
   "business.observability.monitoring.instanceTargetEmpty": "当前服务实例关联的主机尚未注册监控采集目标",
   "business.observability.alertCenter.eventDetail.openDeployTasks": "查看部署任务",
-  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计"
+  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计",
+  "business.observability.alertCenter.eventStatus.closed": "已关闭",
+  "business.observability.alertCenter.eventDetail.actionClose": "关闭告警",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "告警已手动关闭",
+  "business.observability.alertCenter.field.resource": "关联资源",
+  "business.observability.alertCenter.field.groupKey": "告警分组",
+  "business.observability.alertCenter.field.resourceType": "资源类型",
+  "business.observability.alertCenter.field.resourceId": "资源 ID",
+  "business.observability.alertCenter.field.resourceName": "资源名称",
+  "business.observability.alertCenter.field.closedAt": "关闭时间",
+  "business.observability.alertCenter.field.closedBy": "关闭人",
+  "business.observability.alertCenter.resourceType.service": "服务",
+  "business.observability.alertCenter.resourceType.service_instance": "服务实例",
+  "business.observability.alertCenter.resourceType.host": "主机",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "告警已关闭，无法继续处置"
 }

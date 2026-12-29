@@ -1,0 +1,8 @@
+[f7] f7.datasource {"ok":true,"datasourceId":1,"message":"success"}
+[f7] f7.rule.structuredResourceCreated {"ok":true,"ruleId":1,"resourceType":"host","resourceId":424242,"groupKey":"f7-live-host-group","message":"success"}
+[f7] f7.event.structuredResourceAndGroupFilter {"ok":true,"eventId":1,"status":"firing","resourceType":"host","resourceId":424242,"resourceName":"f7-live-host","groupKey":"f7-live-host-group","total":1}
+[f7] f7.event.defaultPodGroupKey {"ok":true,"eventId":2,"resourceType":"pod","resourceName":"f7-pod-0","groupKey":"rule:2:pod:f7-pod-0","expectedGroupKey":"rule:2:pod:f7-pod-0"}
+[f7] f7.event.ackThenClose {"ok":true,"ackStatus":"acknowledged","closeStatus":"closed","closedBy":"admin","closedAt":true,"note":"f7 live close duplicate"}
+[f7] f7.event.closedIsTerminal {"ok":true,"lateAckHttp":409,"lateAckMessage":"observability.alert_event_closed","lateResolveHttp":409,"lateResolveMessage":"observability.alert_event_closed","detailStatus":"closed"}
+[f7] f7.event.closeIdempotent {"ok":true,"status":"closed","closedBy":"admin","note":"f7 live close duplicate"}
+[f7] done

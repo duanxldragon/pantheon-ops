@@ -19,6 +19,7 @@ import { parseAlertKeywordDeepLink } from './observabilityDeepLink';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import {
   ackAlertEvent,
+  closeAlertEvent,
   createAlertRule,
   createNotificationChannel,
   getAlertEventDetail,
@@ -262,6 +263,9 @@ export default function AlertCenter() {
         item.ruleName,
         item.query ?? '',
         formatTriggerValue(item.value),
+        item.groupKey ?? '',
+        item.resourceType ?? '',
+        item.resourceName ?? '',
         ...Object.entries(labels).map(([k, v]) => `${k}=${v}`),
         ...Object.values(item.annotations ?? {}),
       ]
@@ -298,6 +302,8 @@ export default function AlertCenter() {
           updated = await ackAlertEvent(selectedEvent.id, noteText);
         } else if (action === 'silenced') {
           updated = await silenceAlertEvent(selectedEvent.id, silenceMinutes || 60, noteText);
+        } else if (action === 'closed') {
+          updated = await closeAlertEvent(selectedEvent.id, noteText);
         } else {
           updated = await resolveAlertEvent(selectedEvent.id, noteText);
         }
@@ -442,6 +448,10 @@ export default function AlertCenter() {
         interval: row.interval,
         forDuration: row.forDuration,
         severity: row.severity as RuleFormValues['severity'],
+        resourceType: row.resourceType,
+        resourceId: row.resourceId,
+        resourceName: row.resourceName,
+        groupKey: row.groupKey,
         notificationChannels: row.notificationChannels ?? [],
       });
       setRuleVisible(true);
@@ -453,6 +463,10 @@ export default function AlertCenter() {
     const values = await ruleForm.validate();
     const payload: AlertRulePayload = {
       ...values,
+      resourceType: values.resourceType ?? '',
+      resourceId: values.resourceId ?? 0,
+      resourceName: values.resourceName ?? '',
+      groupKey: values.groupKey ?? '',
       enabled: editingRule ? editingRule.enabled : true,
       labels: editingRule?.labels ?? {},
       annotations: editingRule?.annotations ?? {},

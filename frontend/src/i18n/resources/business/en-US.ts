@@ -3671,7 +3671,22 @@ const generatedenUSFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} Modified",
   "business.cicd.argocd.feedback.viewDiff": "Inspect Manifest Diff ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "View Release History",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads",
+  "business.observability.alertCenter.eventStatus.closed": "Closed",
+  "business.observability.alertCenter.eventDetail.actionClose": "Close alert",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "Alert manually closed",
+  "business.observability.alertCenter.field.resource": "Linked resource",
+  "business.observability.alertCenter.field.groupKey": "Alert group",
+  "business.observability.alertCenter.field.resourceType": "Resource type",
+  "business.observability.alertCenter.field.resourceId": "Resource ID",
+  "business.observability.alertCenter.field.resourceName": "Resource name",
+  "business.observability.alertCenter.field.closedAt": "Closed at",
+  "business.observability.alertCenter.field.closedBy": "Closed by",
+  "business.observability.alertCenter.resourceType.service": "Service",
+  "business.observability.alertCenter.resourceType.service_instance": "Service instance",
+  "business.observability.alertCenter.resourceType.host": "Host",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "Alert is closed and cannot be dispositioned further"
 };
 
 export default generatedenUSFallback;

@@ -1,0 +1,134 @@
+{
+  "startedAt": "2026-12-29T05:18:39.932Z",
+  "checks": [
+    {
+      "ok": true,
+      "repoUrl": "http://gitea.argocd.svc:3000/f6probemy899ye5/f6-manifests.git",
+      "name": "gitea.tempRepo"
+    },
+    {
+      "ok": true,
+      "code": 500,
+      "message": "k8s.kubeconfig_invalid",
+      "name": "k8s.malformedKubeconfigRejected"
+    },
+    {
+      "ok": true,
+      "createOk": false,
+      "code": 500,
+      "message": "k8s.cluster.create_failed",
+      "name": "k8s.unreachableClusterErrorLocatable"
+    },
+    {
+      "ok": true,
+      "createOk": false,
+      "createMessage": "k8s.kubeconfig_invalid",
+      "syncOk": false,
+      "syncMessage": "",
+      "name": "k8s.expiredCredentialErrorLocatable"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "testOk": false,
+      "testMessage": "cicd.argocd.server_test_failed",
+      "name": "argocd.unreachableServerErrorLocatable"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "testOk": false,
+      "testMessage": "cicd.argocd.server_test_failed",
+      "name": "argocd.invalidTokenTestConnectionRejected"
+    },
+    {
+      "ok": true,
+      "okCreated": false,
+      "code": 500,
+      "message": "cicd.argocd.app_create_failed",
+      "name": "argocd.invalidTokenAuthenticatedCallRejected"
+    },
+    {
+      "ok": true,
+      "registerOk": true,
+      "testOk": true,
+      "connected": true,
+      "name": "argocd.server.registerAndTest"
+    },
+    {
+      "ok": true,
+      "clusterId": 1,
+      "bindOk": true,
+      "bindMessage": "success",
+      "syncOk": true,
+      "name": "k8s.realClusterAndNamespaceBinding"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "message": "success",
+      "name": "argocd.application.create"
+    },
+    {
+      "ok": true,
+      "refreshOk": true,
+      "syncStatus": "OutOfSync",
+      "healthStatus": "Missing",
+      "name": "flow013.outOfSyncBeforeSync"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "message": "success",
+      "name": "flow013.applicationSyncAccepted"
+    },
+    {
+      "ok": true,
+      "operationPhase": "Succeeded",
+      "syncStatus": "Synced",
+      "healthStatus": "Progressing",
+      "message": "successfully synced (all tasks run)",
+      "name": "flow013.syncOperationResult"
+    },
+    {
+      "ok": true,
+      "workloadFound": true,
+      "replicas": 1,
+      "readyReplicas": 0,
+      "workloadStatus": "progressing",
+      "argoHealthStatus": "Progressing",
+      "argoSyncStatus": "Synced",
+      "podStatuses": [
+        "Running"
+      ],
+      "name": "flow013.podNotReadyWorkloadAndHealth"
+    },
+    {
+      "ok": true,
+      "patchOk": true,
+      "refreshOk": true,
+      "syncStatus": "OutOfSync",
+      "healthStatus": "Progressing",
+      "diffed": true,
+      "diffItemCount": 2,
+      "liveHasDrifted": true,
+      "targetHasDesired": true,
+      "name": "flow013.resourceDriftOutOfSyncAndDiff"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "syncOk": true,
+      "syncMessage": "success",
+      "operationPhase": "Failed",
+      "operationMessage": "one or more objects failed to apply, reason: namespaces \"f6full-1798521519965-missing-ns\" not found",
+      "argoSyncStatus": "OutOfSync",
+      "argoHealthStatus": "Missing",
+      "name": "flow013.missingNamespaceErrorLocatable"
+    }
+  ],
+  "cleanup": {
+    "giteaRepoDeleted": true
+  },
+  "finishedAt": "2026-12-29T05:19:59.361Z"
+}

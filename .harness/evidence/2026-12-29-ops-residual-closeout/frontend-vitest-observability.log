@@ -1,0 +1,12 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vitest.config.ts:10:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.1.2 D:/workspace/go/pantheon-platform/pantheon-ops/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  6 passed (6)
+   Start at  13:53:40
+   Duration  41.36s (import 51%, environment 34%, transform 13%, tests 1%)
+

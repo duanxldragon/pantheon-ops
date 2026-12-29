@@ -138,5 +138,20 @@
   "business.observability.monitoring.clearInstanceFilter": "すべてのターゲットを表示",
   "business.observability.monitoring.instanceTargetEmpty": "このサービスインスタンスのホストには監視収集ターゲットがまだ登録されていません",
   "business.observability.alertCenter.eventDetail.openDeployTasks": "デプロイタスクを表示",
-  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示"
+  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示",
+  "business.observability.alertCenter.eventStatus.closed": "クローズ",
+  "business.observability.alertCenter.eventDetail.actionClose": "アラートを閉じる",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "アラートを手動でクローズ",
+  "business.observability.alertCenter.field.resource": "関連リソース",
+  "business.observability.alertCenter.field.groupKey": "アラートグループ",
+  "business.observability.alertCenter.field.resourceType": "リソースタイプ",
+  "business.observability.alertCenter.field.resourceId": "リソース ID",
+  "business.observability.alertCenter.field.resourceName": "リソース名",
+  "business.observability.alertCenter.field.closedAt": "クローズ日時",
+  "business.observability.alertCenter.field.closedBy": "クローズ実行者",
+  "business.observability.alertCenter.resourceType.service": "サービス",
+  "business.observability.alertCenter.resourceType.service_instance": "サービスインスタンス",
+  "business.observability.alertCenter.resourceType.host": "ホスト",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "アラートはクローズ済みのため処理できません"
 }

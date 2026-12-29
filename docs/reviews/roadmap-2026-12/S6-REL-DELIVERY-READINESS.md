@@ -3,7 +3,7 @@ title: S6 交付、升级、恢复与容量性能验收报告（REL-001～014）
 doc_type: Acceptance
 layer: business/*
 status: Active
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md
@@ -86,3 +86,12 @@ linked_contracts:
 2. 在隔离预发/生产规模环境采集 REL-012 容量数据与 REL-013 完整性能基线（P50/P95/P99、吞吐、资源、并发、HTTP），据此决定 REL-014 是否需要整改。
 3. 按 G2/RC1 在预发/生产规模环境补做数据库备份恢复（含 binlog/RPO/应启动）、FileDist 对象存储/SFTP 恢复与真实密钥备份恢复演练。
 4. 继续 S7 UX（含浏览器全角色 403 矩阵）与 S8 RC1 加固；S3 FLOW-005～022 保持搁置待维护者指示。
+
+## 2026-12-29 RC1-R08 本地隔离演练更新
+
+- `node .tmp/rc1-r08-drill.mjs .tmp/rc1-r08-rerun` **PASS**（`rc1-r08-drill-result.json` / `rc1-r08-drill.log`，本地隔离合成环境，非生产硬件基线）：
+  - **MySQL binlog PITR**：MySQL 8.0.36 log_bin=ON、ROW 格式；备份后变更再按 binlog 文件 `binlog.000021` 区间 `131744410 → 131746041` 回放；回放后 payloadRows=3、id1=`updated-after-backup`、deleted=0/inserted=1、`migrationsHealthy=true`。
+  - **密钥恢复 live restart**：ArgoCD 凭据密文落库（前缀校验通过）；同密钥连接成功；错误密钥 fail-closed `argocd.ciphertext_tampered`；恢复原密钥并重启后连接成功。
+  - **合成容量与 HTTP 基线**：fixture 3000 hosts / 300 services / 600 instances / 3000 alertEvents；4 条接口各 80 请求、并发 8、0 errors——health rps 193.9 / p50 29.99ms / p95 98.49ms / p99 126.01ms；cmdbHosts rps 94.3 / p95 121.18ms；serviceServices rps 79 / p95 192.35ms；alertEvents rps 91.5 / p95 110.55ms；workingSet 约 65.8MB。
+  - **重启持久化**：重启后 host 列表可读且 3000 hosts 全部保留。
+- **R08 剩余 gap**：该演练覆盖 binlog PITR/密钥恢复/本地合成规模性能基线，但非真实生产硬件规格、长稳、多节点集群与生产数据量；生产上线前仍需在隔离预发/生产规模环境复验容量与恢复（G2/G3 保留）。

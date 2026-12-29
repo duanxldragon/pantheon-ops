@@ -1,0 +1,17 @@
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/database	912.799s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/impexp	4.679s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/logging	1.895s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/maintenance	3.356s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/metrics	3.310s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes	2.192s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/platformprefs	2.386s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/ratelimit	5.360s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind	4.897s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits	5.458s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/security/ssrf	4.119s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/telemetry	3.503s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/tenant	10.871s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/testmysql	2.893s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/testredis	5.013s
+ok  	github.com/duanxldragon/pantheon-base/backend/pkg/upload	5.278s
+EXIT=0 ELAPSED=934.5s

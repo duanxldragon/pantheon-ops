@@ -3671,7 +3671,22 @@ const generatedfrFRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} modifié(s)",
   "business.cicd.argocd.feedback.viewDiff": "Voir le diff Manifest ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "Voir l’historique",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace",
+  "business.observability.alertCenter.eventStatus.closed": "Fermé",
+  "business.observability.alertCenter.eventDetail.actionClose": "Clôturer l'alerte",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "Alerte clôturée manuellement",
+  "business.observability.alertCenter.field.resource": "Ressource liée",
+  "business.observability.alertCenter.field.groupKey": "Groupe d'alerte",
+  "business.observability.alertCenter.field.resourceType": "Type de ressource",
+  "business.observability.alertCenter.field.resourceId": "ID de ressource",
+  "business.observability.alertCenter.field.resourceName": "Nom de la ressource",
+  "business.observability.alertCenter.field.closedAt": "Fermé le",
+  "business.observability.alertCenter.field.closedBy": "Fermé par",
+  "business.observability.alertCenter.resourceType.service": "Service",
+  "business.observability.alertCenter.resourceType.service_instance": "Instance de service",
+  "business.observability.alertCenter.resourceType.host": "Hôte",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "L'alerte est clôturée et ne peut plus être traitée"
 };
 
 export default generatedfrFRFallback;

@@ -1,0 +1,9 @@
+[roles] roleMatrix.pagesDiscovered {"ok":true,"pageCount":54,"requiresPermCount":50,"permissionCount":280}
+[roles] page matrix admin {"pages":54,"allowedCount":54,"deniedCount":0,"mismatches":0,"pageErrors":0,"apiChecks":4,"failedApi":0}
+[roles] page matrix r09-viewer {"pages":54,"allowedCount":50,"deniedCount":4,"mismatches":0,"pageErrors":0,"apiChecks":7,"failedApi":0}
+[roles] page matrix r09-operator {"pages":54,"allowedCount":35,"deniedCount":19,"mismatches":0,"pageErrors":0,"apiChecks":7,"failedApi":0}
+[roles] page matrix r09-system-viewer {"pages":54,"allowedCount":16,"deniedCount":38,"mismatches":0,"pageErrors":0,"apiChecks":7,"failedApi":0}
+[roles] page matrix r09-guest {"pages":54,"allowedCount":1,"deniedCount":53,"mismatches":0,"pageErrors":0,"apiChecks":7,"failedApi":0}
+[roles] roleMatrix.fullRolePageMatrix {"ok":true,"roles":5,"pages":54,"cells":270,"mismatches":0}
+[roles] roleMatrix.representativeApi403Matrix {"ok":true,"cells":32,"failed":0}
+[roles] done

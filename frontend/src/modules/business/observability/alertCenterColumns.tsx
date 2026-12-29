@@ -19,7 +19,7 @@ import {
 export const ALERT_PAGE_SIZE = 20;
 const DISPOSITION_STORAGE_KEY = 'pantheon.observability.alertEventDispositions';
 
-export type AlertDispositionAction = 'acknowledged' | 'silenced' | 'handled';
+export type AlertDispositionAction = 'acknowledged' | 'silenced' | 'handled' | 'closed';
 
 export interface AlertDispositionEntry {
   action: AlertDispositionAction;
@@ -59,6 +59,10 @@ export interface RuleFormValues {
   interval: number;
   forDuration: number;
   severity: 'critical' | 'warning' | 'info';
+  resourceType?: string;
+  resourceId?: number;
+  resourceName?: string;
+  groupKey?: string;
   notificationChannels?: number[];
 }
 
@@ -139,6 +143,7 @@ export function eventStatusTone(
   if (status === 'acknowledged') return 'info';
   if (status === 'silenced') return 'warning';
   if (status === 'handled' || status === 'resolved') return 'success';
+  if (status === 'closed') return 'neutral';
   return 'neutral';
 }
 
@@ -185,6 +190,7 @@ export function buildTroubleshootWindow(event: AlertEventRow): { start: string; 
 }
 
 export function effectiveEventStatus(event: AlertEventRow, dispositions: DispositionMap): string {
+  if (event.status === 'closed') return 'closed';
   if (event.status === 'resolved') return 'resolved';
   const latestEntry = dispositions[String(event.id)]?.at(-1);
   if (latestEntry) {
@@ -398,6 +404,7 @@ export function buildEventColumns(options: {
               </Tag>
             ))}
             {hiddenCount > 0 ? <Tag size="small">{`+${hiddenCount}`}</Tag> : null}
+            {row.groupKey ? <Tag size="small" color="arcoblue">{`group=${row.groupKey}`}</Tag> : null}
           </Space>
         );
       },

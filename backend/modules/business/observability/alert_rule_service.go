@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,13 @@ import (
 // errAlertRuleInvalid marks a rule whose name or expression is empty after
 // trimming so the handler can answer 400 instead of a provider failure.
 var errAlertRuleInvalid = errors.New("observability.alert_rule_invalid")
+
+// alertEventStatusClosed is the terminal status for explicitly closed alert events.
+const alertEventStatusClosed = "closed"
+
+// errAlertEventClosed marks a terminal closed alert event; closed events reject
+// further ack/silence/resolve transitions.
+var errAlertEventClosed = errors.New("observability.alert_event_closed")
 
 // AlertRuleService manages alert rules.
 type AlertRuleService struct {
@@ -51,7 +59,45 @@ func (s *AlertRuleService) Migrate() error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	return s.db.AutoMigrate(&AlertRule{}, &AlertEvent{})
+	return s.db.AutoMigrate(&AlertRule{}, &AlertEvent{}, &AlertEvaluatorLease{})
+}
+
+// normalizeAlertResource validates and trims the optional structured resource
+// binding and explicit grouping key carried by alert rules.
+func normalizeAlertResource(dto *AlertRuleDTO) error {
+	dto.ResourceType = strings.TrimSpace(dto.ResourceType)
+	dto.ResourceName = strings.TrimSpace(dto.ResourceName)
+	dto.GroupKey = strings.TrimSpace(dto.GroupKey)
+	if dto.ResourceType == "" {
+		if dto.ResourceID > 0 || dto.ResourceName != "" {
+			return errAlertRuleInvalid
+		}
+	} else {
+		if !isAlertResourceType(dto.ResourceType) || (dto.ResourceID == 0 && dto.ResourceName == "") {
+			return errAlertRuleInvalid
+		}
+	}
+	if len(dto.ResourceName) > 191 || len(dto.GroupKey) > 191 {
+		return errAlertRuleInvalid
+	}
+	return nil
+}
+
+// alertEventGroupKey resolves the explicit grouping key for a fired event.
+func alertEventGroupKey(rule *AlertRule) string {
+	if key := strings.TrimSpace(rule.GroupKey); key != "" {
+		return key
+	}
+	key := "rule:" + strconv.FormatUint(rule.ID, 10)
+	if rt := strings.TrimSpace(rule.ResourceType); rt != "" {
+		key += ":" + rt + ":"
+		if rule.ResourceID > 0 {
+			key += strconv.FormatUint(rule.ResourceID, 10)
+		} else {
+			key += strings.TrimSpace(rule.ResourceName)
+		}
+	}
+	return key
 }
 
 // Create adds a new alert rule.
@@ -60,6 +106,9 @@ func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scop
 	dto.Query = strings.TrimSpace(dto.Query)
 	if dto.Name == "" || dto.Query == "" {
 		return nil, errAlertRuleInvalid
+	}
+	if err := normalizeAlertResource(&dto); err != nil {
+		return nil, err
 	}
 	scope := firstDataScope(scopes)
 	// Verify datasource exists in the caller's tenant.
@@ -85,6 +134,10 @@ func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scop
 		Interval:             dto.Interval,
 		ForDuration:          dto.ForDuration,
 		Severity:             dto.Severity,
+		ResourceType:         dto.ResourceType,
+		ResourceID:           dto.ResourceID,
+		ResourceName:         dto.ResourceName,
+		GroupKey:             dto.GroupKey,
 		Labels:               datatypes.JSON(labelsJSON),
 		Annotations:          datatypes.JSON(annotationsJSON),
 		NotificationChannels: datatypes.JSON(channelsJSON),
@@ -185,6 +238,9 @@ func (s *AlertRuleService) updateLocked(id uint64, dto AlertRuleDTO, scopes ...*
 	if dto.Name == "" || dto.Query == "" {
 		return errAlertRuleInvalid
 	}
+	if err := normalizeAlertResource(&dto); err != nil {
+		return err
+	}
 	scope := firstDataScope(scopes)
 	var record AlertRule
 	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {
@@ -209,6 +265,10 @@ func (s *AlertRuleService) updateLocked(id uint64, dto AlertRuleDTO, scopes ...*
 		"interval":              dto.Interval,
 		"for_duration":          dto.ForDuration,
 		"severity":              dto.Severity,
+		"resource_type":         dto.ResourceType,
+		"resource_id":           dto.ResourceID,
+		"resource_name":         dto.ResourceName,
+		"group_key":             dto.GroupKey,
 		"labels":                labelsJSON,
 		"annotations":           annotationsJSON,
 		"notification_channels": channelsJSON,
@@ -274,17 +334,21 @@ func (s *AlertRuleService) RecordEventReturningID(ruleID uint64, value float64, 
 
 	now := time.Now()
 	event := &AlertEvent{
-		TenantID:    s.tenantID,
-		DeptID:      rule.DeptID,
-		RuleID:      rule.ID,
-		RuleName:    rule.Name,
-		Severity:    rule.Severity,
-		Status:      status,
-		Value:       value,
-		Query:       rule.Query,
-		Labels:      rule.Labels,
-		Annotations: rule.Annotations,
-		FiredAt:     now,
+		TenantID:     s.tenantID,
+		DeptID:       rule.DeptID,
+		RuleID:       rule.ID,
+		RuleName:     rule.Name,
+		Severity:     rule.Severity,
+		Status:       status,
+		ResourceType: rule.ResourceType,
+		ResourceID:   rule.ResourceID,
+		ResourceName: rule.ResourceName,
+		GroupKey:     alertEventGroupKey(&rule),
+		Value:        value,
+		Query:        rule.Query,
+		Labels:       rule.Labels,
+		Annotations:  rule.Annotations,
+		FiredAt:      now,
 	}
 	if status == "resolved" {
 		event.ResolvedAt = &now
@@ -321,6 +385,18 @@ func (s *AlertRuleService) ListEvents(query AlertEventListQuery, scopes ...*comm
 	}
 	if query.Status != "" {
 		db = db.Where("status = ?", query.Status)
+	}
+	if query.ResourceType != "" {
+		db = db.Where("resource_type = ?", query.ResourceType)
+	}
+	if query.ResourceID > 0 {
+		db = db.Where("resource_id = ?", query.ResourceID)
+	}
+	if query.ResourceName != "" {
+		db = db.Where("resource_name = ?", query.ResourceName)
+	}
+	if query.GroupKey != "" {
+		db = db.Where("group_key = ?", query.GroupKey)
 	}
 
 	var total int64
@@ -373,6 +449,10 @@ func (s *AlertRuleService) toResponse(r *AlertRule, ds *PrometheusDatasource) *A
 		Interval:             r.Interval,
 		ForDuration:          r.ForDuration,
 		Severity:             r.Severity,
+		ResourceType:         r.ResourceType,
+		ResourceID:           r.ResourceID,
+		ResourceName:         r.ResourceName,
+		GroupKey:             r.GroupKey,
 		Labels:               labels,
 		Annotations:          annotations,
 		NotificationChannels: channels,
@@ -405,6 +485,10 @@ func (s *AlertRuleService) toEventResponse(e *AlertEvent) *AlertEventResponse {
 		RuleName:        e.RuleName,
 		Severity:        e.Severity,
 		Status:          e.Status,
+		ResourceType:    e.ResourceType,
+		ResourceID:      e.ResourceID,
+		ResourceName:    e.ResourceName,
+		GroupKey:        e.GroupKey,
 		Value:           e.Value,
 		Query:           e.Query,
 		Labels:          labels,
@@ -415,6 +499,8 @@ func (s *AlertRuleService) toEventResponse(e *AlertEvent) *AlertEventResponse {
 		SilencedUntil:   e.SilencedUntil,
 		DispositionNote: e.DispositionNote,
 		ResolvedAt:      e.ResolvedAt,
+		ClosedBy:        e.ClosedBy,
+		ClosedAt:        e.ClosedAt,
 		CreatedAt:       e.CreatedAt,
 	}
 }
@@ -424,6 +510,9 @@ func (s *AlertRuleService) AckEvent(id uint64, actor, note string, scopes ...*co
 	var event AlertEvent
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
+	}
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
+		return nil, errAlertEventClosed
 	}
 	now := time.Now().UTC()
 	event.Status = "acknowledged"
@@ -450,6 +539,9 @@ func (s *AlertRuleService) SilenceEvent(id uint64, actor string, durationMinutes
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
+		return nil, errAlertEventClosed
+	}
 	now := time.Now().UTC()
 	until := now.Add(time.Duration(durationMinutes) * time.Minute)
 	event.Status = "silenced"
@@ -475,11 +567,44 @@ func (s *AlertRuleService) ResolveEvent(id uint64, actor, note string, scopes ..
 	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
 		return nil, err
 	}
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
+		return nil, errAlertEventClosed
+	}
 	now := time.Now().UTC()
 	event.Status = "resolved"
 	event.ResolvedAt = &now
 	if event.AckBy == "" {
 		event.AckBy = strings.TrimSpace(actor)
+	}
+	if event.AckAt == nil {
+		event.AckAt = &now
+	}
+	if trimmed := strings.TrimSpace(note); trimmed != "" {
+		event.DispositionNote = trimmed
+	}
+	if err := s.tenantDB().Save(&event).Error; err != nil {
+		return nil, err
+	}
+	return s.toEventResponse(&event), nil
+}
+
+// CloseEvent explicitly closes an alert event independent of the automated
+// resolved lifecycle. Closing is terminal and idempotent; closed events keep
+// their audit actor, timestamp and optional disposition note.
+func (s *AlertRuleService) CloseEvent(id uint64, actor, note string, scopes ...*common.DataScopeReq) (*AlertEventResponse, error) {
+	var event AlertEvent
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
+		return nil, err
+	}
+	if event.Status == alertEventStatusClosed || event.ClosedAt != nil {
+		return s.toEventResponse(&event), nil
+	}
+	now := time.Now().UTC()
+	event.Status = alertEventStatusClosed
+	event.ClosedAt = &now
+	event.ClosedBy = strings.TrimSpace(actor)
+	if event.AckBy == "" {
+		event.AckBy = event.ClosedBy
 	}
 	if event.AckAt == nil {
 		event.AckAt = &now

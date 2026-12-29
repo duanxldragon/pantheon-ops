@@ -133,6 +133,7 @@ func (h *ObservabilityHandler) RegisterLegacyRoutes(obs gin.IRoutes) {
 	obs.POST("/alert-events/:id/ack", h.AckAlertEvent)
 	obs.POST("/alert-events/:id/silence", h.SilenceAlertEvent)
 	obs.POST("/alert-events/:id/resolve", h.ResolveAlertEvent)
+	obs.POST("/alert-events/:id/close", h.CloseAlertEvent)
 
 	// Notification Channels
 	obs.POST("/notification-channels", h.CreateNotificationChannel)
@@ -593,6 +594,10 @@ func (h *ObservabilityHandler) AckAlertEvent(c *gin.Context) {
 		actor = strconv.FormatUint(common.GetUserID(c), 10)
 	}
 	resp, err := svc.AckEvent(id, actor, req.Note, common.GetDataScope(c))
+	if errors.Is(err, errAlertEventClosed) {
+		common.FailWithCode(c, http.StatusConflict, "observability.alert_event_closed")
+		return
+	}
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -626,6 +631,10 @@ func (h *ObservabilityHandler) SilenceAlertEvent(c *gin.Context) {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
 		return
 	}
+	if errors.Is(err, errAlertEventClosed) {
+		common.FailWithCode(c, http.StatusConflict, "observability.alert_event_closed")
+		return
+	}
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -657,6 +666,41 @@ func (h *ObservabilityHandler) ResolveAlertEvent(c *gin.Context) {
 		actor = strconv.FormatUint(common.GetUserID(c), 10)
 	}
 	resp, err := svc.ResolveEvent(id, actor, req.Note, common.GetDataScope(c))
+	if errors.Is(err, errAlertEventClosed) {
+		common.FailWithCode(c, http.StatusConflict, "observability.alert_event_closed")
+		return
+	}
+	if err != nil {
+		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// CloseAlertEvent explicitly closes a fired alert event as a terminal disposition.
+func (h *ObservabilityHandler) CloseAlertEvent(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.alert_event.audit.close", common.BusinessUpdate)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	var req AlertEventDispositionRequest
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
+	}
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	actor := c.GetString("username")
+	if actor == "" {
+		actor = strconv.FormatUint(common.GetUserID(c), 10)
+	}
+	resp, err := svc.CloseEvent(id, actor, req.Note, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return

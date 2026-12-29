@@ -140,6 +140,26 @@ function AlertEventMetadataSection({
             label: t('observability.alert_record.resolved_at'),
             value: selectedEvent.resolvedAt ? formatDateTime(selectedEvent.resolvedAt) : '-',
           },
+          {
+            label: t('business.observability.alertCenter.field.resource'),
+            value: selectedEvent.resourceType
+              ? [selectedEvent.resourceType, selectedEvent.resourceId ? `#${selectedEvent.resourceId}` : '', selectedEvent.resourceName || '']
+                  .filter(Boolean)
+                  .join(' / ')
+              : '-',
+          },
+          {
+            label: t('business.observability.alertCenter.field.groupKey'),
+            value: selectedEvent.groupKey || '-',
+          },
+          {
+            label: t('business.observability.alertCenter.field.closedAt'),
+            value: selectedEvent.closedAt ? formatDateTime(selectedEvent.closedAt) : '-',
+          },
+          {
+            label: t('business.observability.alertCenter.field.closedBy'),
+            value: selectedEvent.closedBy || '-',
+          },
         ]}
       />
 
@@ -348,6 +368,13 @@ function AlertEventDispositionSection({
             >
               {t('business.observability.alertCenter.eventDetail.actionHandled')}
             </Button>
+            <Button
+              type="outline"
+              loading={dispositionSubmitting}
+              onClick={() => onRecordDisposition('closed')}
+            >
+              {t('business.observability.alertCenter.eventDetail.actionClose')}
+            </Button>
           </Space>
         </Space>
       </div>
@@ -400,6 +427,14 @@ function AlertEventTimelineSection({
             dotColor="var(--ds-status-success)"
           >
             {t('business.observability.alertCenter.eventDetail.timelineResolved')}
+          </Timeline.Item>
+        ) : null}
+        {selectedEvent.closedAt ? (
+          <Timeline.Item
+            label={formatDateTime(selectedEvent.closedAt)}
+            dotColor="var(--ds-status-neutral)"
+          >
+            {t('business.observability.alertCenter.eventDetail.timelineClosed')}
           </Timeline.Item>
         ) : null}
       </Timeline>
@@ -844,6 +879,43 @@ export function AlertRuleFormModal({
           rules={[{ required: true, type: 'number', min: 0 }]}
         >
           <InputNumber min={0} />
+        </FormItem>
+        <FormItem
+          field="resourceType"
+          label={t('business.observability.alertCenter.field.resourceType')}
+        >
+          <Select allowClear>
+            <Select.Option value="service">
+              {t('business.observability.alertCenter.resourceType.service')}
+            </Select.Option>
+            <Select.Option value="service_instance">
+              {t('business.observability.alertCenter.resourceType.service_instance')}
+            </Select.Option>
+            <Select.Option value="host">
+              {t('business.observability.alertCenter.resourceType.host')}
+            </Select.Option>
+            <Select.Option value="pod">
+              {t('business.observability.alertCenter.resourceType.pod')}
+            </Select.Option>
+          </Select>
+        </FormItem>
+        <FormItem
+          field="resourceId"
+          label={t('business.observability.alertCenter.field.resourceId')}
+        >
+          <InputNumber min={0} precision={0} />
+        </FormItem>
+        <FormItem
+          field="resourceName"
+          label={t('business.observability.alertCenter.field.resourceName')}
+        >
+          <Input maxLength={191} />
+        </FormItem>
+        <FormItem
+          field="groupKey"
+          label={t('business.observability.alertCenter.field.groupKey')}
+        >
+          <Input maxLength={191} />
         </FormItem>
         <FormItem
           field="notificationChannels"

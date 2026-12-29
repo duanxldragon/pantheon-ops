@@ -17,11 +17,12 @@ type TransferEngine struct {
 	db             *gorm.DB
 	storageService *StorageService
 	workers        int
+	stateMu        sync.Mutex
 	taskQueue      chan *TransferTask
 	stopCh         chan struct{}
+	stopClosed     bool
+	running        bool
 	wg             sync.WaitGroup
-	stopOnce       sync.Once
-	startOnce      sync.Once
 	ctxFn          func() context.Context
 	cancel         context.CancelFunc
 	activeMu       sync.Mutex
@@ -78,37 +79,65 @@ func NewTransferEngine(db *gorm.DB, storageService *StorageService, workers int)
 	}
 }
 
-func (e *TransferEngine) engineContext() context.Context {
+func (e *TransferEngine) engineContextLocked() context.Context {
 	if e.ctxFn != nil {
 		return e.ctxFn()
 	}
 	return context.Background()
 }
 
-// Start begins processing transfer tasks.
-func (e *TransferEngine) Start(ctx context.Context) {
-	e.startOnce.Do(func() {
-		engineCtx := e.engineContext()
-		for i := 0; i < e.workers; i++ {
-			e.wg.Add(1)
-			go e.worker(engineCtx, i)
-		}
-		go func() {
-			select {
-			case <-ctx.Done():
-				e.Stop()
-			case <-e.stopCh:
-			}
-		}()
-	})
+func (e *TransferEngine) engineContext() context.Context {
+	e.stateMu.Lock()
+	defer e.stateMu.Unlock()
+	return e.engineContextLocked()
 }
 
-// Stop stops the transfer engine.
+// Start begins processing transfer tasks. A stopped engine may be started
+// again during leader takeover; the previous worker generation is fully joined
+// by Stop before a new generation starts.
+func (e *TransferEngine) Start(ctx context.Context) {
+	e.stateMu.Lock()
+	if e.running {
+		e.stateMu.Unlock()
+		return
+	}
+	runCtx, runCancel := context.WithCancel(context.Background())
+	stopCh := make(chan struct{})
+	queue := make(chan *TransferTask, 100)
+	e.ctxFn = func() context.Context { return runCtx }
+	e.cancel = runCancel
+	e.stopCh = stopCh
+	e.taskQueue = queue
+	e.stopClosed = false
+	e.running = true
+	e.stateMu.Unlock()
+	for i := 0; i < e.workers; i++ {
+		e.wg.Add(1)
+		go e.worker(runCtx, stopCh, queue, i)
+	}
+	go func() {
+		select {
+		case <-ctx.Done():
+			e.Stop()
+		case <-stopCh:
+		}
+	}()
+}
+
+// Stop stops the current transfer generation and waits for its workers.
 func (e *TransferEngine) Stop() {
-	e.stopOnce.Do(func() {
-		e.cancel()
-		close(e.stopCh)
-	})
+	e.stateMu.Lock()
+	cancel := e.cancel
+	stopCh := e.stopCh
+	if stopCh != nil && !e.stopClosed {
+		e.stopClosed = true
+		close(stopCh)
+	}
+	e.running = false
+	e.stateMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	e.wg.Wait()
 }
 
@@ -117,7 +146,11 @@ func (e *TransferEngine) SubmitTask(task *TransferTask) error {
 	if task == nil {
 		return fmt.Errorf("invalid_task")
 	}
-	engineCtx := e.engineContext()
+	e.stateMu.Lock()
+	engineCtx := e.engineContextLocked()
+	queue := e.taskQueue
+	stopCh := e.stopCh
+	e.stateMu.Unlock()
 	if engineCtx.Err() != nil {
 		return fmt.Errorf("engine_stopped")
 	}
@@ -125,26 +158,26 @@ func (e *TransferEngine) SubmitTask(task *TransferTask) error {
 	// with more targets than the queue capacity must stay queued, not fail
 	// permanently. Shutdown remains the only rejection reason.
 	select {
-	case e.taskQueue <- task:
+	case queue <- task:
 		return nil
-	case <-e.stopCh:
+	case <-stopCh:
 		return fmt.Errorf("engine_stopped")
 	case <-engineCtx.Done():
 		return fmt.Errorf("engine_stopped")
 	}
 }
 
-func (e *TransferEngine) worker(ctx context.Context, id int) {
+func (e *TransferEngine) worker(ctx context.Context, stopCh <-chan struct{}, queue <-chan *TransferTask, id int) {
 	defer e.wg.Done()
 
 	for {
 		select {
-		case task, ok := <-e.taskQueue:
+		case task, ok := <-queue:
 			if !ok {
 				return
 			}
 			e.processTask(ctx, task)
-		case <-e.stopCh:
+		case <-stopCh:
 			return
 		case <-ctx.Done():
 			return

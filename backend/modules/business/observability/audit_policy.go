@@ -115,6 +115,7 @@ func RegisterQueryPolicies() error {
 				{Method: "POST", Path: "/alert-events/:id/ack"},
 				{Method: "POST", Path: "/alert-events/:id/silence"},
 				{Method: "POST", Path: "/alert-events/:id/resolve"},
+				{Method: "POST", Path: "/alert-events/:id/close"},
 			}},
 			{"notification:update", []permissionroutes.Route{{Method: "POST", Path: "/notification-channels"}, {Method: "GET", Path: "/notification-channels"}, {Method: "GET", Path: obsRouteNotificationChannelByID}, {Method: "PUT", Path: obsRouteNotificationChannelByID}, {Method: "DELETE", Path: obsRouteNotificationChannelByID}, {Method: "POST", Path: "/notification-channels/:id/test"}}},
 			{"logs:view", []permissionroutes.Route{{Method: "POST", Path: obsRouteDatasourceLogs}, {Method: "GET", Path: obsRouteDatasourceLogs}, {Method: "GET", Path: obsRouteDatasourceQueryFields}}},

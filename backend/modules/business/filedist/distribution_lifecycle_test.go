@@ -274,23 +274,38 @@ func TestDistributionRecoveryFailsInterruptedWorkWithoutReplaying(t *testing.T) 
 	}
 }
 
-func TestDistributionLifecycleLeasePreventsConcurrentRecovery(t *testing.T) {
+func waitDistributionLeader(t *testing.T, svc *DistributionService, want bool) {
+	t.Helper()
+	deadline := time.Now().Add(6 * time.Second)
+	for time.Now().Before(deadline) {
+		if svc.IsLeader() == want {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("distribution leader=%v was not reached", want)
+}
+
+func TestDistributionLifecycleStandbyTakesOverAfterOwnerStops(t *testing.T) {
 	db, service, _, _ := newDistributionLifecycleFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := service.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+	waitDistributionLeader(t, service, true)
 	otherEngine := NewTransferEngine(db, NewStorageService(db), 1)
 	other := NewDistributionService(db, NewStorageService(db), otherEngine)
 	t.Cleanup(other.Stop)
-	if err := other.Start(ctx); err == nil {
-		t.Fatal("second instance acquired lifecycle/recovery ownership")
+	if err := other.Start(ctx); err != nil {
+		t.Fatalf("standby replica must start while another replica owns the lease: %v", err)
+	}
+	time.Sleep(700 * time.Millisecond)
+	if other.IsLeader() {
+		t.Fatal("standby acquired lifecycle/recovery ownership while owner held the lease")
 	}
 	service.Stop()
-	if err := other.Start(ctx); err != nil {
-		t.Fatalf("released lifecycle ownership remained held: %v", err)
-	}
+	waitDistributionLeader(t, other, true)
 	other.Stop()
 }
 

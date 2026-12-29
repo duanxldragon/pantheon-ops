@@ -3671,7 +3671,22 @@ const generatedjaJPFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "差分 {{count}} 件",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 差分を確認 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "リリース履歴を表示",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ",
+  "business.observability.alertCenter.eventStatus.closed": "クローズ",
+  "business.observability.alertCenter.eventDetail.actionClose": "アラートを閉じる",
+  "business.observability.alertCenter.eventDetail.timelineClosed": "アラートを手動でクローズ",
+  "business.observability.alertCenter.field.resource": "関連リソース",
+  "business.observability.alertCenter.field.groupKey": "アラートグループ",
+  "business.observability.alertCenter.field.resourceType": "リソースタイプ",
+  "business.observability.alertCenter.field.resourceId": "リソース ID",
+  "business.observability.alertCenter.field.resourceName": "リソース名",
+  "business.observability.alertCenter.field.closedAt": "クローズ日時",
+  "business.observability.alertCenter.field.closedBy": "クローズ実行者",
+  "business.observability.alertCenter.resourceType.service": "サービス",
+  "business.observability.alertCenter.resourceType.service_instance": "サービスインスタンス",
+  "business.observability.alertCenter.resourceType.host": "ホスト",
+  "business.observability.alertCenter.resourceType.pod": "Pod",
+  "observability.alert_event_closed": "アラートはクローズ済みのため処理できません"
 };
 
 export default generatedjaJPFallback;

@@ -7,6 +7,24 @@ import (
 	"gorm.io/gorm"
 )
 
+// Structured alert resource bindings. A rule may pin one typed resource so
+// events carry a stable reference instead of relying only on labels.
+const (
+	AlertResourceTypeService         = "service"
+	AlertResourceTypeServiceInstance = "service_instance"
+	AlertResourceTypeHost            = "host"
+	AlertResourceTypePod             = "pod"
+)
+
+func isAlertResourceType(value string) bool {
+	switch value {
+	case AlertResourceTypeService, AlertResourceTypeServiceInstance, AlertResourceTypeHost, AlertResourceTypePod:
+		return true
+	default:
+		return false
+	}
+}
+
 // AlertRule represents an alert rule configuration.
 type AlertRule struct {
 	ID                   uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -19,6 +37,10 @@ type AlertRule struct {
 	Interval             int            `gorm:"not null;default:60" json:"interval"`     // seconds
 	ForDuration          int            `gorm:"not null;default:300" json:"forDuration"` // seconds (5 min default)
 	Severity             string         `gorm:"size:32;not null" json:"severity"`        // critical, warning, info
+	ResourceType         string         `gorm:"column:resource_type;size:32;not null;default:''" json:"resourceType"`
+	ResourceID           uint64         `gorm:"column:resource_id;not null;default:0;index" json:"resourceId"`
+	ResourceName         string         `gorm:"column:resource_name;size:191;not null;default:''" json:"resourceName"`
+	GroupKey             string         `gorm:"column:group_key;size:191;not null;default:'';index" json:"groupKey"`
 	Labels               datatypes.JSON `json:"labels"`
 	Annotations          datatypes.JSON `json:"annotations"`
 	NotificationChannels datatypes.JSON `json:"notificationChannels"`                            // array of channel IDs
@@ -46,6 +68,10 @@ type AlertRuleDTO struct {
 	Interval             int               `json:"interval" binding:"required,min=10"`
 	ForDuration          int               `json:"forDuration" binding:"required,min=0"`
 	Severity             string            `json:"severity" binding:"required,oneof=critical warning info"`
+	ResourceType         string            `json:"resourceType"`
+	ResourceID           uint64            `json:"resourceId"`
+	ResourceName         string            `json:"resourceName"`
+	GroupKey             string            `json:"groupKey"`
 	Labels               map[string]string `json:"labels"`
 	Annotations          map[string]string `json:"annotations"`
 	NotificationChannels []uint64          `json:"notificationChannels"`
@@ -63,6 +89,10 @@ type AlertRuleResponse struct {
 	Interval             int               `json:"interval"`
 	ForDuration          int               `json:"forDuration"`
 	Severity             string            `json:"severity"`
+	ResourceType         string            `json:"resourceType"`
+	ResourceID           uint64            `json:"resourceId"`
+	ResourceName         string            `json:"resourceName"`
+	GroupKey             string            `json:"groupKey"`
 	Labels               map[string]string `json:"labels"`
 	Annotations          map[string]string `json:"annotations"`
 	NotificationChannels []uint64          `json:"notificationChannels"`
@@ -101,7 +131,11 @@ type AlertEvent struct {
 	RuleID          uint64         `gorm:"not null;index" json:"ruleId"`
 	RuleName        string         `gorm:"size:128;not null" json:"ruleName"`
 	Severity        string         `gorm:"size:32;not null" json:"severity"`
-	Status          string         `gorm:"size:32;not null" json:"status"` // firing, acknowledged, silenced, resolved
+	Status          string         `gorm:"size:32;not null" json:"status"` // firing, acknowledged, silenced, resolved, closed
+	ResourceType    string         `gorm:"column:resource_type;size:32;not null;default:''" json:"resourceType"`
+	ResourceID      uint64         `gorm:"column:resource_id;not null;default:0;index" json:"resourceId"`
+	ResourceName    string         `gorm:"column:resource_name;size:191;not null;default:''" json:"resourceName"`
+	GroupKey        string         `gorm:"column:group_key;size:191;not null;default:'';index" json:"groupKey"`
 	Value           float64        `json:"value"`
 	Query           string         `gorm:"type:text" json:"query"`
 	Labels          datatypes.JSON `json:"labels"`
@@ -112,6 +146,8 @@ type AlertEvent struct {
 	SilencedUntil   *time.Time     `gorm:"column:silenced_until" json:"silencedUntil,omitempty"`
 	DispositionNote string         `gorm:"column:disposition_note;type:text" json:"dispositionNote,omitempty"`
 	ResolvedAt      *time.Time     `json:"resolvedAt,omitempty"`
+	ClosedBy        string         `gorm:"column:closed_by;size:64" json:"closedBy,omitempty"`
+	ClosedAt        *time.Time     `gorm:"column:closed_at" json:"closedAt,omitempty"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 }
@@ -129,6 +165,10 @@ type AlertEventResponse struct {
 	RuleName        string            `json:"ruleName"`
 	Severity        string            `json:"severity"`
 	Status          string            `json:"status"`
+	ResourceType    string            `json:"resourceType"`
+	ResourceID      uint64            `json:"resourceId"`
+	ResourceName    string            `json:"resourceName"`
+	GroupKey        string            `json:"groupKey"`
 	Value           float64           `json:"value"`
 	Query           string            `json:"query"`
 	Labels          map[string]string `json:"labels"`
@@ -139,6 +179,8 @@ type AlertEventResponse struct {
 	SilencedUntil   *time.Time        `json:"silencedUntil,omitempty"`
 	DispositionNote string            `json:"dispositionNote,omitempty"`
 	ResolvedAt      *time.Time        `json:"resolvedAt,omitempty"`
+	ClosedBy        string            `json:"closedBy,omitempty"`
+	ClosedAt        *time.Time        `json:"closedAt,omitempty"`
 	CreatedAt       time.Time         `json:"createdAt"`
 }
 
@@ -155,11 +197,15 @@ type AlertEventSilenceRequest struct {
 
 // AlertEventListQuery filters and paginates alert events.
 type AlertEventListQuery struct {
-	RuleID   uint64 `form:"ruleId"`
-	Severity string `form:"severity"`
-	Status   string `form:"status"`
-	Page     int    `form:"page"`
-	PageSize int    `form:"pageSize"`
+	RuleID       uint64 `form:"ruleId"`
+	Severity     string `form:"severity"`
+	Status       string `form:"status"`
+	ResourceType string `form:"resourceType"`
+	ResourceID   uint64 `form:"resourceId"`
+	ResourceName string `form:"resourceName"`
+	GroupKey     string `form:"groupKey"`
+	Page         int    `form:"page"`
+	PageSize     int    `form:"pageSize"`
 }
 
 // AlertEventListResponse is the paged list of alert events.

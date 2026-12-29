@@ -263,7 +263,7 @@ func TestArgoCDTenantReconciliation(t *testing.T) {
 	requireArgoCDSuccess(t, f.DB.Create(&histories).Error)
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/version":
+		case "/api/version", argoCDApplicationsPath:
 		case "/api/v1/applications/owned", "/api/v1/applications/legacy":
 			_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced"},"health":{"status":"Healthy"},"operationState":{"phase":"Succeeded","startedAt":%q,"operation":{"sync":{"revision":"main"}}}}}`, started.Add(time.Second).Format(time.RFC3339))
 		default:

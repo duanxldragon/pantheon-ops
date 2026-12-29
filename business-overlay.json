@@ -460,6 +460,8 @@
     "backend/modules/business/cmdb/migrations/000060_cmdb_webshell_recording.up.sql",
     "backend/modules/business/cmdb/migrations/000060_cmdb_webshell_recording.down.sql",
     "backend/modules/business/modulegovernance/migrations/000061_ops_module_governance.up.sql",
-    "backend/modules/business/modulegovernance/migrations/000061_ops_module_governance.down.sql"
+    "backend/modules/business/modulegovernance/migrations/000061_ops_module_governance.down.sql",
+    "backend/modules/business/observability/migrations/000062_observability_alert_resource_group_close_lease.up.sql",
+    "backend/modules/business/observability/migrations/000062_observability_alert_resource_group_close_lease.down.sql"
   ]
 }

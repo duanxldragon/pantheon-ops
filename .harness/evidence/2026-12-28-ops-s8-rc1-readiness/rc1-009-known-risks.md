@@ -51,3 +51,12 @@
 
 - Base `pantheon-base-v0.26.9` 与 `pantheon-base-v0.26.10` 已正式发布并产生 4 个校验资产；Ops 已按官方 Foundation release 流程消费 `v0.26.10`（`baseCommit ffda334d1a9283b2b2f3c3342f2a0531b893cd58`，bundle/repo.tar SHA-256 与 GitHub 资产一致），`VERSION=0.26.10`。
 - Ops 安装漂移检查确认 Go 1.26.12 / Dockerfile / DEPLOYMENT_GUIDE 对齐、k8s secret 示例必需键齐全（missing=0）、镜像 tag v0.26.10；仅剩本地 dev `docker-compose.yml` 库名 `pantheon_ops` 的 INFO 差异，不再有 P2/P3 漂移。RC1-R09 标记 resolved。
+
+## 2026-12-29 更新：残余项收口（2026-12-29-ops-residual-closeout）
+
+- **RC1-R01**：resolved — S3 FLOW-005～022 保持 2026-12-28 真实环境快照（15 PASS / 3 PARTIAL）；本轮构造并通过 FLOW-013/F6 四异常场景（OutOfSync、Pod 未就绪、资源漂移、Namespace 缺失）；FLOW-021/F7 结构化资源外键/显式分组/独立 close 接口（409 `observability.alert_event_closed`、close 幂等）与 AlertCenter 五语言落地并通过 live 验证；ArgoCD `TestConnection` 改用认证端点 `/api/v1/applications`，无效 token 被拒。证据：`.harness/evidence/2026-12-29-ops-residual-closeout/{flow-f6-full-result.json,f7-alert-live-result.json}`。
+- **RC1-R04**：页面/API 部分 resolved — 全角色浏览器 403 矩阵 5 角色 × 54 页面 = 270 页面单元格 0 mismatch / 0 page error，32 个代表 API 403 单元格 0 failed（`role-matrix-browser-result.json`）；权限合同 22 warning / 审计覆盖 74 warning 仍为 advisory 证据，trace/request ID 异步传播保持已登记边界。
+- **RC1-R07**：resolved — MOD-007 多副本：AlertEvaluator MySQL 单行 CAS leader 租约（`observability:alert-evaluator`，TTL 30s / 续期 10s）与 FileDist 第二副本 standby 轮询 `GET_LOCK` / TransferEngine 可重启；双副本 live 验证单 leader 单 firing 事件、模块目录一致、共享配置对两副本可见（`mod007-multi-replica-result.json`）。其它后台任务仍按既有语义，生产多副本长稳/故障切换压测保留上线前 Gate。
+- **RC1-R08**：本地隔离演练完成，真实生产硬件规模保留上线前 Gate — RC1-R08 drill PASS：MySQL binlog PITR（`binlog.000021` 区间回放）、密钥恢复 live restart（错误密钥 fail-closed `argocd.ciphertext_tampered`、恢复成功）、合成容量 3000 hosts/300 services/600 instances/3000 alertEvents + 4 条 HTTP 基线 0 errors、重启持久化 3000 hosts（`rc1-r08-drill-result.json`）。该结果为本地隔离合成容量，不代表真实生产硬件基线；G2/G3 继续保留。
+- **RC1-R05/R11 外部与人工部分**：仍保留 — RC1-012 为准入记录基于维护者委托授权（非人工签名）；CI 外部 `RELEASE_GATE_TOKEN` 仍为外部 Secret 配置缺口（仅影响 PR auto-merge 自动合并门槛）；真实生产硬件规模压测与 WinRM 真机（RC1-R06）继续保留为显式 gap/排除项。
+- 其余（RC1-R02 治理、R03 安全 baseline、R09 Foundation 同步、R10 文档、R12 环境边界）维持 2026-12-28/2026-12-29 Foundation 更新结论。

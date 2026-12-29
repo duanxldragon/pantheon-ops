@@ -1,0 +1,513 @@
+
+> @duanxldragon/pantheon-base-ui@0.11.2 prebuild
+> npm run patch:arco-react19 && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case
+
+
+> @duanxldragon/pantheon-base-ui@0.11.2 patch:arco-react19
+> node ./scripts/patch-arco-react19.mjs
+
+[arco-react19] cleared Vite cache: node_modules/.vite, node_modules/.vite-temp
+[arco-react19] patch already applied
+
+> @duanxldragon/pantheon-base-ui@0.11.2 tokens:check
+> node ./scripts/generate-design-tokens.mjs --check
+
+Design tokens CSS is in sync with the TypeScript token source.
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:design-tokens
+> node ./scripts/check-design-tokens.mjs --strict
+
+Design token legacy baseline respected (131 legacy token names, 10 spacing entries allowed; expires 2027-03-31).
+Design Token report (P1-07, strict ratchet gate mode)
+Defined canonical CSS vars: 241
+
+[Token integrity] 0 error(s)
+
+[Undefined CSS var references] 4 unique
+  - --ds-split-pane-width: 2
+  - --ds-split-main-min-width: 2
+  - --z-popover: 1
+  - --ds-master-detail-master-width: 1
+
+[Legacy token references outside token source] 131 unique (1570 uses)
+  - --brand-primary: 183
+  - --panel-border: 146
+  - --surface-lift: 100
+  - --text-primary: 98
+  - --text-secondary: 86
+  - --panel-bg-solid: 70
+  - --radius-md: 50
+  - --space-md: 46
+  - --panel-muted: 46
+  - --text-tertiary: 46
+  - --motion-duration-base: 43
+  - --space-sm: 42
+  - --motion-ease-standard: 41
+  - --font-size-body-sm: 39
+  - --space-lg: 36
+
+[Hardcoded colors in CSS] 3 file(s)
+  - src/index.css: 22
+  - src/core/layout/index.css: 4
+  - src/modules/lowcode/generator/pages/ModuleWizard.css: 1
+
+[Hardcoded colors in modules TS/TSX] 1 file(s)
+  - src/modules/system/i18n/I18nList.tsx: 1
+
+[Non-standard spacing literals] 10
+  - src/components/data-display/ChartBox.css: margin: -1px;
+  - src/components/graph/graph-stage.css: padding: 1px 6px;
+  - src/components/patterns/filters/TimeRangeFilter.css: gap: 5px;
+  - src/core/layout/index.css: margin-bottom: 1px;
+  - src/core/layout/index.css: margin-top: 7px;
+  - src/index.css: margin-bottom: -1px;
+  - src/index.css: margin-bottom: -1px;
+  - src/index.css: padding: 30px 22px;
+  - src/modules/lowcode/generator/pages/ModuleWizard.css: gap: 5px;
+  - src/modules/system/iam/user/UserList.css: gap: 5px;
+
+Design Token strict ratchet gate passed (no new violations beyond recorded legacy inventory).
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:frontend-architecture
+> node ./scripts/check-frontend-architecture.mjs
+
+Frontend architecture gate passed (997 files checked, 499 TS/TSX modules scanned).
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:menu-contract
+> node ./scripts/check-menu-contract.mjs
+
+鉁?manifest / menu seed 涓€鑷存€ф鏌ラ€氳繃锛?4 涓彍鍗曪紝63 鏉¤矾鐢憋紝292 涓潈闄愶紝60 涓粍浠堕敭锛?
+> @duanxldragon/pantheon-base-ui@0.11.2 check:i18n-hardcode
+> node ./scripts/check-i18n-hardcode.mjs
+
+鉁?灞曠ず鍨嬬‖缂栫爜鎵弿閫氳繃锛堟鏌?475 涓枃浠讹級
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:i18n-generated-scope
+> node ./scripts/check-i18n-generated-scope.mjs
+
+Generated i18n scope check passed.
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:system-datetime-presentation
+> node ./scripts/check-system-datetime-presentation.mjs
+
+system datetime presentation check passed for 42 files
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:shell-visual-contract
+> node ./scripts/check-shell-visual-contract.mjs
+
+Shell visual contract passed.
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:ui-contract
+> node ./scripts/check-ui-contract.mjs
+
+UI contract check: 0 finding(s) across 588 file(s)
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:contrast
+> node ./scripts/check-contrast.mjs
+
+
+LIGHT [indigo]
+  PASS primary text / panel: 15.78:1 (need 4.5) #1f2329 on #ffffff
+  PASS primary text / app bg: 14.85:1 (need 4.5) #1f2329 on #f7f8fa
+  PASS secondary text / panel: 7.10:1 (need 4.5) #4e5969 on #ffffff
+  PASS brand action / panel: 5.19:1 (need 4.5) #165dff on #ffffff
+  PASS brand action / app bg: 4.89:1 (need 4.5) #165dff on #f7f8fa
+  PASS primary button fg / action bg: 5.19:1 (need 4.5) #ffffff on #165dff
+  PASS tertiary text / panel: 3.24:1 (need 3) #86909c on #ffffff
+  PASS status success / panel: 5.52:1 (need 3) #007a1d on #ffffff
+  PASS status warning / panel: 5.42:1 (need 3) #a85200 on #ffffff
+  PASS status error / panel: 5.58:1 (need 3) #cf1414 on #ffffff
+  PASS status info / panel: 5.42:1 (need 3) #0566d6 on #ffffff
+  PASS status success text / soft bg: 4.87:1 (need 4.5) #007a1d on #e0f6e5
+  PASS status warning text / soft bg: 4.84:1 (need 4.5) #a85200 on #ffefe0
+  PASS status error text / soft bg: 4.76:1 (need 4.5) #cf1414 on #fee8e8
+  PASS status info text / soft bg: 4.77:1 (need 4.5) #0566d6 on #e7f2fe
+
+LIGHT [emerald]
+  PASS primary text / panel: 15.78:1 (need 4.5) #1f2329 on #ffffff
+  PASS primary text / app bg: 14.99:1 (need 4.5) #1f2329 on #f6faf8
+  PASS secondary text / panel: 7.10:1 (need 4.5) #4e5969 on #ffffff
+  PASS brand action / panel: 5.04:1 (need 4.5) #007f56 on #ffffff
+  PASS brand action / app bg: 4.78:1 (need 4.5) #007f56 on #f6faf8
+  PASS primary button fg / action bg: 5.04:1 (need 4.5) #ffffff on #007f56
+  PASS tertiary text / panel: 3.24:1 (need 3) #86909c on #ffffff
+  PASS status success / panel: 5.52:1 (need 3) #007a1d on #ffffff
+  PASS status warning / panel: 5.42:1 (need 3) #a85200 on #ffffff
+  PASS status error / panel: 5.58:1 (need 3) #cf1414 on #ffffff
+  PASS status info / panel: 5.42:1 (need 3) #0566d6 on #ffffff
+  PASS status success text / soft bg: 4.87:1 (need 4.5) #007a1d on #e0f6e5
+  PASS status warning text / soft bg: 4.84:1 (need 4.5) #a85200 on #ffefe0
+  PASS status error text / soft bg: 4.76:1 (need 4.5) #cf1414 on #fee8e8
+  PASS status info text / soft bg: 4.77:1 (need 4.5) #0566d6 on #e7f2fe
+
+LIGHT [violet]
+  PASS primary text / panel: 15.78:1 (need 4.5) #1f2329 on #ffffff
+  PASS primary text / app bg: 14.68:1 (need 4.5) #1f2329 on #f7f6fb
+  PASS secondary text / panel: 7.10:1 (need 4.5) #4e5969 on #ffffff
+  PASS brand action / panel: 6.94:1 (need 4.5) #722ed1 on #ffffff
+  PASS brand action / app bg: 6.45:1 (need 4.5) #722ed1 on #f7f6fb
+  PASS primary button fg / action bg: 6.94:1 (need 4.5) #ffffff on #722ed1
+  PASS tertiary text / panel: 3.24:1 (need 3) #86909c on #ffffff
+  PASS status success / panel: 5.52:1 (need 3) #007a1d on #ffffff
+  PASS status warning / panel: 5.42:1 (need 3) #a85200 on #ffffff
+  PASS status error / panel: 5.58:1 (need 3) #cf1414 on #ffffff
+  PASS status info / panel: 5.42:1 (need 3) #0566d6 on #ffffff
+  PASS status success text / soft bg: 4.87:1 (need 4.5) #007a1d on #e0f6e5
+  PASS status warning text / soft bg: 4.84:1 (need 4.5) #a85200 on #ffefe0
+  PASS status error text / soft bg: 4.76:1 (need 4.5) #cf1414 on #fee8e8
+  PASS status info text / soft bg: 4.77:1 (need 4.5) #0566d6 on #e7f2fe
+
+LIGHT [slate]
+  PASS primary text / panel: 15.78:1 (need 4.5) #1f2329 on #ffffff
+  PASS primary text / app bg: 14.83:1 (need 4.5) #1f2329 on #f6f8fb
+  PASS secondary text / panel: 7.10:1 (need 4.5) #4e5969 on #ffffff
+  PASS brand action / panel: 10.35:1 (need 4.5) #334155 on #ffffff
+  PASS brand action / app bg: 9.73:1 (need 4.5) #334155 on #f6f8fb
+  PASS primary button fg / action bg: 10.35:1 (need 4.5) #ffffff on #334155
+  PASS tertiary text / panel: 3.24:1 (need 3) #86909c on #ffffff
+  PASS status success / panel: 5.52:1 (need 3) #007a1d on #ffffff
+  PASS status warning / panel: 5.42:1 (need 3) #a85200 on #ffffff
+  PASS status error / panel: 5.58:1 (need 3) #cf1414 on #ffffff
+  PASS status info / panel: 5.42:1 (need 3) #0566d6 on #ffffff
+  PASS status success text / soft bg: 4.87:1 (need 4.5) #007a1d on #e0f6e5
+  PASS status warning text / soft bg: 4.84:1 (need 4.5) #a85200 on #ffefe0
+  PASS status error text / soft bg: 4.76:1 (need 4.5) #cf1414 on #fee8e8
+  PASS status info text / soft bg: 4.77:1 (need 4.5) #0566d6 on #e7f2fe
+
+DARK [indigo]
+  PASS primary text / panel: 13.66:1 (need 4.5) #e5e8ee on #171e28
+  PASS primary text / app bg: 15.05:1 (need 4.5) #e5e8ee on #0f141c
+  PASS secondary text / panel: 7.84:1 (need 4.5) #a9b2c0 on #171e28
+  PASS brand action / panel: 5.12:1 (need 4.5) #5b88ff on #171e28
+  PASS brand action / app bg: 5.64:1 (need 4.5) #5b88ff on #0f141c
+  PASS primary button fg / action bg: 5.82:1 (need 4.5) #0b1018 on #5b88ff
+  PASS tertiary text / panel: 4.03:1 (need 3) #727d8f on #171e28
+  PASS status success / panel: 6.75:1 (need 3) #12be3b on #171e28
+  PASS status warning / panel: 6.53:1 (need 3) #ff7d00 on #171e28
+  PASS status error / panel: 6.04:1 (need 3) #ff6b6b on #171e28
+  PASS status info / panel: 6.65:1 (need 3) #5aa6ff on #171e28
+  PASS status success text / soft bg: 4.96:1 (need 4.5) #12be3b on #123c28
+  PASS status warning text / soft bg: 4.77:1 (need 4.5) #ff7d00 on #453120
+  PASS status error text / soft bg: 4.92:1 (need 4.5) #ff6b6b on #43252d
+  PASS status info text / soft bg: 4.95:1 (need 4.5) #5aa6ff on #1d3552
+
+DARK [emerald]
+  PASS primary text / panel: 13.66:1 (need 4.5) #e5e8ee on #171e28
+  PASS primary text / app bg: 15.05:1 (need 4.5) #e5e8ee on #0f141c
+  PASS secondary text / panel: 7.84:1 (need 4.5) #a9b2c0 on #171e28
+  PASS brand action / panel: 7.68:1 (need 4.5) #1fc78f on #171e28
+  PASS brand action / app bg: 8.46:1 (need 4.5) #1fc78f on #0f141c
+  PASS primary button fg / action bg: 8.74:1 (need 4.5) #0b1018 on #1fc78f
+  PASS tertiary text / panel: 4.03:1 (need 3) #727d8f on #171e28
+  PASS status success / panel: 6.75:1 (need 3) #12be3b on #171e28
+  PASS status warning / panel: 6.53:1 (need 3) #ff7d00 on #171e28
+  PASS status error / panel: 6.04:1 (need 3) #ff6b6b on #171e28
+  PASS status info / panel: 6.65:1 (need 3) #5aa6ff on #171e28
+  PASS status success text / soft bg: 4.96:1 (need 4.5) #12be3b on #123c28
+  PASS status warning text / soft bg: 4.77:1 (need 4.5) #ff7d00 on #453120
+  PASS status error text / soft bg: 4.92:1 (need 4.5) #ff6b6b on #43252d
+  PASS status info text / soft bg: 4.95:1 (need 4.5) #5aa6ff on #1d3552
+
+DARK [violet]
+  PASS primary text / panel: 13.66:1 (need 4.5) #e5e8ee on #171e28
+  PASS primary text / app bg: 15.05:1 (need 4.5) #e5e8ee on #0f141c
+  PASS secondary text / panel: 7.84:1 (need 4.5) #a9b2c0 on #171e28
+  PASS brand action / panel: 5.23:1 (need 4.5) #a378f4 on #171e28
+  PASS brand action / app bg: 5.76:1 (need 4.5) #a378f4 on #0f141c
+  PASS primary button fg / action bg: 5.95:1 (need 4.5) #0b1018 on #a378f4
+  PASS tertiary text / panel: 4.03:1 (need 3) #727d8f on #171e28
+  PASS status success / panel: 6.75:1 (need 3) #12be3b on #171e28
+  PASS status warning / panel: 6.53:1 (need 3) #ff7d00 on #171e28
+  PASS status error / panel: 6.04:1 (need 3) #ff6b6b on #171e28
+  PASS status info / panel: 6.65:1 (need 3) #5aa6ff on #171e28
+  PASS status success text / soft bg: 4.96:1 (need 4.5) #12be3b on #123c28
+  PASS status warning text / soft bg: 4.77:1 (need 4.5) #ff7d00 on #453120
+  PASS status error text / soft bg: 4.92:1 (need 4.5) #ff6b6b on #43252d
+  PASS status info text / soft bg: 4.95:1 (need 4.5) #5aa6ff on #1d3552
+
+DARK [slate]
+  PASS primary text / panel: 13.66:1 (need 4.5) #e5e8ee on #171e28
+  PASS primary text / app bg: 15.05:1 (need 4.5) #e5e8ee on #0f141c
+  PASS secondary text / panel: 7.84:1 (need 4.5) #a9b2c0 on #171e28
+  PASS brand action / panel: 5.59:1 (need 4.5) #8796ae on #171e28
+  PASS brand action / app bg: 6.16:1 (need 4.5) #8796ae on #0f141c
+  PASS primary button fg / action bg: 6.36:1 (need 4.5) #0b1018 on #8796ae
+  PASS tertiary text / panel: 4.03:1 (need 3) #727d8f on #171e28
+  PASS status success / panel: 6.75:1 (need 3) #12be3b on #171e28
+  PASS status warning / panel: 6.53:1 (need 3) #ff7d00 on #171e28
+  PASS status error / panel: 6.04:1 (need 3) #ff6b6b on #171e28
+  PASS status info / panel: 6.65:1 (need 3) #5aa6ff on #171e28
+  PASS status success text / soft bg: 4.96:1 (need 4.5) #12be3b on #123c28
+  PASS status warning text / soft bg: 4.77:1 (need 4.5) #ff7d00 on #453120
+  PASS status error text / soft bg: 4.92:1 (need 4.5) #ff6b6b on #43252d
+  PASS status info text / soft bg: 4.95:1 (need 4.5) #5aa6ff on #1d3552
+
+Contrast check passed (AA across 4 themes x light/dark, 15 pairs per theme, hard blocking).
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:password-toggle
+> node ./scripts/check-password-toggle.mjs
+
+Password toggle contract check: 0 finding(s) across 499 file(s)
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:search-toolbar-contract
+> node ./scripts/check-search-toolbar-contract.mjs
+
+SearchToolbar contract check: 0 finding(s) across 294 module file(s) + index.css
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:important-budget
+> node ./scripts/check-important-budget.mjs
+
+
+Total !important: 0 / budget 0
+!important budget check passed.
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:system-page-admission
+> node ./scripts/check-system-page-admission.mjs
+
+system page admission check passed for 16 entries
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:smoke-web-base
+> node ./scripts/check-smoke-web-base.mjs
+
+smoke web-base check passed for 121 files
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:smoke-coverage-contract
+> node ./scripts/check-smoke-coverage-contract.mjs
+
+smoke coverage contract passed for 53 smoke specs and 34 script entries
+
+> @duanxldragon/pantheon-base-ui@0.11.2 check:import-path-case
+> node ./scripts/check-import-path-case.mjs
+
+import path case guard passed for 541 source files
+
+> @duanxldragon/pantheon-base-ui@0.11.2 build
+> tsc -b && vite build
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:32:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+鉁?2309 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     4.85 kB 鈹?gzip:   1.50 kB
+dist/assets/TenantMemberList-BhyTkahi.css           0.15 kB 鈹?gzip:   0.12 kB
+dist/assets/TenantListParts-ruvan8Ng.css            0.20 kB 鈹?gzip:   0.14 kB
+dist/assets/DeployTaskDetail-UUFq0Cp8.css           0.23 kB 鈹?gzip:   0.16 kB
+dist/assets/ProfileCenter-BSUvB1zO.css              0.27 kB 鈹?gzip:   0.16 kB
+dist/assets/ArgoCDList-ChbkP0A-.css                 0.32 kB 鈹?gzip:   0.22 kB
+dist/assets/ChartBox-kHbY9bcA.css                   0.46 kB 鈹?gzip:   0.26 kB
+dist/assets/ServiceList-D4cMlg9X.css                0.63 kB 鈹?gzip:   0.28 kB
+dist/assets/SecretTextArea-CaEA3QJX.css             0.83 kB 鈹?gzip:   0.29 kB
+dist/assets/TenantOverview-CRmJFXi8.css             1.03 kB 鈹?gzip:   0.34 kB
+dist/assets/TenantList-DlCTboVd.css                 1.52 kB 鈹?gzip:   0.48 kB
+dist/assets/filedist-Bhx-0lZW.css                   2.00 kB 鈹?gzip:   0.58 kB
+dist/assets/Status-ZQ5Ul2B1.css                     2.05 kB 鈹?gzip:   0.58 kB
+dist/assets/QueryWorkspaceHistory-CqnGnS21.css      2.13 kB 鈹?gzip:   0.63 kB
+dist/assets/auth-CcLQKcuj.css                       2.35 kB 鈹?gzip:   0.74 kB
+dist/assets/SubmitBar-DNaaujcy.css                  3.10 kB 鈹?gzip:   0.83 kB
+dist/assets/CmdbHostDetail-BrP-ENHg.css             3.93 kB 鈹?gzip:   1.01 kB
+dist/assets/TimeRangeFilter-BEXttM5x.css            4.04 kB 鈹?gzip:   0.91 kB
+dist/assets/UserList-z-yL2U5C.css                   4.58 kB 鈹?gzip:   1.06 kB
+dist/assets/DeployTemplateList-Dc4e2C5L.css         5.15 kB 鈹?gzip:   1.16 kB
+dist/assets/OpsWorkbench-wHK69aIt.css               5.86 kB 鈹?gzip:   1.05 kB
+dist/assets/cmdb-_NmIZ0HL.css                       6.08 kB 鈹?gzip:   1.30 kB
+dist/assets/Dashboard-B6j8N9Jh.css                 11.19 kB 鈹?gzip:   2.00 kB
+dist/assets/deploy-DQV5ZxA-.css                    12.81 kB 鈹?gzip:   2.28 kB
+dist/assets/arco-content-DJcz-Sht.css              18.04 kB 鈹?gzip:   2.89 kB
+dist/assets/arco-feedback-CEIA5aNc.css             18.24 kB 鈹?gzip:   3.07 kB
+dist/assets/GraphStage-BdxxXnLo.css                19.84 kB 鈹?gzip:   3.62 kB
+dist/assets/arco-tree-oha6aC3h.css                 20.26 kB 鈹?gzip:   2.79 kB
+dist/assets/arco-shell-Dgo1kR-v.css                31.89 kB 鈹?gzip:   4.11 kB
+dist/assets/AppLayout-BUWEIbrY.css                 43.72 kB 鈹?gzip:   5.48 kB
+dist/assets/arco-vendor-BD3-QvMD.css               46.29 kB 鈹?gzip:   5.76 kB
+dist/assets/platform-builder-DeA8BWN9.css          83.52 kB 鈹?gzip:  12.02 kB
+dist/assets/index-ClLIvBxW.css                     92.88 kB 鈹?gzip:  14.58 kB
+dist/assets/arco-form-base-C0qhxDiu.css           136.85 kB 鈹?gzip:  12.84 kB
+dist/assets/arco-table-D9G1ui_d.css               177.59 kB 鈹?gzip:  20.75 kB
+dist/assets/en-US-DOwCrGXH.js                       0.03 kB 鈹?gzip:   0.05 kB
+dist/assets/fr-FR-DOwCrGXH.js                       0.03 kB 鈹?gzip:   0.05 kB
+dist/assets/ja-JP-DOwCrGXH.js                       0.03 kB 鈹?gzip:   0.05 kB
+dist/assets/ko-KR-DOwCrGXH.js                       0.03 kB 鈹?gzip:   0.05 kB
+dist/assets/zh-CN-DOwCrGXH.js                       0.03 kB 鈹?gzip:   0.05 kB
+dist/assets/en-US-EVJh3AZE.js                       0.04 kB 鈹?gzip:   0.06 kB
+dist/assets/ModuleManager--_zIAU2_.js               0.05 kB 鈹?gzip:   0.07 kB
+dist/assets/ModuleWizard-05KTT1Cc.js                0.05 kB 鈹?gzip:   0.07 kB
+dist/assets/Login-D2mjwCrm.js                       0.06 kB 鈹?gzip:   0.08 kB
+dist/assets/dist-DUZxCmXU.js                        0.09 kB 鈹?gzip:   0.10 kB
+dist/assets/dist-U9-L5K2u.js                        0.09 kB 鈹?gzip:   0.10 kB
+dist/assets/taskCredentials-Bcnvkow9.js             0.12 kB 鈹?gzip:   0.11 kB
+dist/assets/options-Bls4kUGl.js                     0.17 kB 鈹?gzip:   0.14 kB
+dist/assets/requestErrorKey-B9RUyLcT.js             0.18 kB 鈹?gzip:   0.15 kB
+dist/assets/FormModalFooter-CaTq8ETf.js             0.21 kB 鈹?gzip:   0.17 kB
+dist/assets/echartsRuntime-Dn7-Tqdo.js              0.22 kB 鈹?gzip:   0.18 kB
+dist/assets/upload-BwJkd_mo.js                      0.25 kB 鈹?gzip:   0.21 kB
+dist/assets/BusinessPageHeader-CVQWNMyY.js          0.28 kB 鈹?gzip:   0.21 kB
+dist/assets/railSummary-zekF17RS.js                 0.30 kB 鈹?gzip:   0.24 kB
+dist/assets/dist-DmWqgR8T.js                        0.34 kB 鈹?gzip:   0.22 kB
+dist/assets/formValidation-9Y75RJxg.js              0.35 kB 鈹?gzip:   0.24 kB
+dist/assets/useGovernanceRail-Dak2e71n.js           0.35 kB 鈹?gzip:   0.25 kB
+dist/assets/taskStatusTone-rM22UJJU.js              0.38 kB 鈹?gzip:   0.20 kB
+dist/assets/statusTone-7KX8oHeN.js                  0.46 kB 鈹?gzip:   0.22 kB
+dist/assets/Status-BLgPFvW_.js                      0.51 kB 鈹?gzip:   0.32 kB
+dist/assets/PageNotFound-D21XHsoR.js                0.51 kB 鈹?gzip:   0.34 kB
+dist/assets/BusinessForbiddenNotice-DU53EkKm.js     0.52 kB 鈹?gzip:   0.31 kB
+dist/assets/dist-C61YjPlw.js                        0.55 kB 鈹?gzip:   0.30 kB
+dist/assets/FormSection-Ci68tlUw.js                 0.56 kB 鈹?gzip:   0.31 kB
+dist/assets/ImportCsvButton-CP3lTXXc.js             0.58 kB 鈹?gzip:   0.39 kB
+dist/assets/MetricCardGrid-CiNTWVGP.js              0.59 kB 鈹?gzip:   0.33 kB
+dist/assets/useCatalogOptions-hnOguPRm.js           0.61 kB 鈹?gzip:   0.36 kB
+dist/assets/taskState-BxmlCTqz.js                   0.67 kB 鈹?gzip:   0.35 kB
+dist/assets/DateTimeMeta-CgLoEpw-.js                0.74 kB 鈹?gzip:   0.45 kB
+dist/assets/rolldown-runtime-BLXQ4ufn.js            0.77 kB 鈹?gzip:   0.44 kB
+dist/assets/reliability-jSlNvc3s.js                 0.80 kB 鈹?gzip:   0.46 kB
+dist/assets/api-CDzu8cyP.js                         0.80 kB 鈹?gzip:   0.29 kB
+dist/assets/ListDataActions-MmMo9Dsd.js             0.85 kB 鈹?gzip:   0.44 kB
+dist/assets/detailRequestError-Cf8jhzEn.js          0.86 kB 鈹?gzip:   0.53 kB
+dist/assets/governanceCleanupLabels-DZ-DevRH.js     0.91 kB 鈹?gzip:   0.46 kB
+dist/assets/useVisibilityPolling-DeTvih42.js        0.99 kB 鈹?gzip:   0.52 kB
+dist/assets/SecretTextArea-DzDoqDom.js              1.03 kB 鈹?gzip:   0.58 kB
+dist/assets/PageHeader-Di0JraZX.js                  1.03 kB 鈹?gzip:   0.43 kB
+dist/assets/useFiledistListQuery-5IZsAmdg.js        1.05 kB 鈹?gzip:   0.49 kB
+dist/assets/dist-DOpDxPiR.js                        1.06 kB 鈹?gzip:   0.50 kB
+dist/assets/UserDetail-BB7OXV6t.js                  1.08 kB 鈹?gzip:   0.62 kB
+dist/assets/dist-Dmsa0Rwb.js                        1.08 kB 鈹?gzip:   0.50 kB
+dist/assets/SecondaryVerifyModal-C4zWFfsg.js        1.11 kB 鈹?gzip:   0.64 kB
+dist/assets/TableBatchActionBar-WGUHRKRP.js         1.12 kB 鈹?gzip:   0.49 kB
+dist/assets/StatusBadge-B52e7t1y.js                 1.13 kB 鈹?gzip:   0.60 kB
+dist/assets/api-C0Qn1mVY.js                         1.16 kB 鈹?gzip:   0.32 kB
+dist/assets/taskStatus-B9uyxa4B.js                  1.27 kB 鈹?gzip:   0.48 kB
+dist/assets/GovernanceRail-BUIp89tO.js              1.30 kB 鈹?gzip:   0.62 kB
+dist/assets/SideRail-DpYGCVX_.js                    1.38 kB 鈹?gzip:   0.48 kB
+dist/assets/CmdbScriptParamFields-B5aL6h8o.js       1.54 kB 鈹?gzip:   0.67 kB
+dist/assets/api-DGtOTUgc.js                         1.64 kB 鈹?gzip:   0.40 kB
+dist/assets/api-BJG7aYLj.js                         1.69 kB 鈹?gzip:   0.66 kB
+dist/assets/api-1oMjI1LW.js                         1.85 kB 鈹?gzip:   0.67 kB
+dist/assets/api-fZGEbRMb.js                         1.87 kB 鈹?gzip:   0.50 kB
+dist/assets/refreshBus-32w4aMF_.js                  1.87 kB 鈹?gzip:   0.93 kB
+dist/assets/TenantListParts-DPtoxXHC.js             2.05 kB 鈹?gzip:   1.01 kB
+dist/assets/icon-C4X4qJJn.js                        2.15 kB 鈹?gzip:   0.63 kB
+dist/assets/observabilityDeepLink-BUlgnqft.js       2.18 kB 鈹?gzip:   0.85 kB
+dist/assets/opsContextStore-B8nlWPEL.js             2.32 kB 鈹?gzip:   0.94 kB
+dist/assets/SearchToolbar-mSC2N3AT.js               2.40 kB 鈹?gzip:   1.09 kB
+dist/assets/SystemRowActions-DoC9MLRg.js            2.45 kB 鈹?gzip:   1.07 kB
+dist/assets/filedist-CGZ2g2IH.js                    2.51 kB 鈹?gzip:   0.73 kB
+dist/assets/SessionDetailModal-NjnzYgtA.js          2.54 kB 鈹?gzip:   0.94 kB
+dist/assets/SubmitBar-Cr-n05iU.js                   3.02 kB 鈹?gzip:   1.29 kB
+dist/assets/retentionSetting-BxlajkB9.js            3.27 kB 鈹?gzip:   1.53 kB
+dist/assets/SettingGroupPage-AYkjMMc5.js            3.45 kB 鈹?gzip:   1.36 kB
+dist/assets/HostBinding-DEW50Qjf.js                 3.65 kB 鈹?gzip:   1.67 kB
+dist/assets/api-BXEE7hqj.js                         3.96 kB 鈹?gzip:   0.94 kB
+dist/assets/api-4ras4_Re.js                         4.08 kB 鈹?gzip:   0.95 kB
+dist/assets/colorMode-gWfYNKph.js                   4.27 kB 鈹?gzip:   1.80 kB
+dist/assets/ChartBox-CNF7I6hD.js                    4.28 kB 鈹?gzip:   1.86 kB
+dist/assets/TenantMemberList-DT0Voguk.js            4.77 kB 鈹?gzip:   1.85 kB
+dist/assets/SettingOverviewPage-mkwiDSgP.js         5.02 kB 鈹?gzip:   1.77 kB
+dist/assets/catalog-0k9ALK8i.js                     5.22 kB 鈹?gzip:   0.95 kB
+dist/assets/ProfileCenter-DkGUgxAo.js               5.26 kB 鈹?gzip:   1.94 kB
+dist/assets/K8sContextBar-D0oZl1I_.js               5.44 kB 鈹?gzip:   2.05 kB
+dist/assets/TimeRangeFilter-DNJrPnL_.js             5.66 kB 鈹?gzip:   1.74 kB
+dist/assets/TaskLogViewer-CewgIgL8.js               5.70 kB 鈹?gzip:   2.33 kB
+dist/assets/index-DfGSkOR2.js                       6.64 kB 鈹?gzip:   2.86 kB
+dist/assets/CodeDiffViewer-D89tChiJ.js              6.67 kB 鈹?gzip:   2.46 kB
+dist/assets/DeployCredentialList-f_srIUw1.js        7.19 kB 鈹?gzip:   2.51 kB
+dist/assets/EnvironmentList-D7dDsChh.js             7.45 kB 鈹?gzip:   2.84 kB
+dist/assets/DeployTargetSelector-elKi5np_.js        7.61 kB 鈹?gzip:   2.73 kB
+dist/assets/LoginLogList-B1Q4ZJHI.js                7.63 kB 鈹?gzip:   2.82 kB
+dist/assets/HelmPanel-BIUWcBT6.js                   8.25 kB 鈹?gzip:   2.34 kB
+dist/assets/api-BO7Kbvib.js                         8.61 kB 鈹?gzip:   2.72 kB
+dist/assets/ModuleGovernancePage-lNzKNMnI.js        8.96 kB 鈹?gzip:   2.46 kB
+dist/assets/FiledistDetail-CZGLQNgX.js              9.27 kB 鈹?gzip:   3.40 kB
+dist/assets/StorageList-zSFo4VJj.js                 9.45 kB 鈹?gzip:   2.78 kB
+dist/assets/api-BSgVmc4h.js                        10.05 kB 鈹?gzip:   3.21 kB
+dist/assets/SecurityEventList-BfKzLn7w.js          10.08 kB 鈹?gzip:   3.29 kB
+dist/assets/SessionList-DsaH4yrd.js                10.59 kB 鈹?gzip:   3.54 kB
+dist/assets/dag-BNkT2rBl.js                        10.78 kB 鈹?gzip:   3.59 kB
+dist/assets/BizScopeList-DKOvuofA.js               11.17 kB 鈹?gzip:   3.66 kB
+dist/assets/ServiceList-CjjlMk7l.js                11.88 kB 鈹?gzip:   4.00 kB
+dist/assets/TenantOverview-Bs7fZLDZ.js             12.44 kB 鈹?gzip:   3.79 kB
+dist/assets/api-CKUa5EZ3.js                        12.72 kB 鈹?gzip:   1.83 kB
+dist/assets/FileLibraryPage-CE_w8VPJ.js            13.18 kB 鈹?gzip:   4.18 kB
+dist/assets/ReleaseList-1R9y-_yo.js                13.24 kB 鈹?gzip:   4.00 kB
+dist/assets/ko-KR-CX2c4zzt.js                      13.38 kB 鈹?gzip:   3.91 kB
+dist/assets/QueryWorkspaceHistory-CPaOmQLL.js      13.51 kB 鈹?gzip:   4.72 kB
+dist/assets/BizScopeDetail-DeJEYAPc.js             13.58 kB 鈹?gzip:   4.33 kB
+dist/assets/IngressList-5Ykh2td2.js                13.75 kB 鈹?gzip:   3.92 kB
+dist/assets/PostList-C3JcNuvv.js                   14.20 kB 鈹?gzip:   4.70 kB
+dist/assets/ja-JP-DItoaD_c.js                      14.28 kB 鈹?gzip:   4.14 kB
+dist/assets/fr-FR-DIm-Esy_.js                      14.68 kB 鈹?gzip:   3.98 kB
+dist/assets/CmdbLabelSchemaList-DjQyys1k.js        15.04 kB 鈹?gzip:   4.35 kB
+dist/assets/SettingGroupWorkspace-BihROpSY.js      15.33 kB 鈹?gzip:   4.78 kB
+dist/assets/DeployPackageList-DFszB-FT.js          15.74 kB 鈹?gzip:   4.47 kB
+dist/assets/ClusterList-3qFrBWK7.js                16.42 kB 鈹?gzip:   4.85 kB
+dist/assets/TenantList-DqaqJ-XW.js                 16.49 kB 鈹?gzip:   5.09 kB
+dist/assets/CmdbGroupList-p1VwLabM.js              16.88 kB 鈹?gzip:   5.35 kB
+dist/assets/MenuList-CoQMEKd_.js                   16.96 kB 鈹?gzip:   4.94 kB
+dist/assets/CmdbAgentList-79NjCgT5.js              17.78 kB 鈹?gzip:   5.34 kB
+dist/assets/BackupList-Dv6l-uE7.js                 18.24 kB 鈹?gzip:   4.42 kB
+dist/assets/LogExplorer-Dai1LT_P.js                18.32 kB 鈹?gzip:   6.30 kB
+dist/assets/K8sSyncPage-YeyjC8Gv.js                18.42 kB 鈹?gzip:   6.29 kB
+dist/assets/CmdbScriptList-D-VYhXXA.js             18.57 kB 鈹?gzip:   4.86 kB
+dist/assets/TraceExplorer-DFQm8hIQ.js              18.67 kB 鈹?gzip:   6.24 kB
+dist/assets/OpsWorkbench-DJyjYhgI.js               18.72 kB 鈹?gzip:   5.20 kB
+dist/assets/SecurityCenter-_5e191RT.js             19.45 kB 鈹?gzip:   5.30 kB
+dist/assets/ClusterDetail-B8hQ9VSZ.js              20.25 kB 鈹?gzip:   5.37 kB
+dist/assets/DeployTaskDetailSections-CtSnGWCV.js   20.44 kB 鈹?gzip:   6.17 kB
+dist/assets/Dashboard-CW5iaW78.js                  22.09 kB 鈹?gzip:   6.67 kB
+dist/assets/DistributionTaskList-BLRgctZR.js       24.66 kB 鈹?gzip:   7.97 kB
+dist/assets/DictPage-CEGDha0G.js                   24.77 kB 鈹?gzip:   6.72 kB
+dist/assets/MonitoringCenter-CGX_ie2H.js           24.97 kB 鈹?gzip:   7.42 kB
+dist/assets/UserList-BSy6QPtd.js                   26.46 kB 鈹?gzip:   7.95 kB
+dist/assets/OperationLogList-CfiPe-k5.js           26.90 kB 鈹?gzip:   7.39 kB
+dist/assets/CmdbScheduleList-Dk21kXV1.js           27.25 kB 鈹?gzip:   7.55 kB
+dist/assets/WorkloadList-DIevVyGP.js               27.41 kB 鈹?gzip:   7.90 kB
+dist/assets/RoleList-Q7q2Mhu1.js                   28.01 kB 鈹?gzip:   7.82 kB
+dist/assets/K8sAccessPage-DIhjAwLi.js              29.58 kB 鈹?gzip:   8.07 kB
+dist/assets/PermissionList-DbUBfUxD.js             31.61 kB 鈹?gzip:   7.96 kB
+dist/assets/I18nList-BqNgu4zf.js                   33.41 kB 鈹?gzip:   8.42 kB
+dist/assets/CmdbHostList-BR-v9-uz.js               34.07 kB 鈹?gzip:   9.36 kB
+dist/assets/DeptList-C-8NMnSf.js                   34.11 kB 鈹?gzip:   8.82 kB
+dist/assets/AlertCenter-Dqly9yL_.js                35.55 kB 鈹?gzip:   9.10 kB
+dist/assets/AppLayout-92rPnu5k.js                  43.66 kB 鈹?gzip:  12.71 kB
+dist/assets/DeployTemplateList-cQvj4yHZ.js         43.90 kB 鈹?gzip:  11.83 kB
+dist/assets/ArgoCDList-Dudfvmke.js                 44.99 kB 鈹?gzip:  11.75 kB
+dist/assets/DeployTaskDetail-BS-zOlF_.js           47.17 kB 鈹?gzip:  13.88 kB
+dist/assets/arco-content-1Kls0vSW.js               48.77 kB 鈹?gzip:  15.13 kB
+dist/assets/ServiceCatalog-BYsKScjL.js             49.27 kB 鈹?gzip:  12.08 kB
+dist/assets/arco-tree-DPxEIP15.js                  52.39 kB 鈹?gzip:  15.46 kB
+dist/assets/arco-shell-BgZsHJrI.js                 54.84 kB 鈹?gzip:  14.87 kB
+dist/assets/DeployTaskList-B3Mmqud3.js             68.89 kB 鈹?gzip:  17.90 kB
+dist/assets/arco-form-base-DEQ5hS-0.js            103.63 kB 鈹?gzip:  30.33 kB
+dist/assets/app-vendor-C3CwLGUr.js                116.14 kB 鈹?gzip:  39.91 kB
+dist/assets/arco-feedback-Db3O9zfh.js             120.55 kB 鈹?gzip:  40.73 kB
+dist/assets/arco-icons-Qi9WGOcA.js                125.63 kB 鈹?gzip:  12.13 kB
+dist/assets/arco-vendor-DgTIysNz.js               144.40 kB 鈹?gzip:  41.47 kB
+dist/assets/react-vendor-CZzIithV.js              217.84 kB 鈹?gzip:  67.89 kB
+dist/assets/arco-table-WPECcwnh.js                263.71 kB 鈹?gzip:  77.30 kB
+dist/assets/platform-builder-CugixAnl.js          293.15 kB 鈹?gzip:  79.57 kB
+dist/assets/GraphStage-DbKsdnjr.js                302.14 kB 鈹?gzip: 102.96 kB
+dist/assets/CmdbHostDetail-Bg3YkmTd.js            397.70 kB 鈹?gzip:  99.72 kB
+dist/assets/codemirror-vendor-Bak6T8Aa.js         397.85 kB 鈹?gzip: 130.82 kB
+dist/assets/zh-CN-FlyRMhWQ.js                     438.56 kB 鈹?gzip: 105.77 kB
+dist/assets/en-US-C9wpYWCs.js                     455.11 kB 鈹?gzip: 100.02 kB
+dist/assets/ko-KR-Bs3qrMpL.js                     476.15 kB 鈹?gzip: 105.36 kB
+dist/assets/fr-FR-B6Id-ics.js                     477.38 kB 鈹?gzip: 104.50 kB
+dist/assets/ja-JP-DGXLfIdn.js                     505.69 kB 鈹?gzip: 108.85 kB
+dist/assets/echarts-vendor-DqQI5v4T.js            665.31 kB 鈹?gzip: 223.80 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use no memo" in "node_modules/react-compiler-runtime/dist/index.js" may not be preserved when bundling.
+    鈺攢[ node_modules/react-compiler-runtime/dist/index.js:14:1 ]
+    鈹? 14 鈹?"use no memo";
+    鈹?鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€  
+    鈹?       鈺扳攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€ module level directive may not be preserved
+    鈹?
+    鈹?Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+鈹€鈹€鈹€鈹€鈺?
+[32m鉁?built in 12.99s[39m
