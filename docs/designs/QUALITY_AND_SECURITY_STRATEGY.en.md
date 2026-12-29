@@ -6,7 +6,7 @@ status: Active
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
   - docs/contracts/DOCUMENT_GOVERNANCE_CONTRACT.md
-updated_at: 2026-11-04
+updated_at: 2026-12-15
 ---
 
 # Code Quality and Security Governance Strategy
@@ -38,7 +38,7 @@ External comparison: none
 
 Risk-first governs routine remediation investment and merge review; it does not waive release gates. The current `.github/workflows/release-gate.yml` requires SonarCloud candidate analysis and zero unresolved BUG / VULNERABILITY / CODE_SMELL items for a foundation release. This is an additional release-stage hard condition. It coexists with the principle of avoiding unsolicited low-risk style refactors.
 
-Agents must preserve the existing gate. "External comparison: none" does not mean skipping Sonar at release time. Threshold, scope, required/advisory or exception changes belong to the maintainer quality-policy touchpoint. This repair changes documentation only; workflow behavior stays authoritative, and actual remote results require candidate-run evidence.
+Agents must preserve the existing gate. "External comparison: none" does not mean skipping Sonar at release time. Threshold, scope, required/advisory or exception changes belong to the maintainer quality-policy touchpoint. Workflow definitions are authoritative, and actual remote results require candidate-run evidence.
 
 ## Repository Tiers
 
@@ -51,7 +51,7 @@ Merge blockers:
 - GitHub required checks are failing.
 - CodeQL reports a reachable high-severity security issue.
 - High-risk areas change without explanation: `system/auth`, `system/iam`, `system/config`, permissions, audit, shared `pkg/*`, generator, CI, or credential handling.
-Targets:
+  Targets:
 
 - New Code coverage at or above `80%` by default, with PR-level exceptions only.
 - High-risk changes must document residual risk, rollback steps, and added verification instead of depending on extra human approvals.
@@ -77,7 +77,7 @@ Targets:
 
 GitHub Actions is the primary gate for backend tests, frontend lint/build, contract checks, documentation checks, menu checks, i18n checks, and generated-module checks. Branch Protection should require only GitHub-native checks. Do not add Codacy or other external scanner checks to required checks.
 
-As of 2026-09-08, the ruleset targeting `main` (`solo dev merge rules`) requires both `Quality Gates` and `Security Gates` as required status checks; PRs failing `Security Gates` cannot merge, so security gating is no longer limited to push/scheduled-scan phases.
+The active ruleset targeting `main` (`solo dev merge rules`) currently requires `Quality Gates`, `Security Gates`, `Unit Tests`, and `CI Summary` as required status checks; PRs failing any of them cannot merge. `.github/workflows/sonarcloud.yml` runs `SonarCloud Code Analysis` on pull requests and `main` (not currently a required merge check), while the Foundation Release Gate requires a `main` analysis for the candidate commit with Quality Gate `OK` and zero unresolved `BUG`, `VULNERABILITY`, or `CODE_SMELL` issues.
 
 CodeQL is the primary code-security signal. In `pantheon-base`, CodeQL findings block by default unless they are documented false positives. In `pantheon-ops`, business-domain findings can be risk-tiered, but high-risk foundation areas still follow the base standard.
 

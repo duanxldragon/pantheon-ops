@@ -5,7 +5,7 @@ layer: system/config
 status: Active
 linked_contracts:
   - docs/contracts/SYSTEM_CONFIG_CONTRACT.md
-updated_at: 2026-04-29
+updated_at: 2026-12-19
 ---
 
 # 上传与存储设计
@@ -117,7 +117,12 @@ English version: [UPLOAD_AND_STORAGE_DESIGN.en.md](./UPLOAD_AND_STORAGE_DESIGN.e
 ### 4.2 当前默认语义
 
 - `local`：文件写入本地路径，再通过平台路由访问
-- `s3`：文件写入对象存储，直接返回对象访问 URL 或拼装后的公开 URL
+- `s3`：文件写入对象存储；未显式配置 `upload.public_base_url` 时统一返回平台受保护下载代理 URL（`/api/v1/system/upload/files/*filepath`），不返回对象存储 Endpoint/Bucket 直连地址；仅显式配置公开基地址时才拼装公开 URL
+- 上传配置读取失败（除记录不存在的空值默认外）Fail Closed；`upload.max_file_size` 在上传 Handler 读取请求体之前强制生效，统一上传入口不受通用 10MB 请求体上限压缩
+- 本地写入先写同目录临时文件再原子提交，失败清理；目标已存在则拒绝；存储根目录和现有父目录解析符号链接，禁止逃逸存储根目录
+- 文件类型同时校验扩展名白名单与真实内容签名（图片、PDF、ZIP/DOCX/XLSX、GZ/TGZ、DOC/XLS、TAR）；未知签名 Fail Closed
+- 下载与对象元数据写入的 `Content-Type` 按已校验扩展名服务端生成，不信任客户端 multipart 头或对象存储元数据；非图片强制 `Content-Disposition: attachment`
+- 下载代理仅接受已认证请求，multi 模式仅允许当前租户的 `t{tenantID}/` 对象前缀；跨租户请求在访问存储前拒绝
 
 ---
 
@@ -153,7 +158,7 @@ English version: [UPLOAD_AND_STORAGE_DESIGN.en.md](./UPLOAD_AND_STORAGE_DESIGN.e
 
 ## 6. S3-compatible 存储设计
 
-任意 S3 兼容实现均可接入，无需代码变更，仅靠 `upload.s3_*` 配置切换。已验证的兼容实现包括：AWS S3、MinIO、RustFS、OSS 兼容网关。本地开发可用 RustFS 或 MinIO 单二进制快速起一个 S3 API（endpoint 形如 `http://127.0.0.1:9000`，必须带 `http://` 前缀，否则会被解析为 HTTPS 域名）。
+设计上兼容任意 S3 兼容实现，无需代码变更，仅靠 `upload.s3_*` 配置切换；设计兼容目标包括 AWS S3、MinIO、RustFS、OSS 兼容网关，但这不等同于每个实现都已完成当前版本的端到端集成验收。本轮实测状态见 §6.4。本地开发可用 RustFS 或 MinIO 单二进制快速起一个 S3 API（endpoint 形如 `http://127.0.0.1:9000`，必须带 `http://` 前缀，否则会被解析为 HTTPS 域名）。
 
 ### 6.1 需要的配置
 
@@ -167,7 +172,7 @@ English version: [UPLOAD_AND_STORAGE_DESIGN.en.md](./UPLOAD_AND_STORAGE_DESIGN.e
 
 - 初始化 bucket
 - 写入对象
-- 生成对象访问 URL
+- 默认返回受保护平台下载代理 URL（`/api/v1/system/upload/files/*filepath`）；仅显式配置 `upload.public_base_url` 时生成公开访问 URL
 
 ### 6.3 错误语义
 
@@ -179,6 +184,12 @@ English version: [UPLOAD_AND_STORAGE_DESIGN.en.md](./UPLOAD_AND_STORAGE_DESIGN.e
 - endpoint 非法
 - bucket 初始化失败
 - 上传失败
+
+### 6.4 兼容性与本轮验证状态（2026-12-19）
+
+- **设计兼容**：AWS S3、MinIO、RustFS、OSS 兼容网关均可通过 `upload.s3_*` 接入。
+- **本轮真实端到端验证**：RustFS 1.1.0（本机隔离实例）已覆盖真实上传、平台代理下载（含 `nosniff`/`Content-Length`）和跨租户下载拒绝；证据见 [final-closure summary](../../.harness/evidence/2026-12-19-base-foundation-final-closure/summary.md)。
+- **本轮未实测**：AWS S3、MinIO、OSS 兼容网关的真实端到端集成。未实测项不得写成已验证；后续由维护者按风险决定补测或接受。
 
 ---
 
@@ -265,7 +276,7 @@ English version: [UPLOAD_AND_STORAGE_DESIGN.en.md](./UPLOAD_AND_STORAGE_DESIGN.e
 - `/system/setting` 中 upload 分组可读可写
 - `POST /system/upload` 可工作
 - 本地驱动下文件 URL 可访问
-- S3 驱动下对象 URL 生成正确
+- S3 驱动下默认返回平台代理 URL（`/api/v1/system/upload/files/*filepath`）；仅显式配置 `upload.public_base_url` 时返回公开 URL
 - 默认 `upload.allowed_types` 覆盖 `jpg/jpeg/png/webp/gif/pdf/doc/docx/xls/xlsx/zip/gz/tgz/tar`，其中 `webp` 和 `gif` 用来和前端共享上传消费保持一致，避免下游仓再补本地白名单
 
 ### 11.2 校验链路

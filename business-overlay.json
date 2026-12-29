@@ -86,6 +86,8 @@
     "frontend/tests/smoke/business/module-governance",
     "frontend/tests/smoke/business/observability-filedist-pages.spec.ts",
     "frontend/tests/smoke/business/observability-menu.spec.ts",
+    "frontend/tests/smoke/business/observability-live.spec.ts",
+    "frontend/tests/smoke/business/acceptance",
     "frontend/tests/smoke/business/service",
     "frontend/tests/unit/business"
   ],
@@ -179,7 +181,15 @@
     "config/runtime-evidence-legacy-artifacts.json",
     "config/task-packet-legacy-docs.json",
     "tests/scripts/task-manifest-status.test.mjs",
-    "frontend/package-lock.json"
+    "frontend/package-lock.json",
+    "config/security-pattern-baseline.json",
+    "frontend/playwright.acceptance.config.ts",
+    "docs/release-notes",
+    "docs/operations/RC1_SECURITY_MANUAL.md",
+    "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
+    "docs/quality-governance/security-gates",
+    "docs/architecture/module-governance",
+    "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md"
   ],
   "backendModules": [
     {

@@ -59,14 +59,14 @@ English version: [AUTH_MODULE_DESIGN.en.md](./AUTH_MODULE_DESIGN.en.md)
 
 建议把底座系统域拆成下面几块：
 
-| 能力域 | 说明 | 典型职责 |
-| :--- | :--- | :--- |
-| `auth` | 认证与会话安全 | login、refresh、logout、session、password、security |
-| `iam` | 身份与授权管理 | user、role、menu、permission |
-| `org` | 组织架构 | dept、post |
-| `i18n` | 多语言 | 语言包、翻译资源 |
-| `audit` | 审计 | 操作日志、登录日志 |
-| `config` | 平台配置 | dict、setting |
+| 能力域   | 说明           | 典型职责                                            |
+| :------- | :------------- | :-------------------------------------------------- |
+| `auth`   | 认证与会话安全 | login、refresh、logout、session、password、security |
+| `iam`    | 身份与授权管理 | user、role、menu、permission                        |
+| `org`    | 组织架构       | dept、post                                          |
+| `i18n`   | 多语言         | 语言包、翻译资源                                    |
+| `audit`  | 审计           | 操作日志、登录日志                                  |
+| `config` | 平台配置       | dict、setting                                       |
 
 ### 4.1 `auth` 的职责
 
@@ -208,17 +208,17 @@ frontend/src/modules/
 
 建议收敛为：
 
-| 方法 | 路径 | 说明 |
-| :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/login` | 登录 |
-| `POST` | `/api/v1/auth/refresh` | 刷新 token |
-| `POST` | `/api/v1/auth/logout` | 注销当前会话 |
-| `GET` | `/api/v1/auth/me` | 获取当前登录主体信息 |
-| `PUT` | `/api/v1/auth/me/preferences` | 更新当前登录主体的平台壳层偏好，归属 `platform` 壳层协同能力 |
-| `GET` | `/api/v1/auth/sessions` | 获取当前账号在线会话，仅返回未吊销且 refresh token 未过期的活跃会话，当前会话优先展示 |
-| `DELETE` | `/api/v1/auth/sessions/:id` | 下线某个会话 |
-| `PUT` | `/api/v1/auth/password` | 修改当前账号密码 |
-| `GET` | `/api/v1/auth/security` | 获取安全配置/状态 |
+| 方法     | 路径                          | 说明                                                                                  |
+| :------- | :---------------------------- | :------------------------------------------------------------------------------------ |
+| `POST`   | `/api/v1/auth/login`          | 登录                                                                                  |
+| `POST`   | `/api/v1/auth/refresh`        | 刷新 token                                                                            |
+| `POST`   | `/api/v1/auth/logout`         | 注销当前会话                                                                          |
+| `GET`    | `/api/v1/auth/me`             | 获取当前登录主体信息                                                                  |
+| `PUT`    | `/api/v1/auth/me/preferences` | 更新当前登录主体的平台壳层偏好，归属 `platform` 壳层协同能力                          |
+| `GET`    | `/api/v1/auth/sessions`       | 获取当前账号在线会话，仅返回未吊销且 refresh token 未过期的活跃会话，当前会话优先展示 |
+| `DELETE` | `/api/v1/auth/sessions/:id`   | 下线某个会话                                                                          |
+| `PUT`    | `/api/v1/auth/password`       | 修改当前账号密码                                                                      |
+| `GET`    | `/api/v1/auth/security`       | 获取安全配置/状态                                                                     |
 
 补充边界约束：
 
@@ -361,10 +361,10 @@ frontend/src/modules/
 
 建议未来新增的模型边界如下：
 
-| 模型/表 | 归属 | 作用 |
-| :--- | :--- | :--- |
-| `system_auth_provider` | `auth/config` | 保存身份源配置，如协议类型、client 配置、回调地址、启用状态 |
-| `system_user_external_identity` | `auth/iam` 协同 | 保存“外部身份主体”与“本地用户”绑定关系 |
+| 模型/表                         | 归属            | 作用                                                        |
+| :------------------------------ | :-------------- | :---------------------------------------------------------- |
+| `system_auth_provider`          | `auth/config`   | 保存身份源配置，如协议类型、client 配置、回调地址、启用状态 |
+| `system_user_external_identity` | `auth/iam` 协同 | 保存“外部身份主体”与“本地用户”绑定关系                      |
 
 `system_user_external_identity` 建议至少具备以下语义字段：
 
@@ -423,13 +423,13 @@ frontend/src/modules/
 
 建议未来按以下扩展点接入：
 
-| 扩展点 | 当前状态 | 未来做法 |
-| :--- | :--- | :--- |
-| 登录入口 | 本地用户名/密码 | 增加 `/auth/sso/start/:provider`、`/auth/sso/callback/:provider` |
-| 用户识别 | 本地 `system_user` | 新增外部主体绑定查询，先找绑定，再决定映射或拒绝 |
-| 会话签发 | Redis opaque token + `system_user_session` | 保持不变，外部认证成功后仍落到本地会话签发 |
-| 审计日志 | 已支持 requestId、登录日志 | 额外记录 provider、外部 subject、回调结果 |
-| 安全设置 | 已有开关预留 | 增加 provider 级配置，而不是只靠一个布尔开关 |
+| 扩展点   | 当前状态                                   | 未来做法                                                         |
+| :------- | :----------------------------------------- | :--------------------------------------------------------------- |
+| 登录入口 | 本地用户名/密码                            | 增加 `/auth/sso/start/:provider`、`/auth/sso/callback/:provider` |
+| 用户识别 | 本地 `system_user`                         | 新增外部主体绑定查询，先找绑定，再决定映射或拒绝                 |
+| 会话签发 | Redis opaque token + `system_user_session` | 保持不变，外部认证成功后仍落到本地会话签发                       |
+| 审计日志 | 已支持 requestId、登录日志                 | 额外记录 provider、外部 subject、回调结果                        |
+| 安全设置 | 已有开关预留                               | 增加 provider 级配置，而不是只靠一个布尔开关                     |
 
 核心原则：
 
@@ -585,8 +585,8 @@ LoginPage
 当前代码已完成第一轮物理拆分：
 
 - 后端已新增 `backend/modules/auth/`
-- 前端登录页已迁到 `frontend/src/modules/auth/Login.tsx`
-- 前端认证请求已迁到 `frontend/src/modules/auth/api.ts`
+- 前端登录页已迁到 `frontend/src/modules/auth/login/components/Login.tsx`
+- 前端认证请求已迁到 `frontend/src/modules/auth/login/api.ts`
 - `auth` 已由独立 `auth.InitAuthModule()` 装配，不再挂在 `system` 物理目录下
 - 后端已新增 `/api/v1/auth/login`、`/api/v1/auth/refresh`、`/api/v1/auth/logout`、`/api/v1/auth/me`、`/api/v1/auth/password`
 - 旧 `/api/v1/system/*` 认证路径仍保留兼容
@@ -598,6 +598,7 @@ LoginPage
 - 当前用户会话管理、当前用户登录日志、管理员登录日志页、管理员全局会话页已落地
 
 当前下一批待推进：
+
 - `system/auth` 已补会话活动上报接口 `/api/v1/auth/activity`，并在 `system_user_session.last_activity_at` 基础上执行空闲超时判定；
 - `platform` 壳层已补锁屏按钮与解锁遮罩，锁屏不退出会话，但仍受空闲超时规则约束；
 

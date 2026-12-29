@@ -30,9 +30,9 @@ English version: [ERROR_RECOVERY_STRATEGY.en.md](./ERROR_RECOVERY_STRATEGY.en.md
 | 级别 | 类型   | 示例                           | 自动恢复 |
 | ---- | ------ | ------------------------------ | -------- |
 | L1   | 可重试 | 网络超时、依赖拉取失败         | 是       |
-| L2   | 可修复 | Lint 错误、测试失败             | 是       |
+| L2   | 可修复 | Lint 错误、测试失败            | 是       |
 | L3   | 需澄清 | 需求歧义、scope 漂移           | 否       |
-| L4   | 需升级 | 架构冲突、安全问题、Human Gate  | 否       |
+| L4   | 需升级 | 架构冲突、安全问题、Human Gate | 否       |
 
 ### 2.2 详细分类说明
 
@@ -153,6 +153,6 @@ L4 Human 拒绝 -> 任务终止
 
 ## 6. 与 pantheon-harness 同步
 
-Canonical 源：`pantheon-harness/docs/harness/ERROR_RECOVERY_STRATEGY.md`
+Canonical 源：`pantheon-harness/architecture/harness/error-recovery-strategy.md`
 
 本文件为 pantheon-base 本地投影，如与 Canonical 冲突，以 Canonical 为准。

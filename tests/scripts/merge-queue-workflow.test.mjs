@@ -14,32 +14,35 @@ function assertMergeGroupCompatibility(workflowName, source) {
   );
 }
 
-test('required Ops checks listen to merge_group checks_requested', () => {
-  const quality = readWorkflow('quality.yml');
-  assertMergeGroupCompatibility('quality.yml', quality);
-  for (const checkName of ['Docs Governance', 'Frontend Contract', 'Backend Tests', 'Quality Gates']) {
-    assert.match(
-      quality,
-      new RegExp(`^    name: ${checkName}$`, 'mu'),
-      `quality.yml must keep required check ${checkName}`,
-    );
+test('required Base checks listen to merge_group checks_requested', () => {
+  for (const workflowName of ['ci.yml', 'quality.yml', 'security.yml']) {
+    assertMergeGroupCompatibility(workflowName, readWorkflow(workflowName));
   }
+  const ci = readWorkflow('ci.yml');
+  assert.match(ci, /^    name: Unit Tests$/mu);
+  assert.match(ci, /^    name: CI Summary$/mu);
+  const quality = readWorkflow('quality.yml');
+  assert.match(quality, /^  quality-gates:\n    name: Quality Gates$/mu);
   const security = readWorkflow('security.yml');
-  assertMergeGroupCompatibility('security.yml', security);
   assert.match(security, /^  security-gates:\n    name: Security Gates$/mu);
 });
 
-test('Ops required workflows never cancel merge_group checks', () => {
+test('Base required workflows never cancel merge_group checks', () => {
+  for (const workflowName of ['ci.yml', 'quality.yml', 'security.yml']) {
+    const source = readWorkflow(workflowName);
+    assert.match(
+      source,
+      /^concurrency:\n(?:  # .*\n)?  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: \$\{\{ github\.event_name != 'merge_group' \}\}$/mu,
+      `${workflowName} must isolate merge_group runs and disable cancellation for them`,
+    );
+  }
+});
+
+test('Base quality override cannot be triggered from merge_group payload', () => {
   const quality = readWorkflow('quality.yml');
   assert.match(
     quality,
-    /^concurrency:\n(?:  # .*\n)?  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: \$\{\{ github\.event_name != 'merge_group' \}\}$/mu,
-    'quality.yml must isolate merge_group runs and disable cancellation for them',
-  );
-  const security = readWorkflow('security.yml');
-  assert.doesNotMatch(
-    security,
-    /^concurrency:/mu,
-    'security.yml without concurrency cannot cancel merge_group checks',
+    /SOLO_OVERRIDE: \$\{\{ github\.event_name == 'pull_request' && contains\(github\.event\.pull_request\.labels\.\*\.name, 'solo-override'\) \}\}/u,
+    'solo-override must stay a pull_request-only maintainer label',
   );
 });

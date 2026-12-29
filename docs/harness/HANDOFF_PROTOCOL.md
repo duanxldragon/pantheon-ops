@@ -30,12 +30,12 @@ English version: [HANDOFF_PROTOCOL.en.md](./HANDOFF_PROTOCOL.en.md)
 
 ## 2. 交接触发条件
 
-| 场景                  | 触发者    | 接收者   | 触发条件                                 |
-| --------------------- | --------- | -------- | ---------------------------------------- |
-| Planner -> Generator  | Planner   | Generator | Task Packet 准备完成，所有必填字段已填充 |
-| Generator -> Reviewer | Generator | Reviewer  | 实现完成，Evidence 已生成                |
-| Reviewer -> Planner   | Reviewer  | Planner   | 发现问题需要澄清，或需要重新规划         |
-| Reviewer -> Human     | Reviewer  | Human     | Human Gate 触发                           |
+| 场景                  | 触发者     | 接收者    | 触发条件                                 |
+| --------------------- | ---------- | --------- | ---------------------------------------- |
+| Planner -> Generator  | Planner    | Generator | Task Packet 准备完成，所有必填字段已填充 |
+| Generator -> Reviewer | Generator  | Reviewer  | 实现完成，Evidence 已生成                |
+| Reviewer -> Planner   | Reviewer   | Planner   | 发现问题需要澄清，或需要重新规划         |
+| Reviewer -> Human     | Reviewer   | Human     | Human Gate 触发                          |
 | 任何阶段 -> Human     | 任一 agent | Human     | 阻塞性问题、破坏性变更、安全问题         |
 
 ## 3. 交接状态机
@@ -172,6 +172,6 @@ Human 决策后必须提供：
 
 ## 7. 与 pantheon-harness 同步
 
-Canonical 源：`pantheon-harness/docs/harness/HANDOFF_PROTOCOL.md`
+Canonical 源：`pantheon-harness/architecture/harness/handoff-protocol.md`
 
 本文件为 pantheon-base 本地投影，如与 Canonical 冲突，以 Canonical 为准。

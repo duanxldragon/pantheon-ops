@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-v02610-foundation-consume",
+  "title": "消费官方 pantheon-base-v0.26.10 Foundation Release（共享操作日志深链修复）",
+  "goal": "通过官方 Foundation release 资产锁定并重建 pantheon-ops 到 pantheon-base-v0.26.10，消除 Ops 对共享 OperationLogList.tsx 的本地覆写并保持 Ops 业务 overlay、权限、i18n 与迁移不变。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "platform",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-v02610-foundation-consume.task.md",
+  "baseline": {
+    "mainCommit": "e5e7b0ca",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json"
+  ],
+  "scope": {
+    "in": [
+      "使用官方 Foundation release 流程校验 pantheon-base-v0.26.10 tag/资产 SHA-256 并锁定缓存。",
+      "执行 clean rebuild，验证 overlay/shared-drift/inheritance，并同步锁文件、VERSION、继承文档与依赖清单。",
+      "同步 Base v0.26.9/v0.26.10 继承修复并补充声明 Ops 既有 overlay 资产。"
+    ],
+    "out": [
+      "在 Ops 手抄 Base 共享实现或编辑 Base release 资产/tag。",
+      "改变 Ops 业务 overlay、权限/菜单/i18n/迁移语义。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/{commands.json,summary.md,review.md}",
+      "docs/harness/tasks/2026-12-29-ops-v02610-foundation-consume.task.md",
+      ".harness/tasks/2026-12-29-ops-v02610-foundation-consume/manifest.json",
+      "docs/release-notes/RELEASE_NOTES_v0.26.10.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "business-overlay.json",
+      "scripts/business-overlay/rebuild-from-base.mjs",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "docs/README.md",
+      "docs/README.en.md",
+      "docs/release-notes/README.md",
+      "docs/release-notes/README.en.md",
+      "README.md",
+      "README.en.md",
+      "docs/operations/RC1_SECURITY_MANUAL.md",
+      "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
+      "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/**",
+      "backend/modules/system/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "inheritance-sync",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 官方 pantheon-base-v0.26.10 release/tag/资产 SHA-256 校验通过，lock 指向 base commit ffda334d1a9283b2b2f3c3342f2a0531b893cd58，VERSION=0.26.10。",
+    "A2 clean rebuild、overlay、shared-drift 与 inheritance contract 检查通过，10 项 allowlisted drift 不变且无非法共享漂移。",
+    "A3 Ops 业务 overlay、权限、i18n 与迁移保持不变；重建器保留治理脚本与 module-governance 路由守卫。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.10",
+      "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs",
+      "node scripts/check-shared-design-contract.mjs",
+      "node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict",
+      "node --test tests/scripts/business-overlay/*.test.mjs",
+      "cd frontend && node node_modules/typescript/bin/tsc -b"
+    ],
+    "runtimeEvidence": [
+      "Official Release Gate Summary success on ffda334d1a9283b2b2f3c3342f2a0531b893cd58; four checksum-valid assets verified"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/",
+    "reviewPath": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅消费官方 Foundation release，不本地 override Base。",
+    "reviewerPosture": [
+      "核对 lock/tag/资产摘要",
+      "核对 clean rebuild 与 drift 检查",
+      "确认业务 overlay 保留"
+    ]
+  },
+  "humanGates": [
+    "Maintainer decision: keep pantheon-ops operation-log keyword deep links by moving the shared change into Base and consuming it via a new Base patch release.",
+    "Independent reviewer unavailable in this session; review gap recorded in review.md."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-v02610-foundation-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-29-ops-v02610-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  }
+}

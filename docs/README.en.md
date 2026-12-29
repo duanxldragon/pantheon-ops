@@ -6,7 +6,7 @@ Chinese primary index: [README.md](./README.md)
 
 Ops owns business designs, business acceptance and local inheritance guidance. Platform and system-domain rules remain in the [Base documentation](../../pantheon-base/docs/README.md).
 
-Ops currently consumes the official Base release `pantheon-base-v0.26.8` (commit `1bbf57854b89941bfa7178285e05b07423743adb`); the authoritative lock and shared-file digests are in [`foundation-release.lock.json`](../foundation-release.lock.json), and the current product version is `0.26.8`.
+Ops currently consumes the official Base release `pantheon-base-v0.26.10` (commit `ffda334d1a9283b2b2f3c3342f2a0531b893cd58`); the authoritative lock and shared-file digests are in [`foundation-release.lock.json`](../foundation-release.lock.json), and the current product version is `0.26.10`.
 
 ## Current delivery
 

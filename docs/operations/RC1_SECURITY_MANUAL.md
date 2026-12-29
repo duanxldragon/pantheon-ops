@@ -1,6 +1,6 @@
 # Pantheon Ops RC1 权限与安全手册
 
-- 适用版本：Pantheon Ops（基线 `pantheon-base-v0.26.8`，`VERSION 0.26.8`）。
+- 适用版本：Pantheon Ops（基线 `pantheon-base-v0.26.10`，`VERSION 0.26.10`）。
 - 用途：把分散在 S5 报告、权限矩阵、契约与运行证据中的权限与安全说明集中成单一用户向入口；与 [TENANT_CONTRACT_V1.md](../contracts/TENANT_CONTRACT_V1.md)、`DEPLOYMENT_GUIDE.md` §4 保持同源。
 - 本手册不替代维护者风险接受签署；RC1 准入签署状态见 `.harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-012-admission-decision.md`。
 
@@ -53,16 +53,16 @@
 
 ## 7. 安全门禁与已知风险状态
 
-| 检查 | 状态（2026-12-28） |
-| --- | --- |
-| `check:security-patterns` | **PASS**（74 accepted；27 条参数化/静态 SQL + 1 条模板占位符经 triage 重录 baseline，本地生成二进制已删除；reviewBy 2027-03-28） |
-| `check:harness-permission-contract --strict` | PASS 0 finding / 22 warning（advisory 接受） |
-| `check-audit-coverage --strict` | PASS 0 finding / 74 warning / 520 routes |
-| `check:boundaries --strict` | PASS 0 finding；业务模块边界检查 PASS（observability/k8s 已去直连 peer 模块，见 ARCH-F-01/02 修复） |
-| `check:business-boundaries` / `check:module-governance` | PASS |
-| 全角色逐页/逐端点浏览器 403 矩阵 | 部分（S7 受限角色 overview + 各模块 smoke 403 反例）；完整矩阵为后续项 |
-| 统一 trace/request ID 异步传播、双实例并发/租约 | 未实跑（单实例语义）；后续双实例环境补验 |
-| 独立安全评审与正式风险签署 | RC1-010 保持未执行；S5 R-08 正式签署待维护者；RC1-R02/R08/R10 见 `rc1-009-known-risks.md` |
+| 检查                                                    | 状态（2026-12-28）                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `check:security-patterns`                               | **PASS**（74 accepted；27 条参数化/静态 SQL + 1 条模板占位符经 triage 重录 baseline，本地生成二进制已删除；reviewBy 2027-03-28） |
+| `check:harness-permission-contract --strict`            | PASS 0 finding / 22 warning（advisory 接受）                                                                                     |
+| `check-audit-coverage --strict`                         | PASS 0 finding / 74 warning / 520 routes                                                                                         |
+| `check:boundaries --strict`                             | PASS 0 finding；业务模块边界检查 PASS（observability/k8s 已去直连 peer 模块，见 ARCH-F-01/02 修复）                              |
+| `check:business-boundaries` / `check:module-governance` | PASS                                                                                                                             |
+| 全角色逐页/逐端点浏览器 403 矩阵                        | 部分（S7 受限角色 overview + 各模块 smoke 403 反例）；完整矩阵为后续项                                                           |
+| 统一 trace/request ID 异步传播、双实例并发/租约         | 未实跑（单实例语义）；后续双实例环境补验                                                                                         |
+| 独立安全评审与正式风险签署                              | RC1-010 保持未执行；S5 R-08 正式签署待维护者；RC1-R02/R08/R10 见 `rc1-009-known-risks.md`                                        |
 
 ## 8. 生产上线前安全检查清单
 

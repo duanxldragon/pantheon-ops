@@ -6,14 +6,14 @@ Pantheon Ops is an operations business product built on [Pantheon Base](https://
 
 ## Version and Base Consumption
 
-| Item | Current value |
-| --- | --- |
-| Ops product version ([`VERSION`](./VERSION)) | `0.26.8` |
-| Consumed official Base release | `pantheon-base-v0.26.8` (release line `release/0.26`) |
-| Consumed Base commit | `1bbf57854b89941bfa7178285e05b07423743adb` (locked 2026-12-25) |
-| Lock file | [`foundation-release.lock.json`](./foundation-release.lock.json) (`releaseVersion`, `baseCommit`, asset and shared-path SHA-256 are authoritative) |
-| Base change history | [Base release notes index](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.en.md) / [v0.26.8](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.8.md) |
-| Inheritance guide | [`docs/PROJECT_INHERITANCE.en.md`](./docs/PROJECT_INHERITANCE.en.md) (upgrade, rebuild, ownership and verification gates) |
+| Item                                         | Current value                                                                                                                                                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ops product version ([`VERSION`](./VERSION)) | `0.26.10`                                                                                                                                                                                                                              |
+| Consumed official Base release               | `pantheon-base-v0.26.10` (release line `release/0.26`)                                                                                                                                                                                 |
+| Consumed Base commit                         | `ffda334d1a9283b2b2f3c3342f2a0531b893cd58` (locked 2026-12-29)                                                                                                                                                                         |
+| Lock file                                    | [`foundation-release.lock.json`](./foundation-release.lock.json) (`releaseVersion`, `baseCommit`, asset and shared-path SHA-256 are authoritative)                                                                                     |
+| Base change history                          | [Base release notes index](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.en.md) / [v0.26.10](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.10.md) |
+| Inheritance guide                            | [`docs/PROJECT_INHERITANCE.en.md`](./docs/PROJECT_INHERITANCE.en.md) (upgrade, rebuild, ownership and verification gates)                                                                                                              |
 
 `VERSION` must match the numeric value of the lock file's `releaseVersion`. To upgrade Base, fetch and verify the official assets with `npm run fetch:base-release -- --release pantheon-base-vX.Y.Z`, then rebuild with `npm run rebuild:from-base`. Do not copy Base files by hand.
 
@@ -21,19 +21,19 @@ Pantheon Ops is an operations business product built on [Pantheon Base](https://
 
 The product is preparing for a pilot and has not passed pilot acceptance. The table describes source and runtime assembly, not acceptance of every capability on the current candidate.
 
-| Area | Current implementation and notes |
-| --- | --- |
-| CMDB | Hosts, groups, tags, status and references; host inventory, group matching and import/export related capabilities. |
-| BizScope | Business domains, environments and resource binding; provides scope and environment context to other domains. |
-| Service | Applications, services, service instances and lifecycle management; feeds instance links to deployments and K8s. |
-| Deploy | Packages, task templates, deployment tasks, SSH execution, queue/lease/checkpoint, cancel, retry and rollback related capabilities. |
-| K8s | Cluster and namespace binding, workloads, image Releases, RBAC synchronization and change protection; the dedicated Helm module records releases only and does not install Charts. |
-| Observability | Prometheus/VM, Loki and Tempo provider queries, alerts and workspace maintenance related capabilities. |
-| FileDist | File distribution tasks, storage and execution related capabilities; real transfers require separate acceptance on the target environment. |
-| CICD / ArgoCD | ArgoCD provider and GitOps application integration; production webhooks follow the existing contract. |
-| ModuleGovernance | Business module catalog, module enable/disable plans, integration switches and background task lifecycle governance. |
-| OpsInit | Ops overlay composition root: business module assembly, menu/permission/i18n seeds, branding and the operations workbench. |
-| Credential / Secrets | Shared credential and business encryption-key capabilities reused by deployment, K8s, observability and other business modules. |
+| Area                 | Current implementation and notes                                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CMDB                 | Hosts, groups, tags, status and references; host inventory, group matching and import/export related capabilities.                                                                 |
+| BizScope             | Business domains, environments and resource binding; provides scope and environment context to other domains.                                                                      |
+| Service              | Applications, services, service instances and lifecycle management; feeds instance links to deployments and K8s.                                                                   |
+| Deploy               | Packages, task templates, deployment tasks, SSH execution, queue/lease/checkpoint, cancel, retry and rollback related capabilities.                                                |
+| K8s                  | Cluster and namespace binding, workloads, image Releases, RBAC synchronization and change protection; the dedicated Helm module records releases only and does not install Charts. |
+| Observability        | Prometheus/VM, Loki and Tempo provider queries, alerts and workspace maintenance related capabilities.                                                                             |
+| FileDist             | File distribution tasks, storage and execution related capabilities; real transfers require separate acceptance on the target environment.                                         |
+| CICD / ArgoCD        | ArgoCD provider and GitOps application integration; production webhooks follow the existing contract.                                                                              |
+| ModuleGovernance     | Business module catalog, module enable/disable plans, integration switches and background task lifecycle governance.                                                               |
+| OpsInit              | Ops overlay composition root: business module assembly, menu/permission/i18n seeds, branding and the operations workbench.                                                         |
+| Credential / Secrets | Shared credential and business encryption-key capabilities reused by deployment, K8s, observability and other business modules.                                                    |
 
 The dedicated Helm API registers, lists and deletes release records only. Chart install, upgrade, rollback and uninstall are not executed. New records always store `registered`; a requested runtime status is not saved as an execution result. Every response reports `status=registered` and compatible `effectiveStatus=registered`; `storedStatus` preserves the original source value without rewriting historical database rows. Deleting a registration does not uninstall cluster resources.
 

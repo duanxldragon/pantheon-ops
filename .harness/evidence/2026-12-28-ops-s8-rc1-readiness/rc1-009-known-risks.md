@@ -46,3 +46,8 @@
 - **RC1-R10**：resolved — PR #317 集中运维排障手册/安全手册/安装失败恢复清单 + 空环境 production 安装演练 4/4 通过。
 - **RC1-R11**：RC1-010 独立只读评审已执行并归档（`rc1-010-independent-review-result.md`）；候选已合并到 main，分支清理完成；RC1-012 按维护者委托授权记录收口。
 - **RC1-R12**：受控限制 — 真实外部环境边界已登记；115 已验证 K8s/ArgoCD/Prometheus/Loki/Tempo/SSH/SFTP/WebShell/录屏，生产预发环境待上线前复跑。
+
+## 2026-12-29 更新：RC1-R09 resolved
+
+- Base `pantheon-base-v0.26.9` 与 `pantheon-base-v0.26.10` 已正式发布并产生 4 个校验资产；Ops 已按官方 Foundation release 流程消费 `v0.26.10`（`baseCommit ffda334d1a9283b2b2f3c3342f2a0531b893cd58`，bundle/repo.tar SHA-256 与 GitHub 资产一致），`VERSION=0.26.10`。
+- Ops 安装漂移检查确认 Go 1.26.12 / Dockerfile / DEPLOYMENT_GUIDE 对齐、k8s secret 示例必需键齐全（missing=0）、镜像 tag v0.26.10；仅剩本地 dev `docker-compose.yml` 库名 `pantheon_ops` 的 INFO 差异，不再有 P2/P3 漂移。RC1-R09 标记 resolved。

@@ -280,7 +280,14 @@ function generateRegistries(targetRoot, manifest, targetModule) {
     .map((entry) => `import { ${entry.export} } from '${entry.importPath}';`)
     .join('\n');
   const frontendEntries = manifest.frontendModules.map((entry) => `  ${entry.export},`).join('\n');
-  const frontendModules = `import type { ModuleConfig } from '../core/router/types';\n${frontendImports}\n\nexport const overlayBusinessModules: ModuleConfig[] = [\n${frontendEntries}\n];\n`;
+  const hasRouteGuard = fs.existsSync(path.join(targetRoot, 'frontend/src/modules/business/modulegovernance/routeGuardRegistry.ts'));
+  const frontendRouteGuardImport = hasRouteGuard
+    ? "\nimport { applyBusinessModuleRouteGuards } from './business/modulegovernance/routeGuardRegistry';"
+    : '';
+  const frontendRouteGuardCall = hasRouteGuard
+    ? "\n// Overlay-owned extension point: enforce module activation on business routes\n// without editing Base-owned App.tsx or RoutePermissionGuard.tsx.\napplyBusinessModuleRouteGuards(overlayBusinessModules);\n"
+    : '';
+  const frontendModules = `import type { ModuleConfig } from '../core/router/types';\n${frontendImports}${frontendRouteGuardImport}\n\nexport const overlayBusinessModules: ModuleConfig[] = [\n${frontendEntries}\n];\n${frontendRouteGuardCall}`;
 
   const componentEntries = manifest.components
     .map((entry) => `  '${entry.key}': defineRegistryEntry(() => import('${entry.importPath}')),`)
@@ -442,6 +449,8 @@ function mergePackages(baseRoot, opsRoot, targetRoot, manifest) {
     'test:gorm-sql-literal',
     'check:shared-design-contract',
     'test:shared-design-contract',
+    'check:module-governance',
+    'test:module-governance',
   ];
   for (const scriptName of opsOnlyScripts) {
     if (opsPackage.scripts?.[scriptName] && !basePackage.scripts[scriptName]) {

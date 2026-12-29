@@ -21,18 +21,18 @@ linked_contracts:
 
 ## 最终交付状态
 
-| 项 | 状态 | 证据/提交 |
-| --- | --- | --- |
-| S0/S1 基线/架构审查与 P1/P2 治理 | completed | S0-F-01 Sonar `go:S3776` unresolved=0；S0-F-02 task-packet 187 files 0 error（harness #17 通配 layer）；S0-F-03 evidence strict 263/0 error、review strict 251/0 error；S0-F-04 manifest/STATUS/evidence linkage 修复；S0-F-10 Base main 分支保护恢复（Quality Gates + Security Gates, enforce_admins=true）；ARCH-F-01/02 能力化解耦（PR #318） |
-| S2 CMDB Phase 4 验收与冻结 | completed | 原 CMDB-001～016/018 已闭合；CMDB-006 SFTP 11/11、CMDB-007 WebShell + CMDB-014 录屏 16/16 真机复验通过（115）；CMDB-015 WinRM 按维护者决定搁置并列入 RC1 排除；CMDB-018 冻结评审按维护者决定接受 |
-| S3 FLOW-005～022 | completed with documented gaps | 15 PASS / 3 PARTIAL（FLOW-013/014/022）；F1 rollback 状态机 P1 修复 `ef16f3cf`；F2 幂等响应重放、F3 回滚错误映射、F4 K8s 可观测上下文深链、F5 告警→部署/审计深链（PR #319）；F6 负向补证（flow-f6-negative.json）；F7 结构化资源关联/分组/close 作为受控限制登记 |
-| S4 模块治理 | completed | 原 S4 验收（28/28 lifecycle、51/51 matrix、verify-slice 17/17）；MOD-007 多副本限制保留为 RC1 文档限制 |
-| S5 安全/权限/审计 | completed | SEC-001～010；RC1-R03 baseline 授权重录，`check:security-patterns` PASS（74 accepted）；权限合同/审计覆盖/边界门禁 PASS；R-01 resolved，R-02～R-08 记录 |
-| S6 交付/升级/恢复/容量 | completed with documented gaps | REL-001～014 本地/隔离证据；Base-first 安装漂移 7 项修复（Base PR #608）并待 foundation release 同步；生产规模验证作为 RC1-R08 受控限制 |
-| S7 工作台与交互 | completed with documented gaps | 服务总览只读聚合 + 深链 + 5 语言；F4/F5 深链补齐（PR #319）；全角色逐页 403 矩阵以 S5/S7 既有浏览器反例与定向测试为准，完整矩阵登记后续 |
-| S8 RC1-001～012 | completed（记录见下） | RC1-R10 文档与空环境 production 安装演练 4/4 通过（PR #317：迁移 61 dirty=0、admin seed、health、登录）；RC1-010 独立只读评审已执行并归档（见 rc1-010 结果）；RC1-012 按维护者本次委托授权记录收口（残余受控限制显式列出） |
-| BASE-M-001～006 | completed | 001/005 由 `pantheon-base-v0.26.8` 消费与 i18n bridge 任务覆盖；002/003/004 本轮 Base CI/回归保持绿、无新增通用缺陷；006 Base main 分支保护已恢复并验证 |
-| 分支与提交清理 | completed | ops PR #316/#317/#318/#319 合并、#315 关闭；base PR #608/#609 合并；harness PR #17 合并；三仓本地与 origin 仅剩 `main`，worktree `pantheon-ops-arch` 已移除 |
+| 项                               | 状态                           | 证据/提交                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S0/S1 基线/架构审查与 P1/P2 治理 | completed                      | S0-F-01 Sonar `go:S3776` unresolved=0；S0-F-02 task-packet 187 files 0 error（harness #17 通配 layer）；S0-F-03 evidence strict 263/0 error、review strict 251/0 error；S0-F-04 manifest/STATUS/evidence linkage 修复；S0-F-10 Base main 分支保护恢复（Quality Gates + Security Gates, enforce_admins=true）；ARCH-F-01/02 能力化解耦（PR #318） |
+| S2 CMDB Phase 4 验收与冻结       | completed                      | 原 CMDB-001～016/018 已闭合；CMDB-006 SFTP 11/11、CMDB-007 WebShell + CMDB-014 录屏 16/16 真机复验通过（115）；CMDB-015 WinRM 按维护者决定搁置并列入 RC1 排除；CMDB-018 冻结评审按维护者决定接受                                                                                                                                                 |
+| S3 FLOW-005～022                 | completed with documented gaps | 15 PASS / 3 PARTIAL（FLOW-013/014/022）；F1 rollback 状态机 P1 修复 `ef16f3cf`；F2 幂等响应重放、F3 回滚错误映射、F4 K8s 可观测上下文深链、F5 告警→部署/审计深链（PR #319）；F6 负向补证（flow-f6-negative.json）；F7 结构化资源关联/分组/close 作为受控限制登记                                                                                 |
+| S4 模块治理                      | completed                      | 原 S4 验收（28/28 lifecycle、51/51 matrix、verify-slice 17/17）；MOD-007 多副本限制保留为 RC1 文档限制                                                                                                                                                                                                                                           |
+| S5 安全/权限/审计                | completed                      | SEC-001～010；RC1-R03 baseline 授权重录，`check:security-patterns` PASS（74 accepted）；权限合同/审计覆盖/边界门禁 PASS；R-01 resolved，R-02～R-08 记录                                                                                                                                                                                          |
+| S6 交付/升级/恢复/容量           | completed with documented gaps | REL-001～014 本地/隔离证据；Base-first 安装漂移 7 项修复（Base PR #608）并待 foundation release 同步；生产规模验证作为 RC1-R08 受控限制                                                                                                                                                                                                          |
+| S7 工作台与交互                  | completed with documented gaps | 服务总览只读聚合 + 深链 + 5 语言；F4/F5 深链补齐（PR #319）；全角色逐页 403 矩阵以 S5/S7 既有浏览器反例与定向测试为准，完整矩阵登记后续                                                                                                                                                                                                          |
+| S8 RC1-001～012                  | completed（记录见下）          | RC1-R10 文档与空环境 production 安装演练 4/4 通过（PR #317：迁移 61 dirty=0、admin seed、health、登录）；RC1-010 独立只读评审已执行并归档（见 rc1-010 结果）；RC1-012 按维护者本次委托授权记录收口（残余受控限制显式列出）                                                                                                                       |
+| BASE-M-001～006                  | completed                      | 001/005 由 `pantheon-base-v0.26.8` 消费与 i18n bridge 任务覆盖；002/003/004 本轮 Base CI/回归保持绿、无新增通用缺陷；006 Base main 分支保护已恢复并验证                                                                                                                                                                                          |
+| 分支与提交清理                   | completed                      | ops PR #316/#317/#318/#319 合并、#315 关闭；base PR #608/#609 合并；harness PR #17 合并；三仓本地与 origin 仅剩 `main`，worktree `pantheon-ops-arch` 已移除                                                                                                                                                                                      |
 
 ## 关键验收事实
 
@@ -54,3 +54,8 @@ linked_contracts:
 ## 结论
 
 路线图规划的 S0–S8 与 BASE-M 任务全部收口；所有产品/证据/文档修改已提交并通过 PR 合并到 `main`；残余项均为显式受控限制（不伪造已验证结论）。本地与 GitHub 分支仅保留 `main`，可进入下一阶段开发。
+
+## 2026-12-29 更新：Base v0.26.10 消费完成
+
+- Base `pantheon-base-v0.26.9`（安装清单/文档漂移修复）与 `pantheon-base-v0.26.10`（共享操作日志 `?keyword=` 深链）已正式发布；Ops 通过官方 Foundation 资产锁定/重建消费 `v0.26.10`（`ffda334d1a9283b2b2f3c3342f2a0531b893cd58`），`VERSION=0.26.10`，安装漂移检查无 P2/P3 finding（仅本地 dev compose INFO）。
+- RC1-R09 关闭；此前“Base 安装漂移待 foundation release 同步”限制解除。

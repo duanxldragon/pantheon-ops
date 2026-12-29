@@ -1980,6 +1980,9 @@ const generatedkoKRFallback = {
   "business.k8s.workload.status.degraded": "저하됨",
   "business.k8s.workload.status.not_ready": "미준비",
   "business.k8s.workload.status.failed": "실패",
+  "business.k8s.observability.openMetrics": "메트릭 보기",
+  "business.k8s.observability.openLogs": "로그 보기",
+  "business.k8s.observability.openTraces": "트레이스 보기",
   "operations.module_governance.menu": "운영 플랫폼 설정",
   "business.module_governance.menu.title": "운영 플랫폼 설정",
   "business.module_governance.title": "운영 플랫폼 설정",
@@ -2178,6 +2181,8 @@ const generatedkoKRFallback = {
   "business.observability.monitoring.backToInstance": "서비스 인스턴스로 돌아가기",
   "business.observability.monitoring.clearInstanceFilter": "전체 대상 표시",
   "business.observability.monitoring.instanceTargetEmpty": "현재 서비스 인스턴스의 호스트에 등록된 모니터링 수집 대상이 아직 없습니다",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "배포 작업 보기",
+  "business.observability.alertCenter.eventDetail.openAudit": "감사 로그 보기",
   "app.workspace.ops": "운영 콘솔",
   "business.opsinit.workbench.title": "운영 워크벤치",
   "business.opsinit.workbench.subtitle": "조치가 필요한 실패 배포와 권한이 있는 운영 진입점을 확인합니다.",
@@ -3666,12 +3671,7 @@ const generatedkoKRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "변경 {{count}}건",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 차이 보기 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "배포 이력 보기",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기",
-  "business.k8s.observability.openMetrics": "메트릭 보기",
-  "business.k8s.observability.openLogs": "로그 보기",
-  "business.k8s.observability.openTraces": "트레이스 보기",
-  "business.observability.alertCenter.eventDetail.openDeployTasks": "배포 작업 보기",
-  "business.observability.alertCenter.eventDetail.openAudit": "감사 로그 보기"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "네임스페이스 워크로드 열기"
 };
 
 export default generatedkoKRFallback;

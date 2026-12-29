@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-v02610-foundation-consume",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": { "tool": "other", "adapter": "windows" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "e5e7b0ca",
+    "baseVersion": "pantheon-base-v0.26.10",
+    "baseCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58",
+    "productVersion": "0.26.10"
+  },
+  "commands": [
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.10",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK locked GitHub duanxldragon/pantheon-base@pantheon-base-v0.26.10 (ffda334d1a9283b2b2f3c3342f2a0531b893cd58); updated foundation-release.lock.json."
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK rebuilt clean Ops tree; Base commit ffda334d; 6698 declared/generated Ops files."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK business overlay contract (62 declared paths, rebuilt tree)."
+    },
+    {
+      "command": "node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK shared drift check: 965 shared files compared, 955 identical, 10 allowlisted drift, 618 business-overlay skipped, 52 derived migrations verified."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Root Ops tree overlay and shared-drift checks passed against locked v0.26.10 snapshot; OperationLogList override is supplied by Base so illegal drift is 0."
+    },
+    {
+      "command": "node scripts/check-shared-design-contract.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ops shared design contract check passed (843 files scanned, 243 business files, lock pantheon-base-v0.26.10)."
+    },
+    {
+      "command": "node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Inheritance contract check (strict): 0 findings."
+    },
+    {
+      "command": "node --test tests/scripts/business-overlay/*.test.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business overlay rebuild/check contract tests: 61 passed, 0 failed."
+    },
+    {
+      "command": "cd frontend && node node_modules/typescript/bin/tsc -b",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontend type-check passed on 2026-12-29."
+    }
+  ],
+  "knownGaps": [
+    "No independent reviewer available in this session; review gap recorded in review.md.",
+    "Ops changes are applied in the working tree; commit/PR follow-up is not requested in this session."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-v02610-foundation-consume/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-v02610-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/review.md",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-v02610-foundation-consume/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  }
+}

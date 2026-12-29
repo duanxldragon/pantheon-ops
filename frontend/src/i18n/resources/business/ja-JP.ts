@@ -1980,6 +1980,9 @@ const generatedjaJPFallback = {
   "business.k8s.workload.status.degraded": "劣化",
   "business.k8s.workload.status.not_ready": "未準備",
   "business.k8s.workload.status.failed": "失敗",
+  "business.k8s.observability.openMetrics": "メトリクスを表示",
+  "business.k8s.observability.openLogs": "ログを表示",
+  "business.k8s.observability.openTraces": "トレースを表示",
   "operations.module_governance.menu": "運用プラットフォーム設定",
   "business.module_governance.menu.title": "運用プラットフォーム設定",
   "business.module_governance.title": "運用プラットフォーム設定",
@@ -2178,6 +2181,8 @@ const generatedjaJPFallback = {
   "business.observability.monitoring.backToInstance": "サービスインスタンスへ戻る",
   "business.observability.monitoring.clearInstanceFilter": "すべてのターゲットを表示",
   "business.observability.monitoring.instanceTargetEmpty": "このサービスインスタンスのホストには監視収集ターゲットがまだ登録されていません",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "デプロイタスクを表示",
+  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示",
   "app.workspace.ops": "運用コンソール",
   "business.opsinit.workbench.title": "運用ワークベンチ",
   "business.opsinit.workbench.subtitle": "対応が必要な失敗デプロイと、許可された運用入口を確認します。",
@@ -3666,12 +3671,7 @@ const generatedjaJPFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "差分 {{count}} 件",
   "business.cicd.argocd.feedback.viewDiff": "Manifest 差分を確認 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "リリース履歴を表示",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ",
-  "business.k8s.observability.openMetrics": "メトリクスを表示",
-  "business.k8s.observability.openLogs": "ログを表示",
-  "business.k8s.observability.openTraces": "トレースを表示",
-  "business.observability.alertCenter.eventDetail.openDeployTasks": "デプロイタスクを表示",
-  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "対象 Namespace のワークロードへ"
 };
 
 export default generatedjaJPFallback;

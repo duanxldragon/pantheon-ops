@@ -1,19 +1,19 @@
 # Pantheon Ops RC1 统一运维排障手册
 
-- 适用范围：Pantheon Ops（`business/*` 业务域 + 锁定 Foundation Release `pantheon-base-v0.26.8`）RC1 试点。
+- 适用范围：Pantheon Ops（`business/*` 业务域 + 锁定 Foundation Release `pantheon-base-v0.26.10`）RC1 试点。
 - 目标：把模块状态、任务/部署失败、远程连接、监控无数据、集群/ArgoCD 异常等排障路径集中成册；基础运行排障仍见 [RUNBOOK.md](./RUNBOOK.md) 与 [DATABASE_TUNING.md](./DATABASE_TUNING.md)。
 - 凭据红线：排障时严禁在终端输出、日志、截图或证据文件打印密码、Token、私钥、DSN 明文；凭据统一来自被忽略的 `.env.local`/环境变量。
 
 ## 0. 通用前置诊断
 
-| 检查 | 入口 / 命令 | 预期 |
-| --- | --- | --- |
-| 进程健康 | `GET /healthz`、`GET /readyz`、`GET /api/v1/health` | 200；生产 Redis 缺失应启动失败（fail-fast） |
-| 运行指标 | `GET /metrics`（`PANTHEON_METRICS_BEARER_TOKEN` 鉴权） | 进程/HTTP/任务/主机状态指标 |
-| 模块治理 | `GET /api/v1/business/module-governance/modules`、`GET .../diagnostics`、`GET .../integrations` | desired vs runtime state、依赖与集成开关 |
-| 操作审计 | `GET /api/v1/system/logs/operation`（按时间/操作人/URL 过滤） | 仅元数据，无敏感体 |
-| 数据库迁移状态 | `SELECT version,dirty FROM schema_migrations;` | 单行、`dirty=false`；最新版本与候选一致 |
-| 版本一致性 | `VERSION`、`foundation-release.lock.json`、镜像 tag | 三者一致；当前基线 `pantheon-base-v0.26.8` |
+| 检查           | 入口 / 命令                                                                                     | 预期                                        |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 进程健康       | `GET /healthz`、`GET /readyz`、`GET /api/v1/health`                                             | 200；生产 Redis 缺失应启动失败（fail-fast） |
+| 运行指标       | `GET /metrics`（`PANTHEON_METRICS_BEARER_TOKEN` 鉴权）                                          | 进程/HTTP/任务/主机状态指标                 |
+| 模块治理       | `GET /api/v1/business/module-governance/modules`、`GET .../diagnostics`、`GET .../integrations` | desired vs runtime state、依赖与集成开关    |
+| 操作审计       | `GET /api/v1/system/logs/operation`（按时间/操作人/URL 过滤）                                   | 仅元数据，无敏感体                          |
+| 数据库迁移状态 | `SELECT version,dirty FROM schema_migrations;`                                                  | 单行、`dirty=false`；最新版本与候选一致     |
+| 版本一致性     | `VERSION`、`foundation-release.lock.json`、镜像 tag                                             | 三者一致；当前基线 `pantheon-base-v0.26.10` |
 
 排障记录统一写入 `.harness/evidence/<task-id>/`，写清时间、候选 commit、请求 ID、错误 key、脱敏后的响应。
 
@@ -34,15 +34,15 @@
 1. 入口：任务详情页 `/business/deploy/task/:id` 或 `GET /business/deploy/tasks/:id`（`hosts[].status`、`traceSteps`、`stepHistory`）；事件流 `GET /tasks/:id/events`、历史 `GET /tasks/:id/events/history`；日志 `GET /tasks/:id/logs`。
 2. 常见错误 key 与处置：
 
-| 错误 key | 含义 | 处置 |
-| --- | --- | --- |
-| `business.deploy.preview.conflict` | 预览后目标/主机/凭据/请求参数发生变化 | 重新预览并确认新 `intentVersion` 后启动 |
-| `business.deploy.task.alreadyRunning` | 任务已在运行 | 查看任务状态；重复点击应被拒绝 |
+| 错误 key                                                       | 含义                                                                                                                                                                  | 处置                                                                                                               |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `business.deploy.preview.conflict`                             | 预览后目标/主机/凭据/请求参数发生变化                                                                                                                                 | 重新预览并确认新 `intentVersion` 后启动                                                                            |
+| `business.deploy.task.alreadyRunning`                          | 任务已在运行                                                                                                                                                          | 查看任务状态；重复点击应被拒绝                                                                                     |
 | `common.idempotency_conflict` / `X-Idempotency-Replayed: true` | 同 `X-Idempotency-Key` 重复请求：成功响应已缓存时回放原响应（同租户/用户/方法/路径/query，不重复执行 handler）；首个请求仍在执行中或成功响应 >2MiB 时保留锁并返回 409 | 查看任务状态避免重复操作；失败请求的锁自动释放可重试；缓存响应保留 24h，期间 data-scope 变化不重新评估（受控限制） |
-| `business.deploy.task.commandVersionRequired` / 409 stale | 控制操作 `stateVersion` 过期 | 重新加载任务详情后再操作 |
-| `business.deploy.task.rollbackNotSupported` / `rollbackFailed` | 回滚仅支持单包且存在逆操作（uninstall）的快照 | 不支持时不要手工构造反向命令；按前向修复/重新部署处理 |
-| `business.service.state_invalid` | 任务动作与实例状态机不兼容 | 检查实例 `desiredState/observedState`；2026-12-28 起 stopped 状态允许 uninstall/rollback |
-| `business.service.state_stale` | 实例状态并发变更（lifecycleVersion 过期） | 刷新实例后重试 |
+| `business.deploy.task.commandVersionRequired` / 409 stale      | 控制操作 `stateVersion` 过期                                                                                                                                          | 重新加载任务详情后再操作                                                                                           |
+| `business.deploy.task.rollbackNotSupported` / `rollbackFailed` | 回滚仅支持单包且存在逆操作（uninstall）的快照                                                                                                                         | 不支持时不要手工构造反向命令；按前向修复/重新部署处理                                                              |
+| `business.service.state_invalid`                               | 任务动作与实例状态机不兼容                                                                                                                                            | 检查实例 `desiredState/observedState`；2026-12-28 起 stopped 状态允许 uninstall/rollback                           |
+| `business.service.state_stale`                                 | 实例状态并发变更（lifecycleVersion 过期）                                                                                                                             | 刷新实例后重试                                                                                                     |
 
 3. 部分失败：任务状态 `failed` 但 `successCount` 与逐主机结果保留；查看失败主机 `errorMessage` 与日志，使用“重试”只重置失败/跳过主机（成功主机保持不变）。
 4. 取消/暂停：`POST /tasks/:id/cancel|pause|resume` 需携带最新 `stateVersion`；手动执行器取消直接 `canceled`（主机 `skipped`），SSH 执行器先 `cancel_requested` 再收敛。

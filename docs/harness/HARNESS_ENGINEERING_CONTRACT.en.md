@@ -116,7 +116,7 @@ Likewise, old workarounds must not accumulate forever. After major model or tool
 
 ### 4.7 Default Execution Guardrails
 
-Unless work is explicitly trivial, execution should apply `pantheon-harness/architecture/EXECUTION_GUARDRAILS.md` by default:
+Unless work is explicitly trivial, execution should apply `pantheon-harness/patterns/execution-guardrails.md` by default:
 
 - think before coding: separate confirmed facts, working assumptions, and open questions
 - simplicity first: record the smallest viable approach and its upgrade trigger in task packet `## Minimum Viable Approach`
@@ -285,4 +285,3 @@ Harness maturity progresses in three stages:
 1. protocol layer: establish `docs/harness/*` and `.agents/*` so the workflow is tool-agnostic
 2. evidence layer: establish task packet, evidence schema, and evidence directory conventions
 3. gate layer: push architecture boundaries, permission, i18n, audit, drift, and document frontmatter governance down into scripts and CI
-

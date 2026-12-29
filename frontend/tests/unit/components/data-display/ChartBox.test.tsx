@@ -27,6 +27,25 @@ describe('ChartBox', () => {
     expect(screen.getByText('No metrics')).toBeTruthy();
   });
 
+  it('renders error state with recovery action instead of an empty canvas', () => {
+    const onRetry = vi.fn();
+    render(<ChartBox option={{ series: [] }} error="Metrics query failed" onRetry={onRetry} />);
+    expect(screen.getByText('Metrics query failed')).toBeTruthy();
+    const retry = screen.getByRole('button', { name: /common.retry|重试/i });
+    retry.click();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('figure')).toBeNull();
+  });
+
+  it('omits the retry button for controlled error without onRetry and lets loading take precedence', () => {
+    const { rerender, container } = render(<ChartBox option={{ series: [] }} error />);
+    expect(container.querySelector('.page-error, .page-result')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    rerender(<ChartBox option={{ series: [] }} error loading />);
+    expect(container.querySelector('.page-loading')).not.toBeNull();
+    expect(screen.queryByText(/loadFailed|common.loadFailed/i)).toBeNull();
+  });
+
   it('renders accessible chart figure with summary', () => {
     const { container } = render(
       <ChartBox
