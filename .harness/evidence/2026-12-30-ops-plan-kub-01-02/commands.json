@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-01-02",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/kub-01-02-seed-override-migration",
+    "baseCommit": "5243a3778a6cf5053d478d3ea9034b0c18e07155",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-kub-01-02/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "go test -race -p 1 -run \"TestSeedI18nPreservesCustomerOverridesAndIsIdempotent|TestOfficialKubernetes\" ./modules/business/k8s",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local (dedicated temp DB and GOFLAGS=-p=1)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "12/12 steps passed"
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:scripts",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/kub0102-ui-evidence.mjs (two real backend restarts, rollback SQL execution, remote i18n pack browser, restricted 403)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "ui-evidence.json ok=true"
+    }
+  ]
+}

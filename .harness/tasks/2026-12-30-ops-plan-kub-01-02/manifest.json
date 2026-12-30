@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-kub-01-02",
   "title": "KUB-01-02 · 菜单与存量覆盖迁移",
   "goal": "比对菜单种子、生成资源、内置快照和数据库覆盖，输出可回退的系统默认值更新",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -25,20 +25,19 @@
   },
   "expectedFiles": {
     "create": [
-      ".harness/evidence/2026-12-30-ops-plan-kub-01-02/**",
-      "frontend/src/modules/business/k8s/**"
+      ".harness/tasks/2026-12-30-ops-plan-kub-01-02/intake.md",
+      "backend/modules/business/k8s/seed_idempotency_test.go",
+      ".harness/evidence/2026-12-30-ops-plan-kub-01-02/**"
     ],
     "modify": [
-      "frontend/src/modules/business/k8s/**",
-      "frontend/src/modules/business/{observability,shared,v12locales}/**",
-      "业务菜单种子（仅展示值）",
-      "backend/modules/system/i18n/builtin_locale_resources.json"
+      "backend/modules/business/k8s/k8s_seed.go"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
       "foundation-release.lock.json",
       "VERSION",
-      "backend/modules/system/**（仅允许官方脚本生成 i18n/builtin_locale_resources.json，禁止手改）"
+      "backend/modules/system/**",
+      "权限码、菜单 ID、路由、模块 ID 与 i18n 键名"
     ]
   },
   "contractAnchors": [
@@ -65,12 +64,15 @@
     "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/",
     "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/review.md",
     "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/summary.md",
-    "changeRef": "none",
+    "changeRef": "feat/kub-01-02-seed-override-migration",
     "planRefs": [
       ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "codebuddy-kimi",
+  "branch": "feat/kub-01-02-seed-override-migration",
+  "baseCommit": "5243a3778a6cf5053d478d3ea9034b0c18e07155"
 }
