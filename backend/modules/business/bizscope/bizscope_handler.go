@@ -257,7 +257,7 @@ func bizScopeErrorCode(err error) int {
 		return common.CodeForbidden
 	case bizScopeNotFoundKey, envNotFoundKey:
 		return common.CodeNotFound
-	case bizScopeCodeExistsKey, bizScopeInUseKey, envCodeExistsKey:
+	case bizScopeCodeExistsKey, bizScopeInUseKey, envCodeExistsKey, envAmbiguousKey:
 		return http.StatusConflict
 	default:
 		return common.CodeError
@@ -268,7 +268,7 @@ func resolveBizScopeErrorKey(err error) string {
 	switch message := common.ErrMessage(err); message {
 	case bizScopeCodeExistsKey, bizScopeInUseKey, bizScopeNotFoundKey, msgParamInvalid,
 		"permission.denied",
-		envCodeExistsKey, envNotFoundKey, envStatusInvalid, envCodeInvalid, envNameRequired, envStatusRequired, envTypeInvalid, envTypeRequired:
+		envCodeExistsKey, envNotFoundKey, envAmbiguousKey, envStatusInvalid, envCodeInvalid, envNameRequired, envStatusRequired, envTypeInvalid, envTypeRequired:
 		return message
 	default:
 		return "request.failed"

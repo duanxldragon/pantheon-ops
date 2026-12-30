@@ -98,6 +98,7 @@ const generatedfrFRFallback = {
   "business.bizscope.hero.prodPage": "Production (page)",
   "business.bizscope.field.createdAt": "Créé le",
   "business.bizscope.availableHostsSearchPlaceholder": "Rechercher un nom d'hôte ou une IP non associés",
+  "business.bizscope.environment.ambiguous": "Le code d’environnement correspond à plusieurs environnements actifs ; précisez un environmentId",
   "operations.menu": "Exploitation",
   "operations.cmdb.menu": "CMDB",
   "operations.cmdb.host.menu": "Gestion des hôtes",

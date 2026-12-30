@@ -1,0 +1,122 @@
+{
+  "startedAt": "2026-12-30T15:40:14.336Z",
+  "checks": [
+    {
+      "name": "selection.listOnlyActiveWithEnvId",
+      "ok": true
+    },
+    {
+      "name": "selection.resolveActiveById",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectInactiveEnv404",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectCrossScopeMismatch404",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectInactiveParentScope",
+      "ok": true
+    },
+    {
+      "name": "crud.getEnvironmentStillReadsInactiveForAdmin",
+      "ok": true
+    },
+    {
+      "name": "rbac.guestForbiddenOnSelection",
+      "ok": true
+    },
+    {
+      "name": "rbac.envViewPermissionAllowsSelection",
+      "ok": true
+    },
+    {
+      "name": "noSecretOrCrossTenantLeakInErrors",
+      "ok": true
+    },
+    {
+      "name": "ui.bizscope-env-zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.bizscope-env-zh-dark-390",
+      "ok": true
+    }
+  ],
+  "apiCases": [
+    {
+      "name": "selection.resolveActiveById",
+      "http": 200,
+      "code": 200,
+      "bizMessage": "success",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectInactiveEnv404",
+      "http": 200,
+      "code": 404,
+      "bizMessage": "business.bizscope.environment.notFound",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectCrossScopeMismatch404",
+      "http": 200,
+      "code": 404,
+      "bizMessage": "business.bizscope.environment.notFound",
+      "ok": true
+    },
+    {
+      "name": "selection.rejectInactiveParentScope",
+      "http": 200,
+      "code": 404,
+      "bizMessage": "business.bizscope.notFound",
+      "ok": true
+    },
+    {
+      "name": "crud.getEnvironmentStillReadsInactiveForAdmin",
+      "http": 200,
+      "code": 200,
+      "bizMessage": "success",
+      "ok": true
+    },
+    {
+      "name": "rbac.guestForbiddenOnSelection",
+      "http": 200,
+      "code": 403,
+      "bizMessage": "permission.denied",
+      "ok": true
+    },
+    {
+      "name": "rbac.envViewPermissionAllowsSelection",
+      "http": 200,
+      "code": 200,
+      "bizMessage": "success",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-002-01/screenshots/bizscope-env-zh-light-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "overflow": 0,
+      "textLen": 216,
+      "hasRawKey": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-002-01/screenshots/bizscope-env-zh-dark-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "dark",
+      "overflow": 0,
+      "textLen": 159,
+      "hasRawKey": false
+    }
+  ],
+  "finishedAt": "2026-12-30T15:41:21.788Z",
+  "ok": true
+}

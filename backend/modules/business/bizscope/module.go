@@ -331,6 +331,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: envCodeExistsKey, Value: "Environment code already exists"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: envNotFoundKey, Value: "环境不存在"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: envNotFoundKey, Value: "Environment does not exist"},
+	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: envAmbiguousKey, Value: "环境编码匹配到多个启用环境，请使用明确的 environmentId"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: envAmbiguousKey, Value: "Environment code matches multiple active environments; specify a concrete environmentId"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: envStatusInvalid, Value: "状态必须是 active/inactive 之一"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: envStatusInvalid, Value: "Status must be one of active/inactive"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: envCodeInvalid, Value: "环境编码不能为空"},
@@ -413,6 +415,7 @@ func InitBizScopeModule(r *gin.RouterGroup, db *gorm.DB, dependencies ...Service
 				// under a scope id so the environment catalog belongs to one scope.
 				protected.GET("/:id/environments", handler.ListEnvironments)
 				protected.GET("/:id/environments/options", handler.EnvironmentOptions)
+				protected.GET("/:id/environments/selection", handler.SelectActiveEnvironments)
 				protected.GET("/:id/environments/:envId", handler.GetEnvironment)
 				protected.POST("/:id/environments", handler.CreateEnvironment)
 				protected.PUT("/:id/environments/:envId", handler.UpdateEnvironment)

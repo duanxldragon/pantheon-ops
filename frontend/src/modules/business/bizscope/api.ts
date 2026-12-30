@@ -240,6 +240,26 @@ export function getEnvironmentOptions(scopeId: number, activeOnly = false) {
   });
 }
 
+export interface EnvironmentSelectionItem {
+  environmentId: number;
+  businessScopeId: number;
+  code: string;
+  name: string;
+  envType: string;
+  status: string;
+}
+
+export function getEnvironmentSelection(
+  scopeId: number,
+  params?: { environmentId?: number; code?: string },
+) {
+  return apiRequest<EnvironmentSelectionItem[]>({
+    url: `/business/bizscope/${scopeId}/environments/selection`,
+    method: 'get',
+    params,
+  });
+}
+
 export function createEnvironment(scopeId: number, data: EnvironmentPayload) {
   return apiRequest<EnvironmentRow>({
     url: `/business/bizscope/${scopeId}/environments`,

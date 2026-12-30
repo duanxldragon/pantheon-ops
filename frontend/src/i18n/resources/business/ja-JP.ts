@@ -98,6 +98,7 @@ const generatedjaJPFallback = {
   "business.bizscope.hero.prodPage": "このページの本番数",
   "business.bizscope.field.createdAt": "作成日時",
   "business.bizscope.availableHostsSearchPlaceholder": "未紐付けホスト名または IP で検索",
+  "business.bizscope.environment.ambiguous": "環境コードが複数のアクティブな環境に一致します。明示的な environmentId を指定してください",
   "operations.menu": "運用プラットフォーム",
   "operations.cmdb.menu": "CMDB",
   "operations.cmdb.host.menu": "ホスト管理",

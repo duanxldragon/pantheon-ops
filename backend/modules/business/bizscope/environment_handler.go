@@ -139,3 +139,24 @@ func (h *Handler) GetEnvironment(c *gin.Context) {
 	}
 	common.Success(c, item)
 }
+
+// SelectActiveEnvironments returns authorized active environment options keyed
+// by stable environmentId. Passing environmentId resolves one exact target and
+// refuses inactive or cross-project mismatched IDs.
+func (h *Handler) SelectActiveEnvironments(c *gin.Context) {
+	scopeID, ok := parseScopeID(c)
+	if !ok {
+		return
+	}
+	var query EnvironmentSelectionQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	items, err := h.svc(c).SelectEnvironments(c.Request.Context(), scopeID, query.EnvironmentID, query.Code, common.GetDataScope(c))
+	if err != nil {
+		failBizScopeError(c, err)
+		return
+	}
+	common.Success(c, items)
+}

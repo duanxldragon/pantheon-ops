@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-002-01",
   "title": "002-01 · 项目环境授权读取",
   "goal": "按租户、项目与环境 ID 提供带数据范围的 Reader 和选择接口",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -23,19 +23,30 @@
   },
   "expectedFiles": {
     "create": [
-      ".harness/evidence/2026-12-30-ops-plan-002-01/**",
-      "backend/modules/business/bizscope/*_test.go"
+      ".harness/tasks/2026-12-30-ops-plan-002-01/intake.md",
+      "backend/modules/business/bizscope/environment_reader.go",
+      "backend/modules/business/bizscope/environment_reader_test.go",
+      "frontend/tests/unit/business/bizscope/environment-selection-api.test.ts",
+      ".harness/evidence/2026-12-30-ops-plan-002-01/**"
     ],
     "modify": [
-      "backend/modules/business/bizscope/**",
-      "frontend/src/modules/business/bizscope/**",
-      "business-overlay.json"
+      "backend/modules/business/capability/capability.go",
+      "backend/modules/business/bizscope/bizscope_handler.go",
+      "backend/modules/business/bizscope/environment_dto.go",
+      "backend/modules/business/bizscope/environment_handler.go",
+      "backend/modules/business/bizscope/permission_routes.go",
+      "backend/modules/business/bizscope/module.go",
+      "frontend/src/modules/business/bizscope/api.ts",
+      "frontend/src/modules/business/bizscope/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts（由模块 JSON 确定性生成）",
+      "backend/modules/system/i18n/builtin_locale_resources.json（官方导出脚本生成）"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
       "foundation-release.lock.json",
       "VERSION",
-      "backend/modules/system/**"
+      "backend/modules/system/**（除官方脚本生成的 i18n/builtin_locale_resources.json 外）",
+      "既有 GetEnvironment / EnvironmentOptions 的 CRUD 行为与现有路由参数语义"
     ]
   },
   "contractAnchors": [
@@ -60,12 +71,15 @@
     "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-002-01/",
     "reviewFile": ".harness/evidence/2026-12-30-ops-plan-002-01/review.md",
     "summaryFile": ".harness/evidence/2026-12-30-ops-plan-002-01/summary.md",
-    "changeRef": "none",
+    "changeRef": "feat/plan-002-01-env-reader",
     "planRefs": [
       ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "codebuddy-kimi",
+  "branch": "feat/plan-002-01-env-reader",
+  "baseCommit": "cd26f9257bd1cbec53c35ef65f76b87a46c47f7c"
 }

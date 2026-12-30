@@ -98,6 +98,7 @@ const generatedenUSFallback = {
   "business.bizscope.hero.prodPage": "Production (Page)",
   "business.bizscope.field.createdAt": "Created At",
   "business.bizscope.availableHostsSearchPlaceholder": "Search unbound hostname or IP",
+  "business.bizscope.environment.ambiguous": "Environment code matches multiple active environments; specify a concrete environmentId",
   "operations.menu": "Operations",
   "operations.cmdb.menu": "CMDB",
   "operations.cmdb.host.menu": "Host Management",
