@@ -93,11 +93,10 @@
   "business.ops.commandPalette.navArgoCD": "ArgoCD GitOps 앱",
   "business.ops.commandPalette.navFiledist": "파일 배포 및 스토리지",
   "business.ops.commandPalette.kindHost": "호스트",
-  "business.ops.commandPalette.kindCluster": "K8s 클러스터",
+  "business.ops.commandPalette.kindCluster": "Kubernetes 클러스터",
   "business.ops.commandPalette.kindService": "서비스",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD 앱",
-  "business.ops.commandPalette.kindAlertRule": "알림 규칙"
-,
+  "business.ops.commandPalette.kindAlertRule": "알림 규칙",
   "common.copied": "복사되었습니다",
   "common.deleteFailed": "삭제에 실패했습니다",
   "common.description": "설명",

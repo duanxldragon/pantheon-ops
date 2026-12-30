@@ -1,0 +1,710 @@
+{
+  "taskId": "2026-12-30-ops-plan-kub-01-01",
+  "rule": "Product/menu/form/notification/help/report display values use full name Kubernetes; keys, routes, permission codes, table names, module IDs and symbols unchanged.",
+  "counts": {
+    "jsonChangedValueCount": 81,
+    "distinctJsonKeys": 18,
+    "distinctJsonKeysList": [
+      "business.cicd.argocd.detail.openK8sWorkload",
+      "business.commandPalette.entity.cluster",
+      "business.commandPalette.subtitle.workloads",
+      "business.k8s.install.field.version",
+      "business.k8s.oidc.permission.update",
+      "business.k8s.oidc.permission.view",
+      "business.k8s.rbac.createGrantTitle",
+      "business.k8s.rbac.permission.approve",
+      "business.k8s.rbac.permission.create",
+      "business.k8s.rbac.permission.reconcile",
+      "business.k8s.rbac.permission.revoke",
+      "business.k8s.rbac.permission.update",
+      "business.k8s.rbac.permission.view",
+      "business.k8s.rbac.revokeConfirm",
+      "business.k8s.rbac.tab.grants",
+      "business.observability.alertCenter.eventDetail.openK8s",
+      "business.ops.commandPalette.kindCluster",
+      "operations.k8s.cluster.menu"
+    ],
+    "seedChangedValueCount": 20,
+    "tplDisplayNamesChanged": 4,
+    "consoleDisplayNamesChanged": 4,
+    "syncLastErrorChanged": 1
+  },
+  "jsonChanges": [
+    {
+      "file": "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.install.field.version",
+      "before": "K8s 版本",
+      "after": "Kubernetes 版本"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.tab.grants",
+      "before": "用户 K8s 授权",
+      "after": "用户 Kubernetes 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.createGrantTitle",
+      "before": "创建用户 K8s RBAC 授权",
+      "after": "创建用户 Kubernetes RBAC 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.revokeConfirm",
+      "before": "确认撤销该 K8s RBAC 授权？",
+      "after": "确认撤销该 Kubernetes RBAC 授权？"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.install.field.version",
+      "before": "K8s Version",
+      "after": "Kubernetes Version"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.createGrantTitle",
+      "before": "Create K8s RBAC Grant",
+      "after": "Create Kubernetes RBAC Grant"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.revokeConfirm",
+      "before": "Revoke this K8s RBAC grant?",
+      "after": "Revoke this Kubernetes RBAC grant?"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.createGrantTitle",
+      "before": "ユーザー K8s RBAC 権限を作成",
+      "after": "ユーザー Kubernetes RBAC 権限を作成"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.revokeConfirm",
+      "before": "この K8s RBAC 権限を取り消しますか？",
+      "after": "この Kubernetes RBAC 権限を取り消しますか？"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.install.field.version",
+      "before": "K8s 버전",
+      "after": "Kubernetes 버전"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.tab.grants",
+      "before": "사용자 K8s 권한 부여",
+      "after": "사용자 Kubernetes 권한 부여"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.createGrantTitle",
+      "before": "사용자 K8s RBAC 권한 생성",
+      "after": "사용자 Kubernetes RBAC 권한 생성"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.revokeConfirm",
+      "before": "이 K8s RBAC 권한을 회수하시겠습니까?",
+      "after": "이 Kubernetes RBAC 권한을 회수하시겠습니까?"
+    },
+    {
+      "file": "frontend/src/modules/business/k8s/locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.install.field.version",
+      "before": "Version K8s",
+      "after": "Version Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/observability/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.observability.alertCenter.eventDetail.openK8s",
+      "before": "查看 K8s 工作负载",
+      "after": "查看 Kubernetes 工作负载"
+    },
+    {
+      "file": "frontend/src/modules/business/observability/locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.observability.alertCenter.eventDetail.openK8s",
+      "before": "Open K8s Workload",
+      "after": "Open Kubernetes Workload"
+    },
+    {
+      "file": "frontend/src/modules/business/observability/locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.observability.alertCenter.eventDetail.openK8s",
+      "before": "K8s ワークロードを表示",
+      "after": "Kubernetes ワークロードを表示"
+    },
+    {
+      "file": "frontend/src/modules/business/observability/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.observability.alertCenter.eventDetail.openK8s",
+      "before": "K8s 워크로드 보기",
+      "after": "Kubernetes 워크로드 보기"
+    },
+    {
+      "file": "frontend/src/modules/business/observability/locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.observability.alertCenter.eventDetail.openK8s",
+      "before": "Ouvrir la charge de travail K8s",
+      "after": "Ouvrir la charge de travail Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/shared/locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.ops.commandPalette.kindCluster",
+      "before": "K8s 集群",
+      "after": "Kubernetes 集群"
+    },
+    {
+      "file": "frontend/src/modules/business/shared/locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.ops.commandPalette.kindCluster",
+      "before": "K8s Cluster",
+      "after": "Kubernetes Cluster"
+    },
+    {
+      "file": "frontend/src/modules/business/shared/locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.ops.commandPalette.kindCluster",
+      "before": "K8s クラスタ",
+      "after": "Kubernetes クラスタ"
+    },
+    {
+      "file": "frontend/src/modules/business/shared/locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.ops.commandPalette.kindCluster",
+      "before": "K8s 클러스터",
+      "after": "Kubernetes 클러스터"
+    },
+    {
+      "file": "frontend/src/modules/business/shared/locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.ops.commandPalette.kindCluster",
+      "before": "Cluster K8s",
+      "after": "Cluster Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "operations.k8s.cluster.menu",
+      "before": "K8s 集群",
+      "after": "Kubernetes 集群"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.cicd.argocd.detail.openK8sWorkload",
+      "before": "跳转 K8s 工作负载",
+      "after": "跳转 Kubernetes 工作负载"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.commandPalette.entity.cluster",
+      "before": "K8s 集群",
+      "after": "Kubernetes 集群"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.commandPalette.subtitle.workloads",
+      "before": "K8s 工作负载、YAML 与日志",
+      "after": "Kubernetes 工作负载、YAML 与日志"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.view",
+      "before": "查看 K8s RBAC 授权",
+      "after": "查看 Kubernetes RBAC 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.create",
+      "before": "创建 K8s RBAC 授权",
+      "after": "创建 Kubernetes RBAC 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.update",
+      "before": "管理 K8s RBAC 授权与租户上限",
+      "after": "管理 Kubernetes RBAC 授权与租户上限"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.approve",
+      "before": "审批 K8s RBAC 授权",
+      "after": "审批 Kubernetes RBAC 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.revoke",
+      "before": "撤销 K8s RBAC 授权",
+      "after": "撤销 Kubernetes RBAC 授权"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.rbac.permission.reconcile",
+      "before": "触发 K8s RBAC 同步对账",
+      "after": "触发 Kubernetes RBAC 同步对账"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.oidc.permission.view",
+      "before": "查看与探测 K8s OIDC 配置",
+      "after": "查看与探测 Kubernetes OIDC 配置"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/zh-CN.json",
+      "locale": "zh-CN",
+      "key": "business.k8s.oidc.permission.update",
+      "before": "管理 K8s OIDC 联邦配置",
+      "after": "管理 Kubernetes OIDC 联邦配置"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "operations.k8s.cluster.menu",
+      "before": "K8s Clusters",
+      "after": "Kubernetes Clusters"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.cicd.argocd.detail.openK8sWorkload",
+      "before": "Open K8s Workload",
+      "after": "Open Kubernetes Workload"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.commandPalette.entity.cluster",
+      "before": "K8s Cluster",
+      "after": "Kubernetes Cluster"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.commandPalette.subtitle.workloads",
+      "before": "K8s workloads, YAML and live logs",
+      "after": "Kubernetes workloads, YAML and live logs"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.view",
+      "before": "View K8s RBAC Grants",
+      "after": "View Kubernetes RBAC Grants"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.create",
+      "before": "Create K8s RBAC Grants",
+      "after": "Create Kubernetes RBAC Grants"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.update",
+      "before": "Manage K8s RBAC Grants & Ceilings",
+      "after": "Manage Kubernetes RBAC Grants & Ceilings"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.approve",
+      "before": "Approve K8s RBAC Grants",
+      "after": "Approve Kubernetes RBAC Grants"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.revoke",
+      "before": "Revoke K8s RBAC Grants",
+      "after": "Revoke Kubernetes RBAC Grants"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.rbac.permission.reconcile",
+      "before": "Reconcile K8s RBAC",
+      "after": "Reconcile Kubernetes RBAC"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.oidc.permission.view",
+      "before": "View & Probe K8s OIDC",
+      "after": "View & Probe Kubernetes OIDC"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/en-US.json",
+      "locale": "en-US",
+      "key": "business.k8s.oidc.permission.update",
+      "before": "Manage K8s OIDC Federation",
+      "after": "Manage Kubernetes OIDC Federation"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.cicd.argocd.detail.openK8sWorkload",
+      "before": "Open K8s Workload",
+      "after": "Open Kubernetes Workload"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.commandPalette.entity.cluster",
+      "before": "K8s クラスタ",
+      "after": "Kubernetes クラスタ"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.commandPalette.subtitle.workloads",
+      "before": "K8s ワークロード、YAML、リアルタイムログ",
+      "after": "Kubernetes ワークロード、YAML、リアルタイムログ"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.view",
+      "before": "K8s RBAC 権限を表示",
+      "after": "Kubernetes RBAC 権限を表示"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.create",
+      "before": "K8s RBAC 権限を作成",
+      "after": "Kubernetes RBAC 権限を作成"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.update",
+      "before": "K8s RBAC 権限とテナント上限を管理",
+      "after": "Kubernetes RBAC 権限とテナント上限を管理"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.approve",
+      "before": "K8s RBAC 権限を承認",
+      "after": "Kubernetes RBAC 権限を承認"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.revoke",
+      "before": "K8s RBAC 権限を取り消し",
+      "after": "Kubernetes RBAC 権限を取り消し"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.rbac.permission.reconcile",
+      "before": "K8s RBAC 同期照合を実行",
+      "after": "Kubernetes RBAC 同期照合を実行"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.oidc.permission.view",
+      "before": "K8s OIDC 設定を表示・プローブ",
+      "after": "Kubernetes OIDC 設定を表示・プローブ"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ja-JP.json",
+      "locale": "ja-JP",
+      "key": "business.k8s.oidc.permission.update",
+      "before": "K8s OIDC フェデレーション設定を管理",
+      "after": "Kubernetes OIDC フェデレーション設定を管理"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.cicd.argocd.detail.openK8sWorkload",
+      "before": "Open K8s Workload",
+      "after": "Open Kubernetes Workload"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.commandPalette.entity.cluster",
+      "before": "K8s 클러스터",
+      "after": "Kubernetes 클러스터"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.commandPalette.subtitle.workloads",
+      "before": "K8s 워크로드, YAML 및 실시간 로그",
+      "after": "Kubernetes 워크로드, YAML 및 실시간 로그"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.view",
+      "before": "K8s RBAC 권한 조회",
+      "after": "Kubernetes RBAC 권한 조회"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.create",
+      "before": "K8s RBAC 권한 생성",
+      "after": "Kubernetes RBAC 권한 생성"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.update",
+      "before": "K8s RBAC 권한 및 테넌트 상한 관리",
+      "after": "Kubernetes RBAC 권한 및 테넌트 상한 관리"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.approve",
+      "before": "K8s RBAC 권한 승인",
+      "after": "Kubernetes RBAC 권한 승인"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.revoke",
+      "before": "K8s RBAC 권한 회수",
+      "after": "Kubernetes RBAC 권한 회수"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.rbac.permission.reconcile",
+      "before": "K8s RBAC 동기화 대조 실행",
+      "after": "Kubernetes RBAC 동기화 대조 실행"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.oidc.permission.view",
+      "before": "K8s OIDC 설정 조회 및 점검",
+      "after": "Kubernetes OIDC 설정 조회 및 점검"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/ko-KR.json",
+      "locale": "ko-KR",
+      "key": "business.k8s.oidc.permission.update",
+      "before": "K8s OIDC 연동 설정 관리",
+      "after": "Kubernetes OIDC 연동 설정 관리"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.cicd.argocd.detail.openK8sWorkload",
+      "before": "Open K8s Workload",
+      "after": "Open Kubernetes Workload"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.commandPalette.entity.cluster",
+      "before": "Cluster K8s",
+      "after": "Cluster Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.commandPalette.subtitle.workloads",
+      "before": "Charges de travail K8s, YAML et journaux en direct",
+      "after": "Charges de travail Kubernetes, YAML et journaux en direct"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.view",
+      "before": "Consulter les autorisations RBAC K8s",
+      "after": "Consulter les autorisations RBAC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.create",
+      "before": "Créer des autorisations RBAC K8s",
+      "after": "Créer des autorisations RBAC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.update",
+      "before": "Gérer les autorisations RBAC K8s et les plafonds",
+      "after": "Gérer les autorisations RBAC Kubernetes et les plafonds"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.approve",
+      "before": "Approuver les autorisations RBAC K8s",
+      "after": "Approuver les autorisations RBAC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.revoke",
+      "before": "Révoquer les autorisations RBAC K8s",
+      "after": "Révoquer les autorisations RBAC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.rbac.permission.reconcile",
+      "before": "Réconcilier le RBAC K8s",
+      "after": "Réconcilier le RBAC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.oidc.permission.view",
+      "before": "Consulter et tester l'OIDC K8s",
+      "after": "Consulter et tester l'OIDC Kubernetes"
+    },
+    {
+      "file": "frontend/src/modules/business/v12locales/fr-FR.json",
+      "locale": "fr-FR",
+      "key": "business.k8s.oidc.permission.update",
+      "before": "Gérer la fédération OIDC K8s",
+      "after": "Gérer la fédération OIDC Kubernetes"
+    }
+  ],
+  "seedChanges": [
+    {
+      "keyExpr": "k8sRbacPermViewKey",
+      "before": "查看 K8s RBAC 授权",
+      "after": "查看 Kubernetes RBAC 授权"
+    },
+    {
+      "keyExpr": "k8sRbacPermViewKey",
+      "before": "View K8s RBAC Grants",
+      "after": "View Kubernetes RBAC Grants"
+    },
+    {
+      "keyExpr": "k8sRbacPermCreateKey",
+      "before": "创建 K8s RBAC 授权",
+      "after": "创建 Kubernetes RBAC 授权"
+    },
+    {
+      "keyExpr": "k8sRbacPermCreateKey",
+      "before": "Create K8s RBAC Grants",
+      "after": "Create Kubernetes RBAC Grants"
+    },
+    {
+      "keyExpr": "k8sRbacPermUpdateKey",
+      "before": "管理 K8s RBAC 授权与租户上限",
+      "after": "管理 Kubernetes RBAC 授权与租户上限"
+    },
+    {
+      "keyExpr": "k8sRbacPermUpdateKey",
+      "before": "Manage K8s RBAC Grants & Ceilings",
+      "after": "Manage Kubernetes RBAC Grants & Ceilings"
+    },
+    {
+      "keyExpr": "k8sRbacPermApproveKey",
+      "before": "审批 K8s RBAC 授权",
+      "after": "审批 Kubernetes RBAC 授权"
+    },
+    {
+      "keyExpr": "k8sRbacPermApproveKey",
+      "before": "Approve K8s RBAC Grants",
+      "after": "Approve Kubernetes RBAC Grants"
+    },
+    {
+      "keyExpr": "k8sRbacPermRevokeKey",
+      "before": "撤销 K8s RBAC 授权",
+      "after": "撤销 Kubernetes RBAC 授权"
+    },
+    {
+      "keyExpr": "k8sRbacPermRevokeKey",
+      "before": "Revoke K8s RBAC Grants",
+      "after": "Revoke Kubernetes RBAC Grants"
+    },
+    {
+      "keyExpr": "k8sRbacPermReconcileKey",
+      "before": "触发 K8s RBAC 同步对账",
+      "after": "触发 Kubernetes RBAC 同步对账"
+    },
+    {
+      "keyExpr": "k8sRbacPermReconcileKey",
+      "before": "Reconcile K8s RBAC",
+      "after": "Reconcile Kubernetes RBAC"
+    },
+    {
+      "keyExpr": "k8sOidcPermViewKey",
+      "before": "查看与探测 K8s OIDC 配置",
+      "after": "查看与探测 Kubernetes OIDC 配置"
+    },
+    {
+      "keyExpr": "k8sOidcPermViewKey",
+      "before": "View & Probe K8s OIDC",
+      "after": "View & Probe Kubernetes OIDC"
+    },
+    {
+      "keyExpr": "k8sOidcPermUpdateKey",
+      "before": "管理 K8s OIDC 联邦配置",
+      "after": "管理 Kubernetes OIDC 联邦配置"
+    },
+    {
+      "keyExpr": "k8sOidcPermUpdateKey",
+      "before": "Manage K8s OIDC Federation",
+      "after": "Manage Kubernetes OIDC Federation"
+    },
+    {
+      "keyExpr": "\"business.k8s.cluster.hero.eyebrow\"",
+      "before": "运维平台 / K8s 集群",
+      "after": "运维平台 / Kubernetes 集群"
+    },
+    {
+      "keyExpr": "\"business.k8s.cluster.hero.eyebrow\"",
+      "before": "Operations / K8s Clusters",
+      "after": "Operations / Kubernetes Clusters"
+    },
+    {
+      "keyExpr": "\"k8s.kubeconfig_key_missing\"",
+      "before": "未配置 K8s 加密密钥",
+      "after": "未配置 Kubernetes 加密密钥"
+    },
+    {
+      "keyExpr": "\"k8s.kubeconfig_key_missing\"",
+      "before": "K8s encryption key not configured",
+      "after": "Kubernetes encryption key not configured"
+    }
+  ],
+  "deferredCandidates": [
+    {
+      "file": "backend/modules/business/modulegovernance/catalog.go:95",
+      "value": "应用、服务与服务实例；按实例类型使用 CMDB、K8s 与 BizScope 能力。",
+      "reason": "modulegovernance 模块描述，不在 KUB-01-01 卡片 k8s/表单/权限/告警/命令面板范围内，移交 KUB-02 模块治理核对"
+    }
+  ]
+}

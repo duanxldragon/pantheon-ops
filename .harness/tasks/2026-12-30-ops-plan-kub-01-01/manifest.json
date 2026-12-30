@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-kub-01-01",
   "title": "KUB-01-01 · 正式名称与多语言资源",
   "goal": "统一表单、权限、告警和命令面板的 Kubernetes 展示值，核对五语言与 v12locales 的候选项",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -21,20 +21,50 @@
   },
   "expectedFiles": {
     "create": [
-      ".harness/evidence/2026-12-30-ops-plan-kub-01-01/**",
-      "frontend/src/modules/business/k8s/**"
+      ".harness/tasks/2026-12-30-ops-plan-kub-01-01/intake.md",
+      "frontend/tests/unit/business/k8s/official-name.test.ts",
+      "backend/modules/business/k8s/official_name_test.go",
+      "backend/modules/business/k8s/rbac/official_name_test.go",
+      ".harness/evidence/2026-12-30-ops-plan-kub-01-01/**"
     ],
     "modify": [
-      "frontend/src/modules/business/k8s/**",
-      "frontend/src/modules/business/{observability,shared,v12locales}/**",
-      "业务菜单种子（仅展示值）",
-      "backend/modules/system/i18n/builtin_locale_resources.json"
+      "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "frontend/src/modules/business/k8s/locales/en-US.json",
+      "frontend/src/modules/business/k8s/locales/ja-JP.json",
+      "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "frontend/src/modules/business/k8s/locales/fr-FR.json",
+      "frontend/src/modules/business/observability/locales/zh-CN.json",
+      "frontend/src/modules/business/observability/locales/en-US.json",
+      "frontend/src/modules/business/observability/locales/ja-JP.json",
+      "frontend/src/modules/business/observability/locales/ko-KR.json",
+      "frontend/src/modules/business/observability/locales/fr-FR.json",
+      "frontend/src/modules/business/shared/locales/zh-CN.json",
+      "frontend/src/modules/business/shared/locales/en-US.json",
+      "frontend/src/modules/business/shared/locales/ja-JP.json",
+      "frontend/src/modules/business/shared/locales/ko-KR.json",
+      "frontend/src/modules/business/shared/locales/fr-FR.json",
+      "frontend/src/modules/business/v12locales/zh-CN.json",
+      "frontend/src/modules/business/v12locales/en-US.json",
+      "frontend/src/modules/business/v12locales/ja-JP.json",
+      "frontend/src/modules/business/v12locales/ko-KR.json",
+      "frontend/src/modules/business/v12locales/fr-FR.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "backend/modules/business/k8s/k8s_seed.go",
+      "backend/modules/business/k8s/rbac/templates.go",
+      "backend/modules/business/k8s/rbac/sync_controller.go",
+      "frontend/src/modules/business/k8s/rbac/K8sRbacConsole.tsx",
+      "backend/modules/system/i18n/builtin_locale_resources.json（仅由官方 export-i18n-builtin-snapshot.mjs 生成）",
+      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
       "foundation-release.lock.json",
       "VERSION",
-      "backend/modules/system/**（仅允许官方脚本生成 i18n/builtin_locale_resources.json，禁止手改）"
+      "backend/modules/system/**（除官方脚本生成的 i18n/builtin_locale_resources.json 外）"
     ]
   },
   "contractAnchors": [
@@ -61,12 +91,15 @@
     "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/",
     "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/review.md",
     "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/summary.md",
-    "changeRef": "none",
+    "changeRef": "feat/kub-01-01-k8s-official-name",
     "planRefs": [
       ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "codebuddy-kimi",
+  "branch": "feat/kub-01-01-k8s-official-name",
+  "baseCommit": "9fe32d3a064bd2bc4073af28c2b58e923526dc79"
 }

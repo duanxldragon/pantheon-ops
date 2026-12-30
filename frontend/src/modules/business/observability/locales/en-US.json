@@ -124,7 +124,7 @@
   "business.observability.traces.waterfall.spanId": "Span ID",
   "business.observability.traces.waterfall.parentSpanId": "Parent Span ID",
   "business.observability.alertCenter.eventDetail.openTraces": "Open Traces",
-  "business.observability.alertCenter.eventDetail.openK8s": "Open K8s Workload",
+  "business.observability.alertCenter.eventDetail.openK8s": "Open Kubernetes Workload",
   "business.observability.alertCenter.eventDetail.openArgoCD": "Open ArgoCD App",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "Acknowledge, silence, and resolve actions are persisted to the backend alert engine.",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "Failed to submit alert disposition",

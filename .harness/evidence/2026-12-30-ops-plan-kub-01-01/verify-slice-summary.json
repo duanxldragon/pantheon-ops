@@ -1,0 +1,100 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "name": "root:check:encoding",
+      "exitCode": 0,
+      "durationMs": 134242
+    },
+    {
+      "name": "root:check:structure",
+      "exitCode": 0,
+      "durationMs": 1059
+    },
+    {
+      "name": "root:check:boundaries",
+      "exitCode": 0,
+      "durationMs": 715
+    },
+    {
+      "name": "root:check:harness-permission-contract",
+      "exitCode": 0,
+      "durationMs": 1278
+    },
+    {
+      "name": "root:check:ui-quality-gate",
+      "exitCode": 0,
+      "durationMs": 962
+    },
+    {
+      "name": "root:check:business-boundaries",
+      "exitCode": 0,
+      "durationMs": 723
+    },
+    {
+      "name": "root:check:business-overlay",
+      "exitCode": 0,
+      "durationMs": 771
+    },
+    {
+      "name": "root:check:business-ui-contract",
+      "exitCode": 0,
+      "durationMs": 849
+    },
+    {
+      "name": "root:check:gorm-sql-literal",
+      "exitCode": 0,
+      "durationMs": 3879
+    },
+    {
+      "name": "frontend:type-check",
+      "exitCode": 0,
+      "durationMs": 40811
+    },
+    {
+      "name": "frontend:lint",
+      "exitCode": 0,
+      "durationMs": 88426
+    },
+    {
+      "name": "frontend:audit:i18n-locales",
+      "exitCode": 0,
+      "durationMs": 2931
+    },
+    {
+      "name": "frontend:test:unit",
+      "exitCode": 0,
+      "durationMs": 131105
+    },
+    {
+      "name": "frontend:build",
+      "exitCode": 0,
+      "durationMs": 72742
+    },
+    {
+      "name": "backend:go-test-race",
+      "exitCode": 0,
+      "durationMs": 416687
+    },
+    {
+      "name": "backend:build-server",
+      "exitCode": 0,
+      "durationMs": 91142
+    },
+    {
+      "name": "smoke:test:smoke:business:k8s",
+      "exitCode": 0,
+      "durationMs": 97397
+    },
+    {
+      "name": "smoke:test:smoke:system:routes",
+      "exitCode": 0,
+      "durationMs": 45701
+    },
+    {
+      "name": "smoke:test:smoke:business:observability",
+      "exitCode": 0,
+      "durationMs": 46043
+    }
+  ]
+}

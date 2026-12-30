@@ -93,11 +93,10 @@
   "business.ops.commandPalette.navArgoCD": "ArgoCD GitOps Apps",
   "business.ops.commandPalette.navFiledist": "File Distribution & Storage",
   "business.ops.commandPalette.kindHost": "Host",
-  "business.ops.commandPalette.kindCluster": "K8s Cluster",
+  "business.ops.commandPalette.kindCluster": "Kubernetes Cluster",
   "business.ops.commandPalette.kindService": "Service",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD App",
-  "business.ops.commandPalette.kindAlertRule": "Alert Rule"
-,
+  "business.ops.commandPalette.kindAlertRule": "Alert Rule",
   "common.copied": "Copied",
   "common.deleteFailed": "Delete failed",
   "common.description": "Description",

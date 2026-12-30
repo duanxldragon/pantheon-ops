@@ -133,7 +133,7 @@
   "business.k8s.install.cancelConfirm": "Annuler cette tâche d'installation ?",
   "business.k8s.install.cancelSuccess": "Tâche d'installation annulée",
   "business.k8s.install.field.name": "Nom du cluster",
-  "business.k8s.install.field.version": "Version K8s",
+  "business.k8s.install.field.version": "Version Kubernetes",
   "business.k8s.install.field.mode": "Mode d'installation",
   "business.k8s.install.field.status": "Statut",
   "business.k8s.install.field.progress": "Progression",
