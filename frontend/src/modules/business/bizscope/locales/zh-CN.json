@@ -97,5 +97,6 @@
   "business.bizscope.hero.activePage": "本页启用",
   "business.bizscope.hero.prodPage": "本页生产",
   "business.bizscope.field.createdAt": "创建时间",
-  "business.bizscope.availableHostsSearchPlaceholder": "搜索未绑定主机名或 IP"
+  "business.bizscope.availableHostsSearchPlaceholder": "搜索未绑定主机名或 IP",
+  "business.bizscope.environment.ambiguous": "环境编码匹配到多个启用环境，请使用明确的 environmentId"
 }

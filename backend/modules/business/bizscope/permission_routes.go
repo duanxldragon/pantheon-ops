@@ -43,6 +43,7 @@ func registerBizScopePermissionRoutes() error {
 	envReads := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments"},
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments/options"},
+		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments/selection"},
 		{Method: "GET", Path: bizScopeEnvironmentRoutePath},
 	}
 	envCreates := []permissionroutes.Route{

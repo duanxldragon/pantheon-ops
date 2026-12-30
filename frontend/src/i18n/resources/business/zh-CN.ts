@@ -98,6 +98,7 @@ const generatedzhCNFallback = {
   "business.bizscope.hero.prodPage": "本页生产",
   "business.bizscope.field.createdAt": "创建时间",
   "business.bizscope.availableHostsSearchPlaceholder": "搜索未绑定主机名或 IP",
+  "business.bizscope.environment.ambiguous": "环境编码匹配到多个启用环境，请使用明确的 environmentId",
   "operations.menu": "运维平台",
   "operations.cmdb.menu": "CMDB",
   "operations.cmdb.host.menu": "主机管理",

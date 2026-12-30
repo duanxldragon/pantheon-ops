@@ -98,6 +98,7 @@ const generatedkoKRFallback = {
   "business.bizscope.hero.prodPage": "현재 페이지 운영",
   "business.bizscope.field.createdAt": "생성 시각",
   "business.bizscope.availableHostsSearchPlaceholder": "미연결 호스트 이름 또는 IP 검색",
+  "business.bizscope.environment.ambiguous": "환경 코드가 여러 활성 환경과 일치합니다. 명확한 environmentId를 지정하세요",
   "operations.menu": "운영 플랫폼",
   "operations.cmdb.menu": "CMDB",
   "operations.cmdb.host.menu": "호스트 관리",

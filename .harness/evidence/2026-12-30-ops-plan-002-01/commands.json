@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-002-01",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/plan-002-01-env-reader",
+    "baseCommit": "cd26f9257bd1cbec53c35ef65f76b87a46c47f7c",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-002-01/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "go test -race -p 1 ./modules/business/bizscope/... (with real test DSN)",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=origin/main ./modules/business/bizscope/... ./modules/business/capability",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local (dedicated temp DB and GOFLAGS=-p=1)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "18/18 steps passed"
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:scripts",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/00201-evidence.mjs (selection API 200/404/403 cases and screenshots)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "ui-evidence.json ok=true"
+    }
+  ]
+}

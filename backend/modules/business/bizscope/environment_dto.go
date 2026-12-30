@@ -54,3 +54,20 @@ type EnvironmentOptionItem struct {
 	Code  string `json:"code"`
 	Name  string `json:"name"`
 }
+
+// EnvironmentSelectionQuery filters authorized active environment selection.
+type EnvironmentSelectionQuery struct {
+	EnvironmentID uint64 `form:"environmentId"`
+	Code          string `form:"code"`
+}
+
+// EnvironmentSelectionItem identifies one selectable active environment by
+// its stable environmentId and owning businessScopeId.
+type EnvironmentSelectionItem struct {
+	EnvironmentID   uint64 `json:"environmentId"`
+	BusinessScopeID uint64 `json:"businessScopeId"`
+	Code            string `json:"code"`
+	Name            string `json:"name"`
+	EnvType         string `json:"envType"`
+	Status          string `json:"status"`
+}

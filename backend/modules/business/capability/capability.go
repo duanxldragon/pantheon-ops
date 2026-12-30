@@ -42,6 +42,27 @@ type ActiveBizScopeLister interface {
 	ListActive(ctx context.Context, scope *common.DataScopeReq) ([]BizScopeRef, error)
 }
 
+// EnvironmentRef is the minimal active-environment projection shared across
+// business modules. Callers locate environments by stable IDs, never by name
+// or UI selection state.
+type EnvironmentRef struct {
+	ID              uint64 `json:"environmentId"`
+	BusinessScopeID uint64 `json:"businessScopeId"`
+	Code            string `json:"code"`
+	Name            string `json:"name"`
+	EnvType         string `json:"envType"`
+	Status          string `json:"status"`
+}
+
+// EnvironmentReader reads active environments owned by BizScope under tenant
+// and data-scope enforcement. Scope mismatch, inactive scope/environment,
+// cross-tenant rows and ambiguous code lookups are rejected by the owner.
+type EnvironmentReader interface {
+	GetActiveEnvironment(ctx context.Context, businessScopeID, environmentID uint64, dataScope *common.DataScopeReq) (EnvironmentRef, error)
+	ListActiveEnvironments(ctx context.Context, businessScopeID uint64, dataScope *common.DataScopeReq) ([]EnvironmentRef, error)
+	ResolveActiveEnvironmentByCode(ctx context.Context, code string, dataScope *common.DataScopeReq) (EnvironmentRef, error)
+}
+
 // HostRef is the minimal CMDB host projection shared across business modules.
 type HostRef struct {
 	ID                     uint64
