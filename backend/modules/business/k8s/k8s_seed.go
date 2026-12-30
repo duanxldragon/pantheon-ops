@@ -1591,33 +1591,76 @@ func bindAdminPermission(tx *gorm.DB, adminRoleID uint64, seed menuSeed) error {
 	return nil
 }
 
+// seedI18n applies system default translations without overwriting customer overrides.
+//
+// Rows written dynamically through admin UI/API/Import carry a non-empty
+// updated_by (see system/i18n SystemI18n.UpdatedBy). Those rows belong to the
+// customer and are never touched by seed sync. System-owned rows (updated_by
+// NULL or empty) are updated only when their value/group/status actually differ,
+// so repeat startups produce zero UPDATE statements and leave updated_at stable.
 func seedI18n(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable("system_i18n") {
 		return nil
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
+		// i18nSeeds appends override entries for keys already defined earlier;
+		// deduplicate with last-wins semantics so one run never updates the same
+		// row twice between superseded and current default values.
+		deduped := make([]i18nSeed, 0, len(i18nSeeds))
+		indexBySeed := make(map[string]int, len(i18nSeeds))
 		for _, seed := range i18nSeeds {
-			var count int64
-			if err := tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", seed.Module, seed.Locale, seed.Key).Count(&count).Error; err != nil {
+			id := seed.Module + "\x00" + seed.Locale + "\x00" + seed.Key
+			if idx, ok := indexBySeed[id]; ok {
+				deduped[idx] = seed
+				continue
+			}
+			indexBySeed[id] = len(deduped)
+			deduped = append(deduped, seed)
+		}
+		for _, seed := range deduped {
+			var rows []struct {
+				ID        uint64  `gorm:"column:id"`
+				Value     string  `gorm:"column:value"`
+				Group     string  `gorm:"column:group_name"`
+				Status    string  `gorm:"column:lifecycle_status"`
+				UpdatedBy *string `gorm:"column:updated_by"`
+			}
+			if err := tx.Table("system_i18n").
+				Select("id", "value", "group_name", "lifecycle_status", "updated_by").
+				Where("module = ? AND locale = ? AND `key` = ?", seed.Module, seed.Locale, seed.Key).
+				Limit(1).
+				Find(&rows).Error; err != nil {
 				return err
 			}
-			payload := map[string]interface{}{
-				"module":           seed.Module,
-				"group_name":       seed.Group,
-				"key":              seed.Key,
-				"locale":           seed.Locale,
-				"value":            seed.Value,
-				"lifecycle_status": "active",
-				"updated_at":       time.Now(),
-			}
-			if count == 0 {
-				payload["created_at"] = time.Now()
-				if err := tx.Table("system_i18n").Create(payload).Error; err != nil {
+			if len(rows) == 0 {
+				now := time.Now()
+				if err := tx.Table("system_i18n").Create(map[string]interface{}{
+					"module":           seed.Module,
+					"group_name":       seed.Group,
+					"key":              seed.Key,
+					"locale":           seed.Locale,
+					"value":            seed.Value,
+					"lifecycle_status": "active",
+					"created_at":       now,
+					"updated_at":       now,
+				}).Error; err != nil {
 					return err
 				}
 				continue
 			}
-			if err := tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", seed.Module, seed.Locale, seed.Key).Updates(payload).Error; err != nil {
+			row := rows[0]
+			if row.UpdatedBy != nil && strings.TrimSpace(*row.UpdatedBy) != "" {
+				continue
+			}
+			if row.Value == seed.Value && row.Group == seed.Group && row.Status == "active" {
+				continue
+			}
+			if err := tx.Table("system_i18n").Where("id = ?", row.ID).Updates(map[string]interface{}{
+				"group_name":       seed.Group,
+				"value":            seed.Value,
+				"lifecycle_status": "active",
+				"updated_at":       time.Now(),
+			}).Error; err != nil {
 				return err
 			}
 		}

@@ -1,0 +1,17 @@
+{
+  "taskId": "2026-12-30-ops-plan-kub-01-02",
+  "foundationLockUnchanged": true,
+  "snapshotCheckPassed": true,
+  "menuSeedTitleKeys": {
+    "totalRows": 66,
+    "distinct": 66,
+    "missingInBothSeedsAndStatic": []
+  },
+  "i18nSeedEntries": 691,
+  "rollbackPairsCount": 20,
+  "legacyDefaultMigration": {
+    "mechanism": "seedI18n updates system-owned rows (updated_by NULL/empty) only when value/group/status differ; rows with non-empty updated_by are customer-owned and never touched",
+    "idempotency": "unchanged system rows skip UPDATE so updated_at remains byte-identical on repeated startups"
+  },
+  "rollbackFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/rollback-seed-defaults.sql"
+}

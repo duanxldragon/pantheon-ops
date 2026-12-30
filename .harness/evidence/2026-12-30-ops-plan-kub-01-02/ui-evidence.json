@@ -1,0 +1,123 @@
+{
+  "startedAt": "2026-12-30T13:07:00.813Z",
+  "checks": [
+    {
+      "name": "restart.systemDefaultMigrated",
+      "ok": true
+    },
+    {
+      "name": "restart.customerOverridePreserved",
+      "ok": true
+    },
+    {
+      "name": "restart.idempotentControlRowTimestampUnchanged",
+      "ok": true
+    },
+    {
+      "name": "restrictedRole.zeroSideEffect",
+      "before": "0",
+      "after": "0",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster-zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster-zh-light-390",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster-zh-dark-390",
+      "ok": true
+    },
+    {
+      "name": "ui.rbac-custom-override-zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "rollbackSql.revertsSystemDefaultOnly",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/screenshots/cluster-zh-light-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "route": "/business/k8s/cluster",
+      "webdriver": false,
+      "overflow": 0,
+      "hasCustomOverride": true,
+      "hasRawKey": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/screenshots/cluster-zh-light-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "light",
+      "route": "/business/k8s/cluster",
+      "webdriver": false,
+      "overflow": 0,
+      "hasCustomOverride": true,
+      "hasRawKey": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/screenshots/cluster-zh-dark-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "dark",
+      "route": "/business/k8s/cluster",
+      "webdriver": false,
+      "overflow": 0,
+      "hasCustomOverride": true,
+      "hasRawKey": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/screenshots/rbac-custom-override-zh-light-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "route": "/business/k8s/access",
+      "webdriver": false,
+      "overflow": 0,
+      "hasCustomOverride": true,
+      "hasRawKey": false
+    }
+  ],
+  "forbidden": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters",
+      "http": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "ok": true
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters",
+      "http": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "ok": true
+    }
+  ],
+  "restarts": {
+    "legacyBefore": "查看 K8s RBAC 授权",
+    "legacyAfter": "查看 Kubernetes RBAC 授权",
+    "customerValueAfter": "客户自定义授权菜单",
+    "customerUpdatedByAfter": "customer-admin",
+    "customerUpdatedAtBefore": "1770004800.000",
+    "customerUpdatedAtAfter": "1770004800.000",
+    "controlRowBefore": "998:1798607257.912",
+    "controlRowAfter": "998:1798607257.912"
+  },
+  "rollbackExecution": {
+    "systemRowRevertedToLegacy": "查看 K8s RBAC 授权",
+    "customerRowStillCustom": "客户自定义授权菜单"
+  },
+  "finishedAt": "2026-12-30T13:08:37.175Z",
+  "ok": true
+}
