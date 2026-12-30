@@ -23,6 +23,18 @@ export interface ModuleStateRow {
   updatedAt?: string;
 }
 
+export interface ModulePlanEntry {
+  moduleId: string;
+  desiredState: DesiredState;
+  runtimeState: RuntimeState;
+  entryMounted: boolean;
+  dependents: string[];
+  runningTasks: string[];
+  inFlightTaskCount: number;
+  blockReasons: string[];
+  safeStopReady: boolean;
+}
+
 export interface IntegrationRow {
   integrationId: string;
   sourceModule: string;
@@ -81,6 +93,31 @@ export async function getModules(signal?: AbortSignal): Promise<ModuleStateRow[]
     timeout: TIMEOUT_MS,
   });
   return Array.isArray(result) ? result.map(normalizeModuleRow) : [];
+}
+
+function normalizePlanEntry(raw: Partial<ModulePlanEntry>): ModulePlanEntry {
+  return {
+    moduleId: String(raw.moduleId || ''),
+    desiredState: raw.desiredState === 'disabled' ? 'disabled' : 'enabled',
+    runtimeState: (raw.runtimeState || 'active') as RuntimeState,
+    entryMounted: Boolean(raw.entryMounted),
+    dependents: Array.isArray(raw.dependents) ? raw.dependents.map(String) : [],
+    runningTasks: Array.isArray(raw.runningTasks) ? raw.runningTasks.map(String) : [],
+    inFlightTaskCount: Number(raw.inFlightTaskCount) || 0,
+    blockReasons: Array.isArray(raw.blockReasons) ? raw.blockReasons.map(String) : [],
+    safeStopReady: Boolean(raw.safeStopReady),
+  };
+}
+
+export async function getModulePlanEntries(signal?: AbortSignal): Promise<ModulePlanEntry[]> {
+  const result = await apiRequest<{ planEntries?: Partial<ModulePlanEntry>[] }>({
+    url: '/business/module-governance/diagnostics',
+    method: 'get',
+    signal,
+    timeout: TIMEOUT_MS,
+  });
+  const entries = Array.isArray(result?.planEntries) ? result.planEntries : [];
+  return entries.map(normalizePlanEntry);
 }
 
 export async function setModuleDesiredState(

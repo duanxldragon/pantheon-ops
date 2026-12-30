@@ -24,10 +24,12 @@ import { usePermission } from '../../../hooks/usePermission';
 import { requestErrorKey } from '../cmdb/host/requestErrorKey';
 import {
   getIntegrations,
+  getModulePlanEntries,
   getModules,
   setIntegrationEnabled,
   setModuleDesiredState,
   type IntegrationRow,
+  type ModulePlanEntry,
   type ModuleStateRow,
 } from './api';
 import {
@@ -409,11 +411,95 @@ function DiagnosticsTable({
   );
 }
 
+function PlanTable({
+  rows,
+  loading,
+  error,
+  onRetry,
+}: Readonly<{
+  rows: ModulePlanEntry[];
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void | Promise<void>;
+}>) {
+  const { t } = useTranslation();
+  const noneLabel = t('business.module_governance.value.none');
+  const columns = useMemo<ColumnProps<ModulePlanEntry>[]>(
+    () => [
+      {
+        title: t('business.module_governance.column.module'),
+        dataIndex: 'moduleId',
+        width: 200,
+      },
+      {
+        title: t('business.module_governance.column.entryState'),
+        dataIndex: 'entryMounted',
+        width: 140,
+        render: (_value: unknown, row: ModulePlanEntry) => (
+          <Status
+            status={row.entryMounted ? 'success' : 'neutral'}
+            label={row.entryMounted ? t('business.module_governance.plan.mounted') : t('business.module_governance.plan.unmounted')}
+            size="small"
+          />
+        ),
+      },
+      {
+        title: t('business.module_governance.column.dependents'),
+        dataIndex: 'dependents',
+        width: 260,
+        render: (values: string[]) => (values?.length ? values.join(', ') : noneLabel),
+      },
+      {
+        title: t('business.module_governance.column.inFlight'),
+        dataIndex: 'inFlightTaskCount',
+        width: 220,
+        render: (_value: unknown, row: ModulePlanEntry) =>
+          row.runningTasks.length
+            ? t('business.module_governance.plan.runningSummary', { count: row.inFlightTaskCount, names: row.runningTasks.join(', ') })
+            : String(row.inFlightTaskCount),
+      },
+      {
+        title: t('business.module_governance.column.blockReasons'),
+        dataIndex: 'blockReasons',
+        width: 280,
+        render: (values: string[]) => (values?.length ? values.join('; ') : noneLabel),
+      },
+      {
+        title: t('business.module_governance.column.safeStopReady'),
+        dataIndex: 'safeStopReady',
+        width: 160,
+        render: (_value: unknown, row: ModulePlanEntry) => (
+          <Status
+            status={row.safeStopReady ? 'success' : 'warning'}
+            label={row.safeStopReady ? t('business.module_governance.plan.safeReady') : t('business.module_governance.plan.busy')}
+            size="small"
+          />
+        ),
+      },
+    ],
+    [t, noneLabel],
+  );
+
+  return (
+    <TablePanel
+      loading={loading}
+      error={error}
+      data={rows}
+      columns={columns}
+      rowKey="moduleId"
+      onRetry={onRetry}
+      emptyKey="business.module_governance.empty"
+    />
+  );
+}
+
 export default function ModuleGovernancePage() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const [modules, setModules] = useState<ModuleStateRow[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationRow[]>([]);
+  const [planEntries, setPlanEntries] = useState<ModulePlanEntry[]>([]);
+  const [planError, setPlanError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [modulePendingId, setModulePendingId] = useState<string | null>(null);
@@ -436,6 +522,8 @@ export default function ModuleGovernancePage() {
     if (!canView) {
       setModules([]);
       setIntegrations([]);
+      setPlanEntries([]);
+      setPlanError(null);
       setError(null);
       setLoading(false);
       return;
@@ -443,12 +531,22 @@ export default function ModuleGovernancePage() {
     setLoading(true);
     setError(null);
     try {
-      const [moduleRows, integrationRows] = await Promise.all([getModules(), getIntegrations()]);
+      const [moduleRows, integrationRows, planResult] = await Promise.all([
+        getModules(),
+        getIntegrations(),
+        canDiagnose
+          ? getModulePlanEntries()
+              .then((rows) => ({ rows, error: null as unknown }))
+              .catch((err: unknown) => ({ rows: [] as ModulePlanEntry[], error: err }))
+          : Promise.resolve({ rows: [] as ModulePlanEntry[], error: null as unknown }),
+      ]);
       if (requestId !== requestSeqRef.current) {
         return;
       }
       setModules(moduleRows);
       setIntegrations(integrationRows);
+      setPlanEntries(planResult.rows);
+      setPlanError(planResult.error);
     } catch (loadError) {
       if (requestId !== requestSeqRef.current) {
         return;
@@ -462,7 +560,7 @@ export default function ModuleGovernancePage() {
         setLoading(false);
       }
     }
-  }, [canView, t]);
+  }, [canDiagnose, canView, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -564,6 +662,19 @@ export default function ModuleGovernancePage() {
                 rows={modules}
                 loading={loading}
                 error={error}
+                onRetry={loadData}
+              />
+            </Tabs.TabPane>
+          ) : null}
+          {canDiagnose ? (
+            <Tabs.TabPane
+              key="plan"
+              title={t('business.module_governance.tab.plan')}
+            >
+              <PlanTable
+                rows={planEntries}
+                loading={loading}
+                error={planError}
                 onRetry={loadData}
               />
             </Tabs.TabPane>

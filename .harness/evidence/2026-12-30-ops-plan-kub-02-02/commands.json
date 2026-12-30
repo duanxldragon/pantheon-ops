@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-02-02",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/kub-02-02-disable-guard",
+    "baseCommit": "17340b02",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-kub-02-02/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "go test -race -p 1 ./modules/business/modulegovernance/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=origin/main ./modules/business/modulegovernance ./modules/business/opsinit",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local (dedicated temp DB and GOFLAGS=-p=1)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "18/18 steps passed (pre-P1-fix); P1 delta covered by package -race + E2E + CI"
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:scripts",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/kub0202-evidence.mjs (two real backend restarts, disable guard, plan tab screenshots)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "ui-evidence.json ok=true after P1 fix"
+    }
+  ]
+}

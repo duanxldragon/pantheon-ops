@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-kub-02-02",
   "title": "KUB-02-02 · 停用与重启保护",
   "goal": "在模块启停计划中显示引用、在途作业与阻断原因，安全停止后再卸载入口",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -25,19 +25,33 @@
   },
   "expectedFiles": {
     "create": [
+      ".harness/tasks/2026-12-30-ops-plan-kub-02-02/intake.md",
+      "backend/modules/business/modulegovernance/plan_entries.go",
+      "backend/modules/business/modulegovernance/write_guard.go",
+      "backend/modules/business/modulegovernance/disable_guard_test.go",
+      "frontend/tests/unit/business/modulegovernance/plan-entries-api.test.ts",
       ".harness/evidence/2026-12-30-ops-plan-kub-02-02/**",
-      "backend/modules/business/modulegovernance/*_test.go"
+      "backend/modules/business/opsinit/disabled_route_prefixes_test.go"
     ],
     "modify": [
-      "backend/modules/business/modulegovernance/**",
-      "frontend/src/modules/business/modulegovernance/**",
-      "business-overlay.json"
+      "backend/modules/business/modulegovernance/handler.go",
+      "backend/modules/business/modulegovernance/module.go",
+      "backend/modules/business/opsinit/module_plan.go",
+      "backend/modules/business/opsinit/opsinit.go",
+      "frontend/src/modules/business/modulegovernance/api.ts",
+      "frontend/src/modules/business/modulegovernance/ModuleGovernancePage.tsx",
+      "frontend/src/modules/business/modulegovernance/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts（由模块 JSON 确定性生成）",
+      "backend/modules/system/i18n/builtin_locale_resources.json（官方导出脚本生成）",
+      "backend/modules/business/modulegovernance/service.go"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
       "foundation-release.lock.json",
       "VERSION",
-      "backend/modules/system/**"
+      "backend/modules/system/**（除官方脚本生成的 i18n/builtin_locale_resources.json 外）",
+      "数据库表结构（复用 biz_ops_module_state 与既有迁移，不加表不加列）",
+      "既有模块启停“期望状态持久化、重启后卸载生效”合同"
     ]
   },
   "contractAnchors": [
@@ -63,12 +77,15 @@
     "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/",
     "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/review.md",
     "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/summary.md",
-    "changeRef": "none",
+    "changeRef": "feat/kub-02-02-disable-guard",
     "planRefs": [
       ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "codebuddy-kimi",
+  "branch": "feat/kub-02-02-disable-guard",
+  "baseCommit": "17340b020fc5308d871c0d986dfaab3c0ae470f5"
 }

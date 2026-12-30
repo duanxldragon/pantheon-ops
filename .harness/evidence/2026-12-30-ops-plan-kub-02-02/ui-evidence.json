@@ -1,0 +1,102 @@
+{
+  "startedAt": "2026-12-30T23:42:31.299Z",
+  "checks": [
+    {
+      "name": "run1.planEntriesPopulated",
+      "ok": true
+    },
+    {
+      "name": "run1.cmdbHasDeployDependentAndBlockReason",
+      "ok": true
+    },
+    {
+      "name": "run1.restrictedDiagnoseAndToggle403",
+      "ok": true
+    },
+    {
+      "name": "run1.disableFiledistSaved",
+      "ok": true
+    },
+    {
+      "name": "run2.disabledModuleUnmountedNoBlockNoTasksRescheduled",
+      "ok": true
+    },
+    {
+      "name": "run2.disabledModuleWriteRejected",
+      "ok": true
+    },
+    {
+      "name": "run2.missingPermissionStill403AfterRestart",
+      "ok": true
+    },
+    {
+      "name": "run2.restrictedK8sReadStill403",
+      "ok": true
+    },
+    {
+      "name": "ui.plan-tab-zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.plan-tab-zh-dark-390",
+      "ok": true
+    },
+    {
+      "name": "ui.plan-tab-zh-light-390",
+      "ok": true
+    }
+  ],
+  "runs": {
+    "run1PlanEntriesCount": 8,
+    "disableCall": {
+      "http": 200,
+      "code": 200,
+      "desired": "disabled",
+      "runtime": "restart_required",
+      "restartRequired": true
+    },
+    "run2FiledistEntry": {
+      "moduleId": "business.filedist",
+      "desiredState": "disabled",
+      "runtimeState": "disabled",
+      "entryMounted": false,
+      "dependents": [],
+      "runningTasks": [],
+      "inFlightTaskCount": 0,
+      "blockReasons": [],
+      "safeStopReady": true
+    },
+    "run2FiledistTasks": [],
+    "disabledWriteAttempt": {
+      "http": 404
+    }
+  },
+  "screenshots": [
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/screenshots/plan-tab-zh-light-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "hasUnmounted": true,
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/screenshots/plan-tab-zh-dark-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "dark",
+      "hasUnmounted": true,
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-02/screenshots/plan-tab-zh-light-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "light",
+      "hasUnmounted": true,
+      "overflow": 0
+    }
+  ],
+  "finishedAt": "2026-12-30T23:43:56.737Z",
+  "ok": true
+}

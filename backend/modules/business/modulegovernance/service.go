@@ -79,6 +79,7 @@ type BackgroundTaskState struct {
 type DiagnosticsResponse struct {
 	Modules         []ModuleState         `json:"modules"`
 	Plan            any                   `json:"plan,omitempty"`
+	PlanEntries     []ModulePlanEntry     `json:"planEntries"`
 	BackgroundTasks []BackgroundTaskState `json:"backgroundTasks,omitempty"`
 }
 

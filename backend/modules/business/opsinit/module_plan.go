@@ -239,3 +239,30 @@ func buildModulePlan(enabled map[string]bool, order []string, switches map[strin
 	sort.Strings(plan.StartupWarnings)
 	return plan
 }
+
+// DisabledModuleRoutePrefixes returns the sorted, deduplicated API route
+// prefixes of modules disabled in the startup plan, including legacy
+// compatibility aliases (Applications keeps /business/service and /business/applications).
+func DisabledModuleRoutePrefixes(plan *ModulePlan) []string {
+	if plan == nil || len(plan.DisabledModules) == 0 {
+		return nil
+	}
+	set := map[string]struct{}{}
+	for _, moduleID := range plan.DisabledModules {
+		meta, ok := modulePlanMetadata[moduleID]
+		if ok {
+			for _, route := range meta.routes {
+				set[route] = struct{}{}
+			}
+		}
+		if moduleID == moduleApplications {
+			set["/api/v1/business/applications"] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for route := range set {
+		out = append(out, route)
+	}
+	sort.Strings(out)
+	return out
+}

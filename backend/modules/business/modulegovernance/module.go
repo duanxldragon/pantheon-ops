@@ -101,6 +101,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: governanceModuleKey, Locale: "en-US", Group: "error", Key: ErrKeyInvalidDependencyMode, Value: "Module dependency mode is invalid"},
 	{Module: governanceModuleKey, Locale: "zh-CN", Group: "error", Key: ErrKeyIntegrationDisabled, Value: "模块集成已关闭"},
 	{Module: governanceModuleKey, Locale: "en-US", Group: "error", Key: ErrKeyIntegrationDisabled, Value: "The module integration is disabled"},
+	{Module: governanceModuleKey, Locale: "zh-CN", Group: "error", Key: ErrKeyModuleDisabled, Value: "模块已停用，新写入操作被拒绝"},
+	{Module: governanceModuleKey, Locale: "en-US", Group: "error", Key: ErrKeyModuleDisabled, Value: "Module is disabled; write operations are rejected"},
 }
 
 // InitModule registers governance routes, seeds and diagnostics. It returns the

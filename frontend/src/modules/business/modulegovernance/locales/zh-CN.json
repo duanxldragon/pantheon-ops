@@ -58,5 +58,18 @@
   "business.module_governance.invalid_dependency_mode": "模块依赖模式无效",
   "business.module_governance.module.permission.update": "修改模块启停",
   "business.module_governance.integration.permission.update": "修改模块集成",
-  "business.module_governance.diagnose.permission.view": "查看模块诊断"
+  "business.module_governance.diagnose.permission.view": "查看模块诊断",
+  "business.module_governance.tab.plan": "启停计划",
+  "business.module_governance.column.dependents": "引用方模块",
+  "business.module_governance.column.inFlight": "在途作业",
+  "business.module_governance.column.blockReasons": "阻断原因",
+  "business.module_governance.column.entryState": "入口状态",
+  "business.module_governance.column.safeStopReady": "安全停止",
+  "business.module_governance.plan.mounted": "入口已挂载",
+  "business.module_governance.plan.unmounted": "入口已卸载",
+  "business.module_governance.plan.safeReady": "无在途可停止",
+  "business.module_governance.plan.busy": "作业进行中",
+  "business.module_governance.plan.runningSummary": "{{count}} 个（{{names}}）",
+  "business.module_governance.value.none": "无",
+  "business.module_governance.module_disabled": "模块已停用，新写入操作被拒绝"
 }

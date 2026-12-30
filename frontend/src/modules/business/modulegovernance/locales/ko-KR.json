@@ -58,5 +58,18 @@
   "business.module_governance.invalid_dependency_mode": "모듈 의존성 모드가 잘못되었습니다",
   "business.module_governance.module.permission.update": "모듈 활성화 변경",
   "business.module_governance.integration.permission.update": "모듈 통합 변경",
-  "business.module_governance.diagnose.permission.view": "모듈 진단 보기"
+  "business.module_governance.diagnose.permission.view": "모듈 진단 보기",
+  "business.module_governance.tab.plan": "활성화 계획",
+  "business.module_governance.column.dependents": "참조 모듈",
+  "business.module_governance.column.inFlight": "진행 중 작업",
+  "business.module_governance.column.blockReasons": "차단 사유",
+  "business.module_governance.column.entryState": "진입 상태",
+  "business.module_governance.column.safeStopReady": "안전 중지",
+  "business.module_governance.plan.mounted": "진입 마운트됨",
+  "business.module_governance.plan.unmounted": "진입 마운트 해제됨",
+  "business.module_governance.plan.safeReady": "중지 가능",
+  "business.module_governance.plan.busy": "작업 진행 중",
+  "business.module_governance.plan.runningSummary": "{{count}}개 ({{names}})",
+  "business.module_governance.value.none": "없음",
+  "business.module_governance.module_disabled": "모듈이 비활성화되어 쓰기 작업이 거부되었습니다"
 }

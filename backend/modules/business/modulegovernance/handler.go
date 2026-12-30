@@ -271,6 +271,7 @@ func (h *Handler) Diagnostics(c *gin.Context) {
 	common.Success(c, DiagnosticsResponse{
 		Modules:         items,
 		Plan:            h.service.PlanSnapshot(),
+		PlanEntries:     h.service.BuildPlanEntries(items),
 		BackgroundTasks: h.service.allTasks(),
 	})
 }
@@ -288,7 +289,7 @@ func failGovernance(c *gin.Context, err error) {
 	switch key {
 	case ErrKeyUnknownModule, ErrKeyInvalidIntegration:
 		code = common.CodeNotFound
-	case ErrKeyNotDisableable, ErrKeyIntegrationRequired, ErrKeyIntegrationPrereq:
+	case ErrKeyNotDisableable, ErrKeyIntegrationRequired, ErrKeyIntegrationPrereq, ErrKeyModuleDisabled:
 		code = common.CodeForbidden
 	case ErrKeyInvalidState, ErrKeyDependencyMissing, ErrKeyDependencyCycle, ErrKeyDependencyConflict, ErrKeyInvalidDependencyMode:
 		code = common.CodeParamInvalid
