@@ -1,0 +1,571 @@
+{
+  "taskId": "2026-12-30-ops-plan-kub-02-01",
+  "purpose": "KUB-02-01 module catalog, composition root, Reader ports, routes, migrations and background-task ownership audit (record only, no product logic change).",
+  "catalog": [
+    {
+      "id": "business.cmdb",
+      "name": "CMDB 资产管理",
+      "description": "主机、分组、标签与远程运维能力；核心资产可在未启用 BizScope 时独立运行。",
+      "category": "core",
+      "optionalModules": [
+        "business.bizscope"
+      ],
+      "provides": [
+        "cmdb.host.reader",
+        "cmdb.ownership.command",
+        "cmdb.target.selection"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.bizscope",
+      "name": "业务域与环境",
+      "description": "业务域、环境与主机业务归属；为其他模块提供 BizScopeReader 与 EnvironmentReader。",
+      "category": "optional",
+      "provides": [
+        "bizscope.reader",
+        "bizscope.active_lister",
+        "bizscope.environment.reader"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.k8s",
+      "name": "Kubernetes 管理",
+      "description": "集群、命名空间、工作负载、发布、入口、存储、RBAC、同步与备份；主机安装依赖 CMDB。",
+      "category": "core",
+      "optionalModules": [
+        "business.cmdb",
+        "business.bizscope"
+      ],
+      "provides": [
+        "k8s.target.reader"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.applications",
+      "name": "服务目录与实例",
+      "description": "应用、服务与服务实例；按实例类型使用 CMDB、K8s 与 BizScope 能力。",
+      "category": "strong",
+      "optionalModules": [
+        "business.cmdb",
+        "business.k8s",
+        "business.bizscope"
+      ],
+      "provides": [
+        "service.reader",
+        "service.instance.state.applier",
+        "service.instance.reference.reader"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.deploy",
+      "name": "安装部署编排与执行",
+      "description": "部署模板、任务与执行器；强依赖 Service 与 CMDB 主机能力。",
+      "category": "strong",
+      "requiredModules": [
+        "business.applications",
+        "business.cmdb"
+      ],
+      "optionalModules": [
+        "business.bizscope"
+      ],
+      "provides": [
+        "deploy.executor",
+        "deploy.deployment.reference.reader"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.filedist",
+      "name": "文件存储与分发",
+      "description": "文件库、存储与分发任务；CMDB 目标选择为可选集成。",
+      "category": "optional",
+      "optionalModules": [
+        "business.cmdb"
+      ],
+      "provides": [
+        "filedist.storage",
+        "filedist.distribution"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.observability",
+      "name": "可观测性",
+      "description": "监控目标、数据源、告警、日志与追踪；业务域过滤与主机目标为可选集成。",
+      "category": "optional",
+      "optionalModules": [
+        "business.bizscope",
+        "business.cmdb"
+      ],
+      "provides": [
+        "observability.query",
+        "observability.alerting"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "business.cicd",
+      "name": "CICD / ArgoCD",
+      "description": "ArgoCD 集成与对账；外部连接配置与模块启停分离。",
+      "category": "external",
+      "provides": [
+        "cicd.argocd"
+      ],
+      "canDisable": true,
+      "visible": true,
+      "scope": "instance"
+    },
+    {
+      "id": "credential",
+      "name": "凭据基础设施",
+      "description": "内部支撑：加密凭据存储、轮换与解析，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "credential.vault"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    },
+    {
+      "id": "secrets",
+      "name": "业务加密支撑",
+      "description": "内部支撑：AES-256-GCM 加密 helper，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "secrets.crypto"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    },
+    {
+      "id": "metrics",
+      "name": "业务指标支撑",
+      "description": "内部支撑：业务 Prometheus 指标，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "metrics.registry"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    },
+    {
+      "id": "capability",
+      "name": "跨模块契约",
+      "description": "内部支撑：跨模块接口与 DTO 契约层，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "capability.contracts"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    },
+    {
+      "id": "shared",
+      "name": "共享技术支撑",
+      "description": "内部支撑：远程访问、租户上下文、事务与看板技术层，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "shared.remoteaccess",
+        "shared.tenantcontext"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    },
+    {
+      "id": "opsinit",
+      "name": "组合根",
+      "description": "内部支撑：Ops 组合根装配入口，不暴露用户开关。",
+      "category": "internal",
+      "provides": [
+        "ops.composition_root"
+      ],
+      "canDisable": false,
+      "visible": false,
+      "scope": "instance"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "cmdb.bizscope.ownership",
+      "sourceModule": "business.cmdb",
+      "targetModule": "business.bizscope",
+      "capability": "host business-scope ownership",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "主机业务域归属（绑定/解绑/按业务域筛选/删除引用检查）"
+    },
+    {
+      "id": "k8s.cmdb.remote_install",
+      "sourceModule": "business.k8s",
+      "targetModule": "business.cmdb",
+      "capability": "host validation and remote install",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "K8s install 主机校验/主机安装/远程执行"
+    },
+    {
+      "id": "k8s.cmdb.vm_discovery",
+      "sourceModule": "business.k8s",
+      "targetModule": "business.cmdb",
+      "capability": "vm host connectivity discovery",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "Sync Center VM 适配器探测并回写主机连通性"
+    },
+    {
+      "id": "k8s.bizscope.scope",
+      "sourceModule": "business.k8s",
+      "targetModule": "business.bizscope",
+      "capability": "cluster business-scope ownership",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "集群业务域归属校验与 Sync 血缘业务域名称解析"
+    },
+    {
+      "id": "applications.k8s.target",
+      "sourceModule": "business.applications",
+      "targetModule": "business.k8s",
+      "capability": "k8s workload target resolution",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "服务实例关联 K8s Workload 目标"
+    },
+    {
+      "id": "applications.cmdb.host",
+      "sourceModule": "business.applications",
+      "targetModule": "business.cmdb",
+      "capability": "cmdb host instance resolution",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "服务实例关联 CMDB 主机"
+    },
+    {
+      "id": "applications.bizscope.scope",
+      "sourceModule": "business.applications",
+      "targetModule": "business.bizscope",
+      "capability": "service business-scope and environment resolution",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "服务实例业务域/环境解析"
+    },
+    {
+      "id": "filedist.cmdb.targets",
+      "sourceModule": "business.filedist",
+      "targetModule": "business.cmdb",
+      "capability": "cmdb target selection",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "从 CMDB 按业务域与主机选择分发目标"
+    },
+    {
+      "id": "observability.bizscope.filter",
+      "sourceModule": "business.observability",
+      "targetModule": "business.bizscope",
+      "capability": "business-scope filter and association",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "可观测数据按业务域过滤/关联"
+    },
+    {
+      "id": "observability.cmdb.host_target",
+      "sourceModule": "business.observability",
+      "targetModule": "business.cmdb",
+      "capability": "cmdb host monitoring target",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "监控目标绑定 CMDB 主机"
+    },
+    {
+      "id": "deploy.cmdb.hosts",
+      "sourceModule": "business.deploy",
+      "targetModule": "business.cmdb",
+      "capability": "deploy host target resolution and writeback",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "部署目标主机解析/安装组件回写/主机指纹"
+    },
+    {
+      "id": "deploy.bizscope.scope",
+      "sourceModule": "business.deploy",
+      "targetModule": "business.bizscope",
+      "capability": "deploy business-scope resolution",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "部署业务域解析"
+    },
+    {
+      "id": "deploy.applications.state",
+      "sourceModule": "business.deploy",
+      "targetModule": "business.applications",
+      "capability": "service instance state and reference",
+      "required": true,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "部署任务关联服务实例、状态回写与引用检查（强依赖，不可关闭）"
+    },
+    {
+      "id": "cicd.argocd.reconcile",
+      "sourceModule": "business.cicd",
+      "targetModule": "business.cicd",
+      "capability": "argocd application reconciliation",
+      "required": false,
+      "defaultEnabled": true,
+      "configSchemaVersion": 1,
+      "configScope": "instance",
+      "description": "ArgoCD 应用状态对账后台任务"
+    }
+  ],
+  "compositionRoot": {
+    "wiringEntry": "backend/modules/business/opsinit/opsinit.go (InitK8sModule / InitK8sModuleWithOptions receive hostLookup bizcap.HostLookupReader and optional BizScopeReader)",
+    "k8sExportsPort": "k8s.NewTargetReader returns bizcap.K8sTargetReader (provides k8s.target.reader)",
+    "k8sAlternativePorts": {
+      "cmdbHostLookup": {
+        "port": "bizcap.HostLookupReader",
+        "consumer": "k8s/install/install.go NewInstallService",
+        "guards": "s.hostLookup != nil && hostIntegrationEnabled() (integration switch k8s.cmdb.remote_install)",
+        "behaviorWhenMissing": "remote host install integration blocked safely; core cluster management unaffected"
+      },
+      "bizScopeReference": {
+        "port": "bizcap.BizScopeReferenceReader / bizcap.BizScopeReader",
+        "consumer": "k8s target reader / cluster metadata scope mapping",
+        "behaviorWhenMissing": "no cross-module private table read"
+      },
+      "k8sTargetReaderForConsumers": {
+        "port": "bizcap.K8sTargetReader",
+        "providedTo": "applications / other consumers via business/capability contract layer"
+      }
+    }
+  },
+  "moduleStats": {
+    "cmdb": {
+      "nonTestGoFiles": 77,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 3,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "AvailableHostQuery": 1,
+        "BindOwnershipRequest": 2,
+        "BizScopeReader": 8,
+        "BizScopeRef": 10,
+        "CMDBHostDiscoveryCapability": 1,
+        "CMDBHostFingerprintRecorder": 1,
+        "CMDBHostReader": 1,
+        "CMDBHostSnapshot": 2,
+        "CMDBOwnershipCommand": 1,
+        "DeployCMDBCapability": 2,
+        "DeployHostResolveRequest": 1,
+        "DeployHostTarget": 1,
+        "DeployHostWritebackRequest": 1,
+        "ErrTargetSelectionConflict": 1,
+        "ErrTargetSelectionInvalid": 1,
+        "HostIDsQuery": 1,
+        "HostLookupQuery": 1,
+        "HostLookupReader": 2,
+        "HostPage": 18,
+        "HostRef": 6,
+        "HostScopeQuery": 1,
+        "InstalledComponentUpsert": 1,
+        "SelectionHost": 1,
+        "ServiceInstanceReferenceReader": 2,
+        "TargetSelection": 1,
+        "TargetSelectionCapability": 1,
+        "TargetSelectionResult": 1,
+        "UnbindOwnershipRequest": 2
+      }
+    },
+    "k8s": {
+      "nonTestGoFiles": 68,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 2,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "BizScopeReader": 8,
+        "BizScopeRef": 7,
+        "BizScopeReferenceReader": 2,
+        "CMDBHostDiscoveryCapability": 6,
+        "CMDBHostSnapshot": 8,
+        "HostConnectivityReachable": 4,
+        "HostConnectivityUnreachable": 9,
+        "HostLookupQuery": 2,
+        "HostLookupReader": 6,
+        "K8sTargetQuery": 1,
+        "K8sTargetReader": 3,
+        "K8sTargetRef": 8
+      }
+    },
+    "deploy": {
+      "nonTestGoFiles": 34,
+      "siblingBusinessPackageImports": [
+        {
+          "module": "applications",
+          "fileCount": 3,
+          "sampleFiles": [
+            "backend/modules/business/deploy/deploy.go",
+            "backend/modules/business/deploy/deploy_service.go",
+            "backend/modules/business/deploy/service_link.go"
+          ]
+        }
+      ],
+      "nonSystemTableCount": 2,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "ActiveBizScopeLister": 1,
+        "BizScopeReader": 9,
+        "BizScopeReferenceReader": 1,
+        "CMDBHostFingerprintRecorder": 1,
+        "CMDBHostReader": 2,
+        "DeployCMDBCapability": 16,
+        "DeployHostResolveRequest": 3,
+        "DeployHostWritebackRequest": 2,
+        "DeployReadCapabilityBinder": 1,
+        "DeploymentReferenceReader": 2,
+        "ErrTargetSelectionConflict": 5,
+        "ErrTargetSelectionInvalid": 9,
+        "HostIDsQuery": 7,
+        "HostRef": 1,
+        "InstalledComponentUpsert": 9,
+        "ServiceInstanceStateApplier": 12,
+        "ServiceInstanceStateTransition": 4,
+        "TargetSelection": 6,
+        "TargetSelectionCapability": 12,
+        "TargetSelectionResult": 2
+      }
+    },
+    "applications": {
+      "nonTestGoFiles": 11,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 0,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "BizScopeReader": 2,
+        "BizScopeRef": 1,
+        "BizScopeReferenceReader": 1,
+        "CMDBHostReader": 2,
+        "DeploymentReferenceReader": 5,
+        "HostIDsQuery": 2,
+        "HostRef": 3,
+        "K8sTargetQuery": 1,
+        "K8sTargetReader": 2,
+        "ServiceInstanceReferenceReader": 1,
+        "ServiceInstanceStateApplier": 3,
+        "ServiceInstanceStateTransition": 2
+      }
+    },
+    "observability": {
+      "nonTestGoFiles": 26,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 0,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {}
+    },
+    "bizscope": {
+      "nonTestGoFiles": 11,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 0,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "AvailableHostQuery": 2,
+        "BindOwnershipRequest": 2,
+        "BizScopeRef": 12,
+        "BizScopeReferenceReader": 5,
+        "CMDBHostReader": 3,
+        "CMDBOwnershipCommand": 3,
+        "HostIDsQuery": 1,
+        "HostPage": 6,
+        "HostScopeQuery": 4,
+        "UnbindOwnershipRequest": 2
+      }
+    },
+    "filedist": {
+      "nonTestGoFiles": 16,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 0,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {
+        "DeployHostResolveRequest": 2,
+        "DeployHostTarget": 5,
+        "ErrTargetSelectionConflict": 4,
+        "TargetSelection": 3,
+        "TargetSelectionCapability": 4
+      }
+    },
+    "modulegovernance": {
+      "nonTestGoFiles": 8,
+      "siblingBusinessPackageImports": [],
+      "nonSystemTableCount": 0,
+      "foreignBusinessTableReferences": [],
+      "capabilityPortsReferenced": {}
+    }
+  },
+  "k8sMigrationSQLFiles": [
+    {
+      "file": "backend/modules/business/k8s/migrations/000051_k8s_rbac_grants.down.sql",
+      "bytes": 181,
+      "referencesForeign": false
+    },
+    {
+      "file": "backend/modules/business/k8s/migrations/000051_k8s_rbac_grants.up.sql",
+      "bytes": 4591,
+      "referencesForeign": false
+    },
+    {
+      "file": "backend/modules/business/k8s/migrations/000052_unified_sync_center.down.sql",
+      "bytes": 200,
+      "referencesForeign": false
+    },
+    {
+      "file": "backend/modules/business/k8s/migrations/000052_unified_sync_center.up.sql",
+      "bytes": 5604,
+      "referencesForeign": false
+    }
+  ],
+  "crossModulePrivateTableSummary": 0
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-02-01",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/kub-02-01-module-ownership",
+    "baseCommit": "caab358d3b738e6eb966da26479dde2032f112a2",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-kub-02-01/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "go -C backend test -race ./modules/business/modulegovernance/...",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "golangci-lint run ./modules/business/modulegovernance",
+      "cwd": "backend",
+      "status": "passed",
+      "detail": "0 issues"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local (dedicated temp DB and GOFLAGS=-p=1)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "17/17 steps passed"
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:scripts",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/kub0201-evidence.mjs (optional modules disabled, imported cluster managed, restricted 403)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "ui-evidence.json ok=true"
+    }
+  ]
+}

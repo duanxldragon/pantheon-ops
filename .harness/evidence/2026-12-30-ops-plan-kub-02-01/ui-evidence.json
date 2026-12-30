@@ -1,0 +1,189 @@
+{
+  "startedAt": "2026-12-30T14:31:34.349Z",
+  "checks": [
+    {
+      "name": "importClusterViaApi",
+      "http": 200,
+      "code": 200,
+      "message": "success",
+      "ok": true
+    },
+    {
+      "name": "restrictedZeroSideEffect",
+      "ok": true
+    },
+    {
+      "name": "disableFourOptionalModulesViaApi",
+      "ok": true
+    },
+    {
+      "name": "moduleStatesPersistedDesiredDisabled",
+      "ok": true
+    },
+    {
+      "name": "importedClusterManageableWithOptionalModulesDisabled",
+      "ok": true
+    },
+    {
+      "name": "ui.governance-modules-zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.governance-modules-zh-dark-390",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster-list-managed-without-cmdb-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster-list-managed-390",
+      "ok": true
+    },
+    {
+      "name": "ui.restrictedModuleGovernanceForbidden",
+      "ok": true
+    }
+  ],
+  "moduleStatesAfterDisable": [
+    {
+      "id": "business.applications",
+      "desired": "enabled",
+      "runtime": "active"
+    },
+    {
+      "id": "business.bizscope",
+      "desired": "disabled",
+      "runtime": "restart_required"
+    },
+    {
+      "id": "business.cicd",
+      "desired": "enabled",
+      "runtime": "active"
+    },
+    {
+      "id": "business.cmdb",
+      "desired": "disabled",
+      "runtime": "restart_required"
+    },
+    {
+      "id": "business.deploy",
+      "desired": "disabled",
+      "runtime": "restart_required"
+    },
+    {
+      "id": "business.filedist",
+      "desired": "enabled",
+      "runtime": "active"
+    },
+    {
+      "id": "business.k8s",
+      "desired": "enabled",
+      "runtime": "active"
+    },
+    {
+      "id": "business.observability",
+      "desired": "disabled",
+      "runtime": "restart_required"
+    }
+  ],
+  "forbidden": [
+    {
+      "method": "PUT",
+      "path": "/business/module-governance/modules/business.cmdb/state",
+      "http": 200,
+      "code": 403,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters",
+      "http": 200,
+      "code": 403,
+      "ok": true
+    },
+    {
+      "method": "PUT",
+      "path": "/business/k8s/clusters/1",
+      "http": 200,
+      "code": 403,
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/screenshots/governance-modules-zh-light-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/screenshots/governance-modules-zh-dark-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "dark",
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/screenshots/cluster-list-managed-without-cmdb-1440.png",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/screenshots/cluster-list-managed-390.png",
+      "width": 390,
+      "height": 844,
+      "colorMode": "light",
+      "overflow": 0
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/screenshots/restricted-module-governance-forbidden-1440.png",
+      "kind": "restricted-forbidden"
+    }
+  ],
+  "clusterId": 1,
+  "moduleStateTable": "biz_ops_module_state",
+  "disableResults": [
+    {
+      "mod": "business.deploy",
+      "http": 200,
+      "code": 200,
+      "message": "success",
+      "ok": true
+    },
+    {
+      "mod": "business.cmdb",
+      "http": 200,
+      "code": 200,
+      "message": "success",
+      "ok": true
+    },
+    {
+      "mod": "business.observability",
+      "http": 200,
+      "code": 200,
+      "message": "success",
+      "ok": true
+    },
+    {
+      "mod": "business.bizscope",
+      "http": 200,
+      "code": 200,
+      "message": "success",
+      "ok": true
+    }
+  ],
+  "manageResults": {
+    "listCode": 200,
+    "listContainsCluster": true,
+    "detailCode": 200,
+    "updateCode": 200,
+    "updateMessage": "success",
+    "dbNameAfter": "可选模块关闭后仍可管理"
+  },
+  "finishedAt": "2026-12-30T14:33:07.417Z",
+  "ok": true
+}

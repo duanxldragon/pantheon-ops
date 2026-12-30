@@ -85,7 +85,7 @@ test.describe('Module governance settings entry smoke', () => {
 
     // Integrations tab: required integration is locked and cannot be toggled.
     await page.getByRole('tab', { name: '模块集成' }).click();
-    const requiredRow = page.getByRole('row').filter({ hasText: 'deploy.service.state' }).first();
+    const requiredRow = page.getByRole('row').filter({ hasText: 'deploy.applications.state' }).first();
     await expect(requiredRow).toBeVisible();
     await expect(requiredRow).toContainText('必需集成，不可关闭');
     await expect(requiredRow.getByRole('button', { name: '停用' })).toHaveCount(0);
@@ -123,19 +123,19 @@ test.describe('Module governance settings entry smoke', () => {
     const createdRoles: number[] = [];
 
     try {
-      // Real backend dependency error: business.deploy requires business.service.
+      // Real backend dependency error: business.deploy requires business.applications.
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/business/module-governance', { waitUntil: 'networkidle' });
-      const serviceRow = page.getByRole('row').filter({ hasText: /business\.service(?![-_])/ }).first();
-      await expect(serviceRow).toBeVisible();
-      await serviceRow.getByRole('button', { name: '停用' }).click();
+      const applicationsRow = page.getByRole('row').filter({ hasText: 'business.applications' }).first();
+      await expect(applicationsRow).toBeVisible();
+      await applicationsRow.getByRole('button', { name: '停用' }).click();
       const popconfirm = page.locator('.arco-popconfirm:visible');
       await expect(popconfirm).toBeVisible();
       await popconfirm.getByRole('button', { name: '确定' }).click();
       await expect(
         page.locator('.arco-message:visible').filter({ hasText: '必需依赖模块未启用' }).first(),
       ).toBeVisible();
-      await expect(serviceRow).toContainText('期望启用');
+      await expect(applicationsRow).toContainText('期望启用');
       await capture(page, testInfo, 'module-governance-dependency-error-1440');
 
       // Restricted role with no module governance permission.
