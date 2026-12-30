@@ -17,7 +17,7 @@ func TestApplicationsIdentifierMigrationIsReplayable(t *testing.T) {
 	if err := db.Create(&ModuleStateRecord{ModuleID: legacyApplicationsModuleID, DesiredState: string(DesiredDisabled), ConfigVersion: 7, UpdatedBy: "legacy", CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 		t.Fatalf("insert legacy module: %v", err)
 	}
-	if err := db.Create(&IntegrationRecord{IntegrationID: "service.cmdb.host", Enabled: false, Required: false, ConfigSchemaVersion: 3, ConfigScope: ScopeInstance, ValidationStatus: "valid", CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+	if err := db.Create(&IntegrationRecord{IntegrationID: "service.cmdb.host", Enabled: false, Required: false, ConfigSchemaVersion: 3, ConfigScope: ScopeInstance, ValidationStatus: "valid", ChangedAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 		t.Fatalf("insert legacy integration: %v", err)
 	}
 	if err := service.Migrate(); err != nil {

@@ -42,7 +42,7 @@
   "scripts": {
     "dev": "vite",
     "predev": "npm run patch:arco-react19",
-    "prebuild": "npm run patch:arco-react19 && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
+    "prebuild": "npm run patch:arco-react19 && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:i18n-snapshot && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
     "build": "tsc -b && vite build",
     "build:lib": "cross-env BUILD_MODE=library tsc -b && cross-env BUILD_MODE=library vite build",
     "patch:arco-react19": "node ./scripts/patch-arco-react19.mjs",
@@ -67,10 +67,11 @@
     "test:generator:quality": "node ./scripts/run-generator-quality-contract-test.mjs",
     "test:lowcode:smoke": "node ./scripts/run-lowcode-smoke.mjs",
     "test:generator:smoke": "npm run test:generator:dashboard-widget && npm run test:generator:quality && npm run test:lowcode:smoke && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope",
-    "audit:i18n-locales": "node ./scripts/audit-i18n-locales.mjs",
+    "audit:i18n-locales": "node ./scripts/audit-i18n-locales.mjs && npm run check:i18n-snapshot",
     "audit:i18n-runtime": "node ./scripts/report-system-i18n-audit.mjs",
     "cleanup:i18n-unused-placeholders": "node ./scripts/cleanup-unused-i18n-placeholders.mjs",
     "type-check": "tsc -b",
+    "check:i18n-snapshot": "node ./scripts/export-i18n-builtin-snapshot.mjs --check && node --test ./scripts/export-i18n-builtin-snapshot.test.mjs",
     "export:i18n-builtin-snapshot": "cd .. && node frontend/scripts/export-i18n-builtin-snapshot.mjs",
     "lint": "eslint .",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
@@ -201,7 +202,7 @@
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^5.4.2"
     },
-    "minimatch@>=7.0.0": "11.0.10",
+    "minimatch@>=7.0.0": "11.0.25",
     "glob@>=13.0.5 <=14.0.5": "14.0.6"
   },
   "exports": {

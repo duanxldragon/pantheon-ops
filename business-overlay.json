@@ -42,6 +42,7 @@
     "backend/modules/business/opsinit",
     "backend/modules/business/navigation",
     "backend/modules/business/retired_modules_overlay.go",
+    "backend/modules/business/architecture_contract_test.go",
     "backend/modules/business/secrets",
     "backend/modules/business/applications",
     "backend/modules/business/shared",
@@ -191,12 +192,18 @@
     "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
     "docs/quality-governance/security-gates",
     "docs/architecture/module-governance",
+    "docs/architecture/business-navigation-ia.md",
     "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md"
   ],
   "backendModules": [
     {
       "alias": "opsinit",
       "importPath": "pantheon-base/modules/business/opsinit",
+      "init": "Init"
+    },
+    {
+      "alias": "navigation",
+      "importPath": "pantheon-base/modules/business/navigation",
       "init": "Init"
     }
   ],
@@ -353,6 +360,10 @@
     },
     {
       "key": "business/applications/ServiceCatalog",
+      "importPath": "../../modules/business/applications/ServiceCatalog"
+    },
+    {
+      "key": "business/service/ServiceCatalog",
       "importPath": "../../modules/business/applications/ServiceCatalog"
     },
     {

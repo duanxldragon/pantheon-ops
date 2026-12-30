@@ -40,7 +40,6 @@ export const businessOverlayComponentRegistry = {
   'business/k8s/storage/StorageList': defineRegistryEntry(() => import('../../modules/business/k8s/storage/StorageList')),
   'business/k8s/backup/BackupList': defineRegistryEntry(() => import('../../modules/business/k8s/backup/BackupList')),
   'business/applications/ServiceCatalog': defineRegistryEntry(() => import('../../modules/business/applications/ServiceCatalog')),
-  // Legacy menu rows may still carry the old component key during migration.
   'business/service/ServiceCatalog': defineRegistryEntry(() => import('../../modules/business/applications/ServiceCatalog')),
   'business/observability/MonitoringCenter': defineRegistryEntry(() => import('../../modules/business/observability/MonitoringCenter')),
   'business/observability/AlertCenter': defineRegistryEntry(() => import('../../modules/business/observability/AlertCenter')),

@@ -96,6 +96,19 @@ English version: [I18N_MODULE_DESIGN.en.md](./I18N_MODULE_DESIGN.en.md)
 - 不为了想象中的未来市场预扩 locale
 - 新增 locale 必须由真实交付需求驱动
 
+### 内置资源与扩展包
+
+治理概览和缺失明细以数据库出现的键为范围。一个语言有有效数据库值或该语言的有效内置值时算作已覆盖。空白、方括号占位和仅从其他语言继承的显示回退均不能证明已翻译。显式同文（例如 API）有效。概览按缺失的键与语言组合计数，明细按键分组。补齐操作只创建不存在的记录，已有占位需编辑或导入译文。
+
+消费方注入扩展包时，将同语言资源通过默认导入展开到对应的 `frontend/src/i18n/resources/<locale>.ts`。语言文件使用 `<locale>.ts` 或 `*.<locale>.ts` 命名。导出按基础包、覆盖包、生成包的顺序合并。完成注入后、编译 Go 服务前执行以下命令。
+
+```sh
+npm --prefix frontend run export:i18n-builtin-snapshot
+npm --prefix frontend run check:i18n-snapshot
+```
+
+将生成的 `backend/modules/system/i18n/builtin_locale_resources.json` 一并纳入构建。快照通过 Go embed 编译进服务，更新后需重新构建并重启。前端仍可回退到英文。历史数据库里已经写入的非空英文会保留，不能仅凭文本相同判定为误填。
+
 ## 3.3 唯一性约束
 
 `system_i18n` 运行时资产的唯一性应按：

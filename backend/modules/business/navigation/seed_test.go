@@ -8,7 +8,7 @@ import (
 )
 
 type navigationTestMenu struct {
-	ID        uint64 `gorm:"primaryKey;autoIncrement:false"`
+	ID        uint64 `gorm:"primaryKey;autoIncrement"`
 	ParentID  uint64
 	TitleKey  string
 	Path      string

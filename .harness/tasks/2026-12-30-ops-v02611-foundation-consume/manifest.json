@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-v02611-foundation-consume",
+  "title": "消费 pantheon-base-v0.26.11 并收口导航/i18n/测试兼容（Foundation Consume）",
+  "goal": "锁定并消费官方 pantheon-base-v0.26.11 发行，引入 OTLP 1.48.0 与 minimatch 11.0.25 漏洞修复及 i18n 覆盖修正，保持业务 overlay 与兼容合同完整并通过 CI 合入。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-29-ops-next-stage-program"
+  ],
+  "parentTask": "2026-12-29-ops-next-stage-program",
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-v02611-foundation-consume.task.md",
+  "scope": {
+    "in": [
+      "官方资产锁定 foundation-release.lock.json 与 clean rebuild 同步",
+      "OTLP/minimatch 安全升级与 i18n 内置快照再导出",
+      "navigation i18n 静态五语言翻译与测试夹具修正"
+    ],
+    "out": [
+      "pantheon-base 仓库修改",
+      "业务权限码/API/表名破坏"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/*",
+      "docs/harness/tasks/2026-12-30-ops-v02611-foundation-consume.task.md",
+      ".harness/evidence/2026-12-30-ops-v02611-foundation-consume/*",
+      "frontend/src/modules/business/navigation/locales/*",
+      "backend/modules/business/navigation/module.go"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "business-overlay.json",
+      ".foundation/allowed-drift.json",
+      "backend/go.mod",
+      "backend/go.sum",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "VERSION",
+      "README.md",
+      "docs/PROJECT_INHERITANCE.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "implementationNotes": [
+    "导航 seed 通过 backendModules 的 navigation.Init 注入，business.go 与 clean rebuild 一致",
+    "根 tracked 树与 clean rebuild 树 missing=0 diff=0",
+    "builtin_locale_resources.json 在根与重建目录分别导出字节一致"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.11",
+      "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay-02611-v4",
+      "node scripts/business-overlay/check-business-overlay.mjs",
+      "node scripts/business-overlay/check-shared-drift.mjs"
+    ],
+    "runtimeEvidence": [
+      "evidence commands.json / test-log.md / summary.md"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-v02611-foundation-consume/",
+    "reviewPath": ".harness/evidence/2026-12-30-ops-v02611-foundation-consume/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-v02611-foundation-consume.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-v02611-foundation-consume/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-v02611-foundation-consume/review.md",
+    "changeRef": "PR #326",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/plan.md",
+      ".harness/tasks/2026-12-30-ops-v02611-foundation-consume/EXECUTION_QUEUE.md"
+    ]
+  }
+}

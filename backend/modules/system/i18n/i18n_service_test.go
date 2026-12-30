@@ -234,14 +234,18 @@ func TestI18nService_SyncMissingKeysReturnsCreatedKeys(t *testing.T) {
 	if resp.Count < 0 || len(resp.Keys) == 0 {
 		t.Fatalf("invalid sync response: %#v", resp)
 	}
+	var rows []SystemI18n
+	if err := db.Select("key", "locale", "updated_by").Where("`key` IN ?", resp.Keys).Find(&rows).Error; err != nil {
+		t.Fatalf("load synchronized translations: %v", err)
+	}
+	writers := make(map[i18nLocaleKey]string, len(rows))
+	for _, row := range rows {
+		writers[i18nLocaleKey{Locale: row.Locale, Key: row.Key}] = row.UpdatedBy
+	}
 	for _, key := range resp.Keys {
 		for _, locale := range []string{"zh-CN", "en-US", "ja-JP", "ko-KR", "fr-FR"} {
-			var row SystemI18n
-			if err := db.Where("`key` = ? AND locale = ?", key, locale).First(&row).Error; err != nil {
-				t.Fatalf("load synchronized key %s/%s: %v", key, locale, err)
-			}
-			if row.UpdatedBy != "admin" {
-				t.Fatalf("expected synchronized key %s/%s to record updated_by=admin, got %q", key, locale, row.UpdatedBy)
+			if writer := writers[i18nLocaleKey{Locale: locale, Key: key}]; writer != "admin" {
+				t.Fatalf("expected synchronized key %s/%s to record updated_by=admin, got %q", key, locale, writer)
 			}
 		}
 	}
@@ -391,6 +395,30 @@ func TestI18nService_FillMissingLocales(t *testing.T) {
 		if count != 0 {
 			t.Fatalf("expected filtered fill to skip system.iam row for %s, got %d", locale, count)
 		}
+	}
+}
+
+func TestMissingLocalesMatchesCoverageAfterPlaceholderFill(t *testing.T) {
+	_, service := newI18nTestServiceWithRawTable(t)
+	const key = "extension.coverage.title"
+	seedI18nRows(t, service,
+		SystemI18n{Module: "extension", Key: key, Locale: "zh-CN", Value: "标题"},
+		SystemI18n{Module: "extension", Key: key, Locale: "en-US", Value: "Title"},
+		SystemI18n{Module: "extension", Key: key, Locale: "ja-JP", Value: " "},
+	)
+	for _, want := range []int64{2, 0} {
+		filled, err := service.FillMissingLocales("extension")
+		if err != nil || filled.Created != want {
+			t.Fatalf("expected %d new rows, got %+v, err=%v", want, filled, err)
+		}
+	}
+	overview, err := service.GetOverview()
+	if err != nil || overview.MissingLocaleCount != 3 {
+		t.Fatalf("unexpected coverage: %+v, err=%v", overview, err)
+	}
+	missing, err := service.ListMissingLocales("extension")
+	if err != nil || len(missing.Items) != 1 || missing.Items[0].Key != key || len(missing.Items[0].MissingLocales) != 3 {
+		t.Fatalf("expected three ineffective locales: %+v, err=%v", missing, err)
 	}
 }
 

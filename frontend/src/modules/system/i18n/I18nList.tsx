@@ -485,29 +485,29 @@ const I18nList: React.FC = () => {
     () => [
       {
         label: t('i18n.hero.records'),
-        value: overview?.totalEntries || total,
+        value: String(overview?.totalEntries ?? total),
         description: t('i18n.hero.recordsHint'),
       },
       {
         label: t('i18n.hero.entries'),
-        value: overview?.uniqueKeyCount || 0,
+        value: String(overview?.uniqueKeyCount ?? 0),
         description: t('i18n.hero.entriesHint'),
       },
       {
         label: t('i18n.hero.groups'),
-        value: overview?.groupCount || groupOptions.length,
+        value: String(overview?.groupCount ?? groupOptions.length),
         description: t('i18n.hero.groupsHint'),
       },
       {
-        tone: 'warning' as const,
+        tone: overview?.missingValueCount ? ('warning' as const) : ('neutral' as const),
         label: t('i18n.hero.missingValues'),
-        value: overview?.missingValueCount || 0,
+        value: String(overview?.missingValueCount ?? 0),
         description: t('i18n.hero.missingValuesHint'),
       },
       {
-        tone: 'warning' as const,
+        tone: overview?.missingLocaleCount ? ('warning' as const) : ('neutral' as const),
         label: t('i18n.hero.missingLocales'),
-        value: overview?.missingLocaleCount || 0,
+        value: String(overview?.missingLocaleCount ?? 0),
         description: t('i18n.hero.missingHint'),
       },
       {
@@ -517,7 +517,7 @@ const I18nList: React.FC = () => {
       },
       ...(overview?.coverage.map((item) => ({
         label: item.locale,
-        value: item.entryCount,
+        value: String(item.entryCount),
         description: t('i18n.stats.localeCoverage', {
           locale: item.locale,
           entries: item.entryCount,
