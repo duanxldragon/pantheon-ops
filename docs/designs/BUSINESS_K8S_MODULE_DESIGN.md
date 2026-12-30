@@ -5,7 +5,7 @@ layer: business/k8s
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-08-24
+updated_at: 2026-12-30
 ---
 
 # Kubernetes 业务模块设计
@@ -13,6 +13,8 @@ updated_at: 2026-08-24
 English version: [BUSINESS_K8S_MODULE_DESIGN.en.md](./BUSINESS_K8S_MODULE_DESIGN.en.md)
 
 > 状态说明：Active（Service CRUD 和外部运行矩阵为 V1 冻结目标）
+
+[Web 集群交付目标设计](#14-web-集群交付目标设计) 与 [执行队列](../../.harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md) 约束后续建设。下列 1–13 节保留原阶段合同，未验收的新能力不能对外宣称可用。
 
 ## 1. 目标与事实源
 
@@ -30,7 +32,7 @@ English version: [BUSINESS_K8S_MODULE_DESIGN.en.md](./BUSINESS_K8S_MODULE_DESIGN
 - Service 通过 `K8sTargetReader` 验证 target，不直接依赖 Cluster/Namespace service。
 - Cluster 删除通过 `ReferenceChecker` 检查 Release 和 ServiceInstance 引用。
 - 所有 Kubernetes 调用先验证 Token、Casbin、DataScope、Cluster ownership 和 NamespaceBinding。
-- VM Deploy 与 K8s Release 共享 Service 身份和审计语义，但不共享执行器或任务表。
+- VM Deploy 与 Kubernetes Release 共享 Service 身份和审计语义，但不共享执行器或任务表。
 
 ## 3. 功能范围
 
@@ -151,8 +153,8 @@ T01（2026-11-20-ops-review-baseline-and-decisions）冻结补充：Cluster/凭�
 
 - V1 不建立 Kubernetes 对象到 CMDB 的全量同步。
 - V1 不实现 GitOps、Helm controller、跨集群调度或 Cluster Admin 默认授权。
-- V1 不把 K8s Release 合并进 VM Deploy 执行器。
-- P1 前不建立通用 Resource/K8s fact copy。
+- V1 不把 Kubernetes Release 合并进 VM Deploy 执行器。
+- P1 前不建立通用 Resource/Kubernetes fact copy。
 
 ## 13. 验收
 
@@ -164,3 +166,41 @@ T01（2026-11-20-ops-review-baseline-and-decisions）冻结补充：Cluster/凭�
 - 菜单、权限、i18n、migration、frontend build 和 V1 冻结门禁通过。
 
 发布状态以 [V1 冻结检查表](../V1_RELEASE_CHECKLIST.md) 为准。
+
+## 14. Web 集群交付目标设计
+
+### 14.1 产品与代码边界
+
+产品、菜单、表单、通知、帮助和交付报告使用 Kubernetes 全称。保留既有 business/k8s 目录、business.k8s 模块 ID、路由、权限、表名、翻译键、Go/TypeScript 符号和第三方协议字段。重命名不能造成历史链接失效、权限重置或数据迁移。运行时展示名任务见 KUB-01。
+
+集群交付位于 Ops 的 Kubernetes 模块内。一个 Go 进程托管 API 和限并发后台作业，一个前端工程，共用数据库和 Redis。平台可先在单台管理机启动，启动不要求已有目标集群。禁止为开发另起管理服务。复用 Base 认证、租户、审计及 Ops 凭据引用与任务基础设施。集群交付拥有节点计划、执行状态和集群生命周期，跨模块通过窄接口传递稳定 ID、受限操作和版本，禁止直读其他模块私表或回环 HTTP。未来抽取以契约测试、数据所有权清单和可替换适配器为前提。
+
+模块目录已将 CMDB 与 BizScope 列为可选，但现有主机安装依赖 CMDB，已有集群内安装也不能证明裸机可交付。保留这些路径，新增独立的节点录入和凭据引用入口。直接录入只保存执行所需的节点身份、地址、主机指纹和授权引用，不建立第二套资产台账。CMDB 启用后可授权选机；停用后已引用资产不得自动转换为无约束直连。原生管理不能强依赖 Deploy、应用、组件中心或可观测性。
+
+项目关闭时，已绑定范围仍须验证原授权，无法验证时拒绝写操作；新建的非项目集群必须显式授予集群与命名空间权限。所有阶段复核租户、数据权限、操作权限和目标，禁止默认全局管理权限。停用模块阻止新任务，已有任务进入可恢复的安全停止点，保留审计和清理入口。
+
+### 14.2 Web 交付流程
+
+| 阶段       | 操作及验收                                                                                                                                                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 入口       | 新建集群、导入已有集群分流。导入只验证身份、连接、版本与权限，禁止初始化节点。展示纳管来源、可操作范围与缺失能力                                                                                                                         |
+| 基础与介质 | 选择名称、版本、系统、架构、运行时、在线或离线。离线先校验介质摘要、来源、架构、依赖和镜像齐备，可直接预载；不得依赖待建集群中的 Harbor                                                                                                  |
+| 节点与拓扑 | 手动录入、批量导入或授权选机。分配控制面、工作节点和存储，检测重复主机、已有集群成员、磁盘、时间、系统依赖和凭据权限。首批限定单控制面与内置 etcd，高可用另验                                                                            |
+| 网络与存储 | 统一 API 地址、负载均衡、节点网卡、Pod 与 Service 网段、DNS、CNI、数据目录和存储类。检测地址冲突、证书地址及端口。不得自动清盘                                                                                                           |
+| 扩展       | 按兼容矩阵选择入口、存储、监控、日志和备份。必选依赖缺失阻断，可选组件失败单独标记降级                                                                                                                                                   |
+| 计划       | 逐项列出通过、警告、阻断、未知及处理建议。必选未知不能通过。展示受影响主机、配置差异与不可回退动作。预检后单独确认，快照变化返回冲突并重算                                                                                               |
+| 执行       | 以受支持版本的 kubeadm 配置生成计划，准备系统和运行时、分发镜像、初始化首个控制面、安装网络、加入其余节点、安装扩展、验收。明确阶段依赖，不能等待未装网络的节点全部 Ready 才安装网络                                                     |
+| 恢复       | 每集群互斥、每节点检查点、任务租约、脱敏日志和断线续看。浏览器断开不终止任务。进程重启先查远端事实，再续跑安全步骤。禁止盲目重做 init、join 或 reset。取消不等于卸载                                                                     |
+| 交接       | 独立验证 API、节点 Ready、系统 Pod、跨节点网络、DNS、声明的存储与工作负载。初始化 Namespace、配额、RBAC、ServiceAccount 和仓库绑定。按所选蓝图实测私有镜像拉取、配置访问、最小权限及应用健康。分别显示集群就绪、初始化进度与应用交付状态 |
+
+运行凭据只经授权引用获取。加入令牌、私钥、证书密钥和管理员配置不得进入页面、任务快照、日志或报告。超时、控制面不可达和执行结果不确定时保留现场并暂停。删除纳管记录、退役节点、销毁集群和恢复控制面是不同操作，分别检查依赖、备份和授权。禁止销毁承载当前管理端的集群。
+
+### 14.3 组合验收与替代范围
+
+- 最小组合只启用必要公共能力和 Kubernetes。空环境可打开 Web 向导，接入已有集群，可通过受控节点执行能力交付新集群，原生仓库绑定可使用已有 Secret。禁用 CMDB、Deploy、组件中心、可观测性后服务端和页面均需回归。
+- 组合模式可选 CMDB、项目环境、Harbor、Nacos 与告警。组件中心维护账号和权限，Kubernetes 管理命名空间内的 Secret 与绑定；切换模式不改变原资源所有权。
+- 反向组合停用 Kubernetes 后，主机和传统部署仍可工作，集群入口、后台同步和新增写操作按模块策略停用。验证同一产物、单管理进程和内存峰值。
+- 对照 KubeSphere 的工作空间授权、资源浏览和排障，以及 Rancher 的多集群纳管、项目授权和生命周期，按客户实际使用场景保留差距表。迁移演练应覆盖既有项目、授权、入口、存储、扩展、监控、备份和回退。原控制器负责的资源先只读对照，逐项确认唯一写入者后切换。未完成真实环境对照前不宣称等价替代。
+- 轻量开发用模拟执行器与已有远端测试集群。已有集群的资源操作测试不能替代隔离虚拟机上的 kubeadm 新装、断网、节点故障和恢复演练。高可用控制面、负载均衡、etcd 仲裁及逐版本升级分别验收。
+
+参考 [kubeadm 初始化](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/)、[Kubernetes 高可用拓扑](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/)、[KubeSphere 集群可见性](https://www.kubesphere.io/docs/v4.1/07-cluster-management/09-cluster-settings/02-cluster-visibility/) 和 [Rancher 已有集群接入](https://ranchermanager.docs.rancher.com/v2.14/how-to-guides/new-user-guides/kubernetes-clusters-in-rancher-setup/register-existing-clusters)。

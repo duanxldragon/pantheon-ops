@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "taskId": "2026-12-30-ops-delivery-001",
   "title": "环境交付 001 · 离线关联计划预检",
-  "goal": "实施人员可检查已有环境的 Harbor、Nacos 和 K8s 绑定意图并定位阻断项。",
+  "goal": "实施人员可检查已有环境的 Harbor、Nacos 和 Kubernetes 绑定意图并定位阻断项。",
   "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
