@@ -29,5 +29,5 @@
 - RC1 正式人工签署（RC1-012 为维护者委托授权记录，非人工签名）。
 - WinRM 真机验收搁置（维护者授权，RC1 范围排除）。
 - CI 外部 `RELEASE_GATE_TOKEN` Secret 配置（仅影响 PR auto-merge 自动合并门槛）。
-- 前端 AlertCenter F7 变更未产出新增独立截图；渲染/界面证据由 type-check、lint、vitest、build 与全角色浏览器矩阵说明，最终视觉验收归维护者。
+- 前端 AlertCenter F7 已补齐 16 张真实浏览器截图（列表/详情/关闭态/409 冲突 × 1440/390 × Light/Dark），见 `screenshots/` 与 `screenshots/capture-result.json`：4 组 `listOverflow=0`、`detailOverflow=0`，仅预期 409 Conflict 网络日志，409 中文错误 toast 断言通过（由 NEXT-001 `2026-12-29-ops-next-001-baseline-closeout` 收口归档）。
 - `check-method-consumption` 因本地 harness checkout 从 receipt `33cebf6` 前进到 `8bf1f6c`（仅非策略文件变更）需以 `--allow-descendant` 验证通过，receipt pin 未擅自更新。

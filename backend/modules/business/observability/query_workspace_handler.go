@@ -541,6 +541,11 @@ func (h *ObservabilityHandler) readWorkspace(c *gin.Context, view bool) {
 
 // SaveView persists a query as a saved view.
 func (h *ObservabilityHandler) SaveView(c *gin.Context) {
+	if c.Param("id") != "" {
+		common.SetAuditMetadata(c, "observability.saved_view.audit.update", common.BusinessUpdate)
+	} else {
+		common.SetAuditMetadata(c, "observability.saved_view.audit.create", common.BusinessInsert)
+	}
 	state, err := h.bindQueryRequest(c)
 	if err != nil {
 		queryFailure(c, err)
@@ -586,10 +591,16 @@ func (h *ObservabilityHandler) SaveView(c *gin.Context) {
 }
 
 // DeleteHistory removes a query history entry.
-func (h *ObservabilityHandler) DeleteHistory(c *gin.Context) { h.deleteWorkspace(c, false) }
+func (h *ObservabilityHandler) DeleteHistory(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.query_history.audit.delete", common.BusinessDelete)
+	h.deleteWorkspace(c, false)
+}
 
 // DeleteView removes a saved view.
-func (h *ObservabilityHandler) DeleteView(c *gin.Context) { h.deleteWorkspace(c, true) }
+func (h *ObservabilityHandler) DeleteView(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.saved_view.audit.delete", common.BusinessDelete)
+	h.deleteWorkspace(c, true)
+}
 func (h *ObservabilityHandler) deleteWorkspace(c *gin.Context, view bool) {
 	state, err := h.bindQueryRequest(c)
 	if err != nil {

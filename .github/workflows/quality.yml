@@ -585,7 +585,7 @@ jobs:
           npm run test:smoke:business:cmdb
           npm run test:smoke:business:deploy:api
           npm run test:smoke:business:deploy
-          npm run test:smoke:business:service
+          npm run test:smoke:business:applications
           npm run test:smoke:business:k8s
 
       - name: Upload smoke artifacts

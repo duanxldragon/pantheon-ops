@@ -34,7 +34,7 @@ func TestBuildModulePlanDefaultEnablesAllVisibleModules(t *testing.T) {
 	for i, id := range plan.DependencyOrder {
 		position[id] = i
 	}
-	for _, dep := range []string{moduleService, moduleCMDB} {
+	for _, dep := range []string{moduleApplications, moduleCMDB} {
 		if position[dep] >= position[moduleDeploy] {
 			t.Fatalf("dependency %s must precede %s in plan order", dep, moduleDeploy)
 		}
@@ -98,7 +98,7 @@ func TestBuildModulePlanRejectsInvalidDesiredState(t *testing.T) {
 	// ValidateActivation is exercised through the same service path; the plan
 	// builder must surface dependency errors unchanged.
 	desired := map[string]modulegovernance.DesiredState{
-		moduleService: modulegovernance.DesiredDisabled,
+		moduleApplications: modulegovernance.DesiredDisabled,
 	}
 	if err := modulegovernance.ValidateActivation(desired); err == nil {
 		t.Fatal("disabling service while deploy is enabled must fail validation")

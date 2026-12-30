@@ -70,7 +70,19 @@ jobs:
         id: osv-scanner
         continue-on-error: true
         # v2.4.0 requires Go 1.26.4 while this repository is locked to Go 1.25.
-        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.3.3 scan --recursive --call-analysis=go --format json --output security-reports/osv-scanner.json .
+        run: |
+          set -euo pipefail
+          scan() {
+            go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.3.3 scan --recursive --call-analysis=go --format json --output security-reports/osv-scanner.json .
+          }
+          status=0
+          scan || status=$?
+          if [[ "$status" -gt 1 ]] || ! node scripts/osv-otlptrace-exception.mjs; then
+            exit "$status"
+          fi
+          trap 'rm -f backend/osv-scanner.toml' EXIT
+          mv security-reports/osv-scanner.json security-reports/osv-scanner-raw.json
+          scan
 
       - name: Upload dependency reports
         if: always()

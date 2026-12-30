@@ -1,7 +1,7 @@
 import type { ModuleConfig } from '../core/router/types';
 import { CmdbModule } from './business/cmdb';
 import { BizScopeModule } from './business/bizscope';
-import { ServiceModule } from './business/service';
+import { ApplicationsModule } from './business/applications';
 import { DeployModule } from './business/deploy';
 import { FiledistModule } from './business/filedist';
 import { K8sModule } from './business/k8s';
@@ -14,7 +14,7 @@ import { applyBusinessModuleRouteGuards } from './business/modulegovernance/rout
 export const overlayBusinessModules: ModuleConfig[] = [
   CmdbModule,
   BizScopeModule,
-  ServiceModule,
+  ApplicationsModule,
   DeployModule,
   FiledistModule,
   K8sModule,

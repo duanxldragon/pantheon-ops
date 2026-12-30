@@ -1,0 +1,86 @@
+[
+  {
+    "mode": "light",
+    "width": 1440,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "listColorMode": "light",
+    "listOverflow": 0,
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-events-light-1440.png",
+    "detailText": "告警事件详情\n规则名称\tF7 验收：主机不可达（结构化资源）\t严重程度\t\n严重\n\n状态\t\n告警中\n\t触发值\t1\n触发时间\t2026-12-30 10:15\t解决时间\t-\n关联资源\thost / #424242 / f7-live-host\t告警分组\tf7-live-host-group\n关闭时间\t-\t关闭人\t-\n触发查询（PromQL）\nup{job=\"node\"} == 0\n标签摘要\nhost=f7-live-host\nservice=f7-live-svc\n告警注解\ndescription\t验收：结构化资源 + 显式分组\nsummary\t主机 f7-live-host 不可达\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 10:15",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-detail-light-1440.png",
+    "closedText": "告警事件详情\n规则名称\tF7 验收：中间件实例异常（已关闭）\t严重程度\t\n警告\n\n状态\t\n已关闭\n\t触发值\t1\n触发时间\t2026-12-30 09:51\t解决时间\t-\n关联资源\tservice_instance / #2718 / f7-mysql-primary\t告警分组\tf7-live-instance-group\n关闭时间\t2026-12-30 10:01\t关闭人\tadmin\n触发查询（PromQL）\nmysql_up == 0\n标签摘要\ninstance=f7-mysql-primary\nservice=f7-mysql\n告警注解\nsummary\tMySQL 实例 f7-mysql-primary 不可用\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 09:51\n告警已手动关闭\n2026-12-30 10:01",
+    "closedShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-light-1440.png",
+    "closedAckHttp": 409,
+    "closedAckCode": 409,
+    "closedAckMessage": "observability.alert_event_closed",
+    "errorToast": "告警已关闭，无法继续处置",
+    "closed409Toast": "告警已关闭，无法继续处置",
+    "closed409Shot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-409-light-1440.png",
+    "detailOverflow": 0
+  },
+  {
+    "mode": "light",
+    "width": 390,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "listColorMode": "light",
+    "listOverflow": 0,
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-events-light-390.png",
+    "detailText": "告警事件详情\n规则名称\tF7 验收：主机不可达（结构化资源）\t严重程度\t\n严重\n\n状态\t\n告警中\n\t触发值\t1\n触发时间\t2026-12-30 10:15\t解决时间\t-\n关联资源\thost / #424242 / f7-live-host\t告警分组\tf7-live-host-group\n关闭时间\t-\t关闭人\t-\n触发查询（PromQL）\nup{job=\"node\"} == 0\n标签摘要\nhost=f7-live-host\nservice=f7-live-svc\n告警注解\ndescription\t验收：结构化资源 + 显式分组\nsummary\t主机 f7-live-host 不可达\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 10:15",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-detail-light-390.png",
+    "closedText": "告警事件详情\n规则名称\tF7 验收：中间件实例异常（已关闭）\t严重程度\t\n警告\n\n状态\t\n已关闭\n\t触发值\t1\n触发时间\t2026-12-30 09:51\t解决时间\t-\n关联资源\tservice_instance / #2718 / f7-mysql-primary\t告警分组\tf7-live-instance-group\n关闭时间\t2026-12-30 10:01\t关闭人\tadmin\n触发查询（PromQL）\nmysql_up == 0\n标签摘要\ninstance=f7-mysql-primary\nservice=f7-mysql\n告警注解\nsummary\tMySQL 实例 f7-mysql-primary 不可用\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 09:51\n告警已手动关闭\n2026-12-30 10:01",
+    "closedShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-light-390.png",
+    "closedAckHttp": 409,
+    "closedAckCode": 409,
+    "closedAckMessage": "observability.alert_event_closed",
+    "errorToast": "告警已关闭，无法继续处置",
+    "closed409Toast": "告警已关闭，无法继续处置",
+    "closed409Shot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-409-light-390.png",
+    "detailOverflow": 0
+  },
+  {
+    "mode": "dark",
+    "width": 1440,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "listColorMode": "dark",
+    "listOverflow": 0,
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-events-dark-1440.png",
+    "detailText": "告警事件详情\n规则名称\tF7 验收：主机不可达（结构化资源）\t严重程度\t\n严重\n\n状态\t\n告警中\n\t触发值\t1\n触发时间\t2026-12-30 10:15\t解决时间\t-\n关联资源\thost / #424242 / f7-live-host\t告警分组\tf7-live-host-group\n关闭时间\t-\t关闭人\t-\n触发查询（PromQL）\nup{job=\"node\"} == 0\n标签摘要\nhost=f7-live-host\nservice=f7-live-svc\n告警注解\ndescription\t验收：结构化资源 + 显式分组\nsummary\t主机 f7-live-host 不可达\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 10:15",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-detail-dark-1440.png",
+    "closedText": "告警事件详情\n规则名称\tF7 验收：中间件实例异常（已关闭）\t严重程度\t\n警告\n\n状态\t\n已关闭\n\t触发值\t1\n触发时间\t2026-12-30 09:51\t解决时间\t-\n关联资源\tservice_instance / #2718 / f7-mysql-primary\t告警分组\tf7-live-instance-group\n关闭时间\t2026-12-30 10:01\t关闭人\tadmin\n触发查询（PromQL）\nmysql_up == 0\n标签摘要\ninstance=f7-mysql-primary\nservice=f7-mysql\n告警注解\nsummary\tMySQL 实例 f7-mysql-primary 不可用\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 09:51\n告警已手动关闭\n2026-12-30 10:01",
+    "closedShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-dark-1440.png",
+    "closedAckHttp": 409,
+    "closedAckCode": 409,
+    "closedAckMessage": "observability.alert_event_closed",
+    "errorToast": "告警已关闭，无法继续处置",
+    "closed409Toast": "告警已关闭，无法继续处置",
+    "closed409Shot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-409-dark-1440.png",
+    "detailOverflow": 0
+  },
+  {
+    "mode": "dark",
+    "width": 390,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "listColorMode": "dark",
+    "listOverflow": 0,
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-events-dark-390.png",
+    "detailText": "告警事件详情\n规则名称\tF7 验收：主机不可达（结构化资源）\t严重程度\t\n严重\n\n状态\t\n告警中\n\t触发值\t1\n触发时间\t2026-12-30 10:15\t解决时间\t-\n关联资源\thost / #424242 / f7-live-host\t告警分组\tf7-live-host-group\n关闭时间\t-\t关闭人\t-\n触发查询（PromQL）\nup{job=\"node\"} == 0\n标签摘要\nhost=f7-live-host\nservice=f7-live-svc\n告警注解\ndescription\t验收：结构化资源 + 显式分组\nsummary\t主机 f7-live-host 不可达\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 10:15",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-detail-dark-390.png",
+    "closedText": "告警事件详情\n规则名称\tF7 验收：中间件实例异常（已关闭）\t严重程度\t\n警告\n\n状态\t\n已关闭\n\t触发值\t1\n触发时间\t2026-12-30 09:51\t解决时间\t-\n关联资源\tservice_instance / #2718 / f7-mysql-primary\t告警分组\tf7-live-instance-group\n关闭时间\t2026-12-30 10:01\t关闭人\tadmin\n触发查询（PromQL）\nmysql_up == 0\n标签摘要\ninstance=f7-mysql-primary\nservice=f7-mysql\n告警注解\nsummary\tMySQL 实例 f7-mysql-primary 不可用\n一键排障深链\n前往监控中心查指标\n前往日志探索查日志\n查看链路追踪\n查看 K8s 工作负载\n查看 ArgoCD 应用\n查看部署任务\n查看操作审计\n告警处置\n认领、静默与已处理状态将持久化提交至后端告警引擎。\n1h\n认领告警\n静默\n标记已处理\n关闭告警\n触发与处置时间线\n告警触发，观测值：1\n2026-12-30 09:51\n告警已手动关闭\n2026-12-30 10:01",
+    "closedShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-dark-390.png",
+    "closedAckHttp": 409,
+    "closedAckCode": 409,
+    "closedAckMessage": "observability.alert_event_closed",
+    "errorToast": "告警已关闭，无法继续处置",
+    "closed409Toast": "告警已关闭，无法继续处置",
+    "closed409Shot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-29-ops-residual-closeout\\screenshots\\alert-center-closed-409-dark-390.png",
+    "detailOverflow": 0
+  }
+]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
@@ -38,7 +39,7 @@ INSERT INTO biz_argocd_application (tenant_id, name, sync_status, health_status,
 		t.Fatalf("seed biz_argocd_application: %v", err)
 	}
 
-	provider := newOpsDashboardProvider(db)
+	provider := newOpsDashboardProvider(db, argocd.NewArgoCDService(db))
 	res, err := provider.LoadDashboardSections(ctx, contracts.DashboardSectionRequest{
 		TenantCtx: &tenant.Context{TenantID: 10, Mode: tenant.ModeMulti},
 	})

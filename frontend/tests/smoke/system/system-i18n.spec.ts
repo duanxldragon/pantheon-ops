@@ -22,7 +22,12 @@ test.beforeEach(async ({ page }) => {
 test('i18n workspace keeps translation work primary and utility actions subordinate', async ({
   page,
 }) => {
-  await page.goto('/system/i18n', { waitUntil: 'domcontentloaded' });
+  const [overview] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.url().includes('/system/i18n/overview') && response.ok(),
+    ),
+    page.goto('/system/i18n', { waitUntil: 'domcontentloaded' }),
+  ]);
 
   await expectVisiblePageTitle(page, '国际化管理');
   const summaryBar = page.locator('.governance-summary-bar');
@@ -63,6 +68,24 @@ test('i18n workspace keeps translation work primary and utility actions subordin
   expect(tableHierarchy!.cardHeight).toBeGreaterThan(tableHierarchy!.actionHeight);
   expect(tableHierarchy!.tableHeight).toBeGreaterThan(tableHierarchy!.controlRegionHeight);
   expect(tableHierarchy!.tableTop).toBeGreaterThanOrEqual(tableHierarchy!.actionBottom - 1);
+
+  const { data } = await overview.json();
+  await page.setViewportSize({ width: 1440, height: 1360 });
+  await page.locator('.governance-rail-toggle').click();
+  const rail = page.locator('.governance-insight-drawer__summary');
+  await expect(
+    rail.locator('.side-rail-item').filter({ hasText: '缺失语言记录' }).locator('.side-rail-item__value'),
+  ).toHaveText(String(data.missingLocaleCount));
+  for (const locale of ['ja-JP', 'ko-KR', 'fr-FR']) {
+    const item = data.coverage.find((row: { locale: string }) => row.locale === locale);
+    expect(item.entryCount + item.missingCount).toBe(data.uniqueKeyCount);
+    await expect(rail).toContainText(
+      `${locale}：${item.entryCount} 条，缺失 ${item.missingCount} 项`,
+    );
+  }
+  const path = test.info().outputPath('i18n-coverage.png');
+  await page.screenshot({ path, animations: 'disabled' });
+  await test.info().attach('i18n-coverage', { path, contentType: 'image/png' });
 });
 
 test('i18n smoke: detail edit create and delete dialogs work', async ({ page }) => {

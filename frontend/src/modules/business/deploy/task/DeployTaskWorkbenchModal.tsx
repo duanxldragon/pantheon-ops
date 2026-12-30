@@ -20,7 +20,7 @@ import { AppModal, PageLoading } from '../../../../components';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import type { BizScopeOptionItem } from '../../bizscope/api';
 import type { HostRow } from '../../cmdb/host/api';
-import type { ApplicationRow } from '../../service/api';
+import type { ApplicationRow } from '../../applications/api';
 import type {
   DeployAction,
   DeployCredentialRow,

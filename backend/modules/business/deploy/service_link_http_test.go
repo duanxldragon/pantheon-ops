@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
+	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

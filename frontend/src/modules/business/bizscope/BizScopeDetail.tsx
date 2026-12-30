@@ -42,7 +42,7 @@ import {
   type BizScopeHostRow,
   type EnvironmentRow,
 } from './api';
-import { getCatalogScopeSummary, type CatalogScopeSummary } from '../service/api';
+import { getCatalogScopeSummary, type CatalogScopeSummary } from '../applications/api';
 import '../../../assets/list-page.css';
 import '../shared/ops-shared.css';
 

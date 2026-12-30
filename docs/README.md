@@ -4,7 +4,7 @@ English version: [README.en.md](./README.en.md)
 
 Ops 文档聚焦业务设计、业务验收与本地继承说明；平台层和系统域规范以 [Base 文档](https://github.com/duanxldragon/pantheon-base/blob/main/docs/README.md)为准。
 
-当前消费官方 Base 正式发行 `pantheon-base-v0.26.10`（提交 `ffda334d1a9283b2b2f3c3342f2a0531b893cd58`），权威锁定与共享文件摘要见 [`foundation-release.lock.json`](../foundation-release.lock.json)；当前产品版本 `0.26.10`。
+当前消费官方 Base 正式发行 `pantheon-base-v0.26.11`（提交 `8045a309379e034c913a47c4678f073c44fd3a10`），权威锁定与共享文件摘要见 [`foundation-release.lock.json`](../foundation-release.lock.json)；当前产品版本 `0.26.11`。
 
 ## 当前交付与任务
 
@@ -24,6 +24,7 @@ Ops 文档聚焦业务设计、业务验收与本地继承说明；平台层和�
 - [TASK_PACKET_OPS_TEMPLATE.md](./TASK_PACKET_OPS_TEMPLATE.md)：业务与 `base -> ops` 同步任务模板。
 - [BUSINESS_FUNCTIONAL_DESIGN.md](./designs/BUSINESS_FUNCTIONAL_DESIGN.md)：现状能力矩阵与首期边界。
 - [BUSINESS_TARGET_ARCHITECTURE_DESIGN.md](./designs/BUSINESS_TARGET_ARCHITECTURE_DESIGN.md)：业务目标架构。
+- [business-navigation-ia.md](./architecture/business-navigation-ia.md)：Applications 身份、导航 IA 与 capability/Reader 依赖方向。
 - [BUSINESS_QA_ACCEPTANCE_PLAN.md](./designs/BUSINESS_QA_ACCEPTANCE_PLAN.md)：业务验收场景。
 - [BUSINESS_TEST_PLAN.md](./designs/BUSINESS_TEST_PLAN.md)：业务验证集合。
 - [BUSINESS_ERROR_SEMANTICS_APPENDIX.md](./designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md)：业务错误语义清单。

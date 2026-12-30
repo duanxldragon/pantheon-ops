@@ -343,6 +343,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: bizScopeCodeExistsKey, Value: "Business scope code already exists"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: bizScopeInUseKey, Value: "业务域已绑定主机，不能删除"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: bizScopeInUseKey, Value: "The business scope is bound to hosts and cannot be deleted"},
+	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: bizScopeReferenceMissing, Value: "业务域引用检查能力未配置，已拒绝删除"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: bizScopeReferenceMissing, Value: "Business-scope reference checks are unavailable; deletion was refused"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: bizScopeNotFoundKey, Value: "业务域不存在"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "error", Key: bizScopeNotFoundKey, Value: "Business scope does not exist"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "error", Key: "bizscope.export_failed", Value: "导出业务域失败"},

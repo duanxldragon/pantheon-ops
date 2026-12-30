@@ -30,33 +30,20 @@ const (
 // DeployHostTarget is the deploy-facing host target resolved through the CMDB capability.
 type DeployHostTarget = bizcap.DeployHostTarget
 
-type InstalledComponentUpsert struct {
-	Name           string
-	Version        string
-	DeployedAt     time.Time
-	DeployTaskID   uint64
-	DeployTaskName string
-	ExecutorType   string
-}
+// InstalledComponentUpsert remains a compatibility alias for callers that
+// historically imported the CMDB package.
+type InstalledComponentUpsert = bizcap.InstalledComponentUpsert
 
 // DeployHostResolveRequest is the deploy-facing request for resolving host targets.
 type DeployHostResolveRequest = bizcap.DeployHostResolveRequest
 
-type DeployHostWritebackRequest struct {
-	Tenant                *tenant.Context
-	HostID                uint64
-	Status                string
-	Actor                 string
-	InstalledComponents   []InstalledComponentUpsert
-	RemovedComponentNames []string
-}
+// DeployHostWritebackRequest remains a compatibility alias for callers that
+// historically imported the CMDB package.
+type DeployHostWritebackRequest = bizcap.DeployHostWritebackRequest
 
-type DeployCMDBCapability interface {
-	bizcap.CMDBHostReader
-	bizcap.CMDBOwnershipCommand
-	ResolveDeployTargets(req DeployHostResolveRequest) ([]DeployHostTarget, error)
-	WriteDeployHostResult(req DeployHostWritebackRequest) error
-}
+// DeployCMDBCapability remains a compatibility alias. New consumers should
+// import business/capability directly.
+type DeployCMDBCapability = bizcap.DeployCMDBCapability
 
 type deployCMDBCapability struct {
 	db                 *gorm.DB

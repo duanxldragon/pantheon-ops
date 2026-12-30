@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-201-bizscope-reference-capability",
+  "title": "BizScope 跨模块引用检查能力化",
+  "goal": "移除 BizScope 对 Applications、Kubernetes、Deploy 私有表的直接读取，改由各 owner module 提供只读引用检查 capability，并在缺失时 fail-closed。",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-001-baseline-audit", "2026-12-29-ops-next-107-delivery-closeout"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability.task.md",
+  "scope": {
+    "in": ["backend/modules/business/capability/**", "backend/modules/business/bizscope/**", "backend/modules/business/applications/**", "backend/modules/business/k8s/**", "backend/modules/business/deploy/**", "backend/modules/business/opsinit/**"],
+    "out": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "API/permission/table schema changes", "new product behaviour"]
+  },
+  "expectedFiles": {
+    "create": ["backend/modules/business/deploy/business_scope_reference.go", "backend/modules/business/k8s/reference_capability.go", ".harness/evidence/2026-12-29-ops-next-201-bizscope-reference-capability/**"],
+    "modify": ["backend/modules/business/capability/capability.go", "backend/modules/business/bizscope/**", "backend/modules/business/applications/capability.go", "backend/modules/business/k8s/capability.go", "backend/modules/business/k8s/cluster/cluster_service.go", "backend/modules/business/opsinit/opsinit.go", "backend/modules/business/architecture_contract_test.go", ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability/intake-card.md --profile pantheon", "go test ./modules/business/bizscope ./modules/business/applications ./modules/business/k8s ./modules/business/deploy ./modules/business/opsinit ./modules/business", "npm run check:business-boundaries", "npm run check:boundaries -- --strict", "npm run test:module-governance", "git diff --check"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-201-bizscope-reference-capability/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-201-bizscope-reference-capability/",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-201-bizscope-reference-capability/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability/plan.md", ".harness/tasks/2026-12-29-ops-next-201-bizscope-reference-capability/EXECUTION_QUEUE.md"]
+  }
+}

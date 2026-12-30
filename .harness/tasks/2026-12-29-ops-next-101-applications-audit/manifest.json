@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-101-applications-audit",
+  "title": "Applications 模块全仓引用审计与迁移矩阵",
+  "goal": "为 Service 到 Applications 的重命名建立不误伤数据库、旧路由、权限和 k8s/service 的引用审计与分层迁移矩阵。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-stage-program"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-101-applications-audit.task.md",
+  "scope": {
+    "in": ["backend/modules/business/service/**", "backend/modules/business/opsinit/**", "backend/modules/business/deploy/**", "frontend/src/modules/business/service/**", "frontend/src/i18n/resources/business/**", "frontend/src/modules/business/v12locales/**", "business-overlay.json", "docs/**"],
+    "out": ["../pantheon-base/**", "backend/modules/system/**", "backend/modules/business/k8s/service/**", "已发布迁移文件"]
+  },
+  "expectedFiles": {
+    "create": [".harness/evidence/2026-12-29-ops-next-101-applications-audit/audit-matrix.md"],
+    "modify": [".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-101-applications-audit/intake-card.md --profile pantheon", "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-29-ops-next-101-applications-audit.task.md"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-101-applications-audit/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-101-applications-audit/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-101-applications-audit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-101-applications-audit/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-101-applications-audit/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-101-applications-audit/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-101-applications-audit/plan.md", ".harness/tasks/2026-12-29-ops-next-101-applications-audit/EXECUTION_QUEUE.md"]
+  }
+}

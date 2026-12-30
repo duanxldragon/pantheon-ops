@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-103-applications-frontend-rename",
+  "title": "Applications 前端模块与 Overlay 重命名",
+  "goal": "完成前端业务模块目录、导出名和 Overlay 注册迁移，保留旧页面路径与权限合同。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-102-applications-backend-rename"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-103-applications-frontend-rename.task.md",
+  "scope": {
+    "in": ["frontend/src/modules/business/service/**", "frontend/src/modules/business/index.ts", "frontend/src/modules/businessOverlay.ts", "business-overlay.json", "frontend/tests/**"],
+    "out": ["../pantheon-base/**", "backend/**", "business:service:*", "/business/service", "database tables", "module governance IDs"]
+  },
+  "expectedFiles": {
+    "create": ["frontend/src/modules/business/applications/**"],
+    "modify": ["frontend/src/modules/business/index.ts", "frontend/src/modules/businessOverlay.ts", "business-overlay.json", "frontend/tests/**"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["npm run check:business-overlay", "npm run test:business-ui-contract", "npm run check:ui-quality-gate"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-103-applications-frontend-rename/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-103-applications-frontend-rename/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-103-applications-frontend-rename.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-103-applications-frontend-rename/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-103-applications-frontend-rename/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-103-applications-frontend-rename/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-103-applications-frontend-rename/plan.md", ".harness/tasks/2026-12-29-ops-next-103-applications-frontend-rename/EXECUTION_QUEUE.md"]
+  }
+}

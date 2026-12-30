@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-v02611-foundation-consume",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/ops-next-n1-n3-closeout",
+    "baseVersion": "pantheon-base-v0.26.11",
+    "foundationCommit": "8045a309379e034c913a47c4678f073c44fd3a10",
+    "productVersion": "0.26.11"
+  },
+  "commands": [
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.11",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay-02611-v4",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node scripts/business-overlay/check-shared-drift.mjs",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node frontend/scripts/export-i18n-builtin-snapshot.mjs --check",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "npm run test:scripts",
+      "cwd": ".",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 {
   "$comment": "Allowlisted drift between ops shared files and pantheon-base HEAD, verified by scripts/business-overlay/check-shared-drift.mjs. Every entry must state why the drift is intentional. Generic drift (should live in base) is NOT allowlisted — it must flow back to base via base-first.",
-  "backend/modules/business/business.go": "overlay hook: initOverlayBusinessModules call is the ops business-module extension point reserved by base",
   "backend/modules/business/business_overlay_registry.go": "ops-only overlay registry file required by the business-overlay contract",
   "backend/modules/system/iam/menu/component_registry.go": "overlay hook: mergeMenuComponentKeys with businessOverlayMenuComponentKeys, extension point reserved by base",
   "backend/modules/system/iam/menu/business_overlay_component_registry.go": "ops-only overlay registry file required by the business-overlay contract",
@@ -9,5 +8,7 @@
   "frontend/src/core/router/modules.ts": "overlay hook: overlayBusinessModules import, extension point reserved by base",
   "frontend/package.json": "overlay scripts: business smoke suites (test:smoke:business:*) declared by ops only",
   "frontend/scripts/cleanup-generated-modules.mjs": "overlay: preserve business-overlay-owned files during generated-module cleanup",
-  "frontend/tests/smoke/README.md": "overlay docs: ops business smoke suite index appended below base content"
+  "frontend/tests/smoke/README.md": "overlay docs: ops business smoke suite index appended below base content",
+  "backend/modules/system/i18n/builtin_locale_resources.json": "ops business locale snapshot regenerated from locked Base release plus ops business locales per release upgrade notes",
+  "backend/modules/business/business.go": "overlay hook: initOverlayBusinessModules call is the ops business-module extension point reserved by base"
 }

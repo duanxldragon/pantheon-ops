@@ -6,9 +6,8 @@ import (
 	"runtime/debug"
 	"time"
 
+	service "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
@@ -17,23 +16,23 @@ import (
 )
 
 // InitDeployModule registers the deploy business module.
-func InitDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, readers ...bizcap.BizScopeReader) {
+func InitDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability bizcap.DeployCMDBCapability, readers ...bizcap.BizScopeReader) {
 	initDeployModule(r, db, cmdbCapability, nil, nil, nil, readers...)
 }
 
 // InitDeployModuleWithServiceState registers deploy with state callbacks and
 // their same-owner transaction factory, configured before reconciliation starts.
-func InitDeployModuleWithServiceState(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
+func InitDeployModuleWithServiceState(r *gin.RouterGroup, db *gorm.DB, cmdbCapability bizcap.DeployCMDBCapability, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
 	initDeployModule(r, db, cmdbCapability, nil, stateApplier, stateTransaction, readers...)
 }
 
 // InitDeployModuleWithServiceOwner connects admission, state commands and the
 // reverse deletion guard before any queue recovery can access the owners.
-func InitDeployModuleWithServiceOwner(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
+func InitDeployModuleWithServiceOwner(r *gin.RouterGroup, db *gorm.DB, cmdbCapability bizcap.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
 	return initDeployModule(r, db, cmdbCapability, serviceReader, stateApplier, stateTransaction, readers...)
 }
 
-func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
+func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability bizcap.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
 	if err := registerDeployLogPolicies(); err != nil {
 		panic(err)
 	}

@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"net"
 	"strings"
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	k8spkg "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -77,6 +77,33 @@ func (s *ClusterService) SetReferenceChecker(checker ReferenceChecker) {
 // SetBizScopeReader configures the business-scope reader used during cluster updates.
 func (s *ClusterService) SetBizScopeReader(reader bizcap.BizScopeReader) {
 	s.bizScopeReader = reader
+}
+
+// HasBusinessScopeReferences reports whether a live K8s cluster still points
+// at a business scope. The table read remains owned by the K8s module.
+func (s *ClusterService) HasBusinessScopeReferences(ctx context.Context, businessScopeID uint64) (bool, error) {
+	if s == nil || s.db == nil {
+		return false, errors.New("business.k8s.reference_reader_not_configured")
+	}
+	owner := s.WithTenantContext(tenantcontext.From(ctx))
+	var count int64
+	err := owner.scoped(owner.db.WithContext(ctx)).Model(&Cluster{}).
+		Where("business_scope_id = ?", businessScopeID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// CountUnhealthyClusters exposes the K8s dashboard aggregate through the
+// cluster owner module.
+func (s *ClusterService) CountUnhealthyClusters(ctx context.Context, tc *tenant.Context) (int64, error) {
+	if s == nil || s.db == nil {
+		return 0, nil
+	}
+	owner := s.WithTenantContext(tc)
+	var count int64
+	err := owner.scoped(owner.db.WithContext(ctx)).Model(&Cluster{}).
+		Where("status != ?", "online").Count(&count).Error
+	return count, err
 }
 
 // SetIntegrationEnabledChecker installs the composition-root integration gate.

@@ -30,6 +30,8 @@ import '../cmdb.css';
 interface CmdbHostWorkbenchProps {
   readonly host: HostRow;
   readonly refreshToken?: number;
+  readonly canCollect?: boolean;
+  readonly onOpenCollect?: () => void;
   readonly onOpenWebshell: () => void;
   readonly onOpenFileManager: () => void;
 }
@@ -126,12 +128,14 @@ function WorkbenchHistoryList({
 }
 
 interface WorkbenchActionsProps {
+  readonly canCollect: boolean;
   readonly canWebshell: boolean;
   readonly canRecording: boolean;
   readonly canFileRead: boolean;
   readonly canCommand: boolean;
   readonly canRunScripts: boolean;
   readonly canInspect: boolean;
+  readonly onOpenCollect: () => void;
   readonly onOpenWebshell: () => void;
   readonly onOpenRecording: () => void;
   readonly onOpenFileManager: () => void;
@@ -141,12 +145,14 @@ interface WorkbenchActionsProps {
 }
 
 function WorkbenchActions({
+  canCollect,
   canWebshell,
   canRecording,
   canFileRead,
   canCommand,
   canRunScripts,
   canInspect,
+  onOpenCollect,
   onOpenWebshell,
   onOpenRecording,
   onOpenFileManager,
@@ -157,6 +163,11 @@ function WorkbenchActions({
   const { t } = useTranslation();
   return (
     <Space wrap size={8}>
+      {canCollect ? (
+        <Button icon={<IconCode />} onClick={onOpenCollect}>
+          {t('business.cmdb.host.collect')}
+        </Button>
+      ) : null}
       {canWebshell ? (
         <Button icon={<IconCommand />} onClick={onOpenWebshell}>
           {t('business.cmdb.host.webshell')}
@@ -194,6 +205,8 @@ function WorkbenchActions({
 export default function CmdbHostWorkbench({
   host,
   refreshToken = 0,
+  canCollect = false,
+  onOpenCollect,
   onOpenWebshell,
   onOpenFileManager,
 }: Readonly<CmdbHostWorkbenchProps>) {
@@ -219,7 +232,9 @@ export default function CmdbHostWorkbench({
   const canHistory = hasPerm('business:cmdb:host:history');
   const canViewScripts = hasPerm('business:cmdb:script:view');
   const canRunScripts = canViewScripts && (canCommand || canInspect);
-  const canAnyAction = canWebshell || canFileRead || canCommand || canInspect;
+  const canCollectHost = canCollect && host.os === 'linux';
+  const canAnyAction =
+    canCollectHost || canWebshell || canFileRead || canCommand || canInspect;
 
   const translateKey = useCallback(
     (key: string) => (key ? t(key, { defaultValue: t('request.failed') }) : ''),
@@ -314,12 +329,14 @@ export default function CmdbHostWorkbench({
           <Space direction="vertical" size={14} className="ops-full-width">
             {canAnyAction ? (
               <WorkbenchActions
+                canCollect={canCollectHost}
                 canWebshell={canWebshell}
                 canRecording={canRecording}
                 canFileRead={canFileRead}
                 canCommand={canCommand}
                 canRunScripts={canRunScripts}
                 canInspect={canInspect}
+                onOpenCollect={() => onOpenCollect?.()}
                 onOpenWebshell={onOpenWebshell}
                 onOpenRecording={() => setRecordingVisible(true)}
                 onOpenFileManager={onOpenFileManager}

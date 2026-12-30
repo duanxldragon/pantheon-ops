@@ -59,6 +59,13 @@ type TargetSelectionCapability interface {
 	WithTargetTransaction(handle any) TargetSelectionCapability
 }
 
+// DeployReadCapabilityBinder rebinds the owner capability to a caller-provided
+// read database handle without taking ownership locks. Discovery paths use it
+// instead of constructing the CMDB owner package directly.
+type DeployReadCapabilityBinder interface {
+	BindReadDatabase(handle any) DeployCMDBCapability
+}
+
 // DeployHostTarget is the minimal host endpoint projection for target resolution.
 type DeployHostTarget struct {
 	StateVersion           uint64

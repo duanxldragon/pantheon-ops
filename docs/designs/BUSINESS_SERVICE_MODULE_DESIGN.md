@@ -1,18 +1,18 @@
 ---
-title: 服务目录业务模块设计
+title: Applications（Service 领域）业务模块设计
 doc_type: Design
-layer: business/service
+layer: business/applications
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
 updated_at: 2026-08-24
 ---
 
-# 服务目录业务模块设计
+# Applications（Service 领域）业务模块设计
 
 English version: [BUSINESS_SERVICE_MODULE_DESIGN.en.md](./BUSINESS_SERVICE_MODULE_DESIGN.en.md)
 
-> 状态说明：Active（V1 业务身份层）
+> 状态说明：Active（V1 业务身份层）。模块治理和代码目录使用 `business.applications`；Service 领域对象、API group、权限 key 与表名保持兼容。
 
 ## 1. 目标
 

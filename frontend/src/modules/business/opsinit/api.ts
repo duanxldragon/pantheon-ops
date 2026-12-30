@@ -1,5 +1,5 @@
 import { apiRequest } from '@duanxldragon/pantheon-base-ui';
-import type { ServiceInstanceListResponse, ServiceListResponse } from '../service/api';
+import type { ServiceInstanceListResponse, ServiceListResponse } from '../applications/api';
 import type { AlertEventRow, MonitoringTargetRow } from '../observability/api';
 
 export interface OpsWorkbenchTaskRow {

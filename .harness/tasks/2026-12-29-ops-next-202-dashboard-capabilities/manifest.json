@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-202-dashboard-capabilities",
+  "title": "OpsInit dashboard 聚合能力化",
+  "goal": "移除 OpsInit dashboard 对五个业务私有表的直接读取，改由各 owner module 提供受控只读聚合能力。",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-001-baseline-audit", "2026-12-29-ops-next-201-bizscope-reference-capability"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities.task.md",
+  "scope": {
+    "in": ["backend/modules/business/opsinit/**", "backend/modules/business/observability/**", "backend/modules/business/k8s/**", "backend/modules/business/deploy/**", "backend/modules/business/filedist/**", "backend/modules/business/cicd/argocd/**"],
+    "out": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "API/permission/table schema changes", "new product behaviour", "UI changes"]
+  },
+  "expectedFiles": {
+    "create": ["backend/modules/business/cicd/argocd/dashboard_capability.go", "backend/modules/business/filedist/dashboard_capability.go", ".harness/evidence/2026-12-29-ops-next-202-dashboard-capabilities/**"],
+    "modify": ["backend/modules/business/opsinit/dashboard_provider.go", "backend/modules/business/opsinit/dashboard_provider_test.go", "backend/modules/business/opsinit/opsinit.go", "backend/modules/business/observability/observability.go", "backend/modules/business/k8s/capability.go", "backend/modules/business/k8s/cluster/cluster_service.go", "backend/modules/business/k8s/reference_capability.go", "backend/modules/business/deploy/business_scope_reference.go", ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md", ".harness/STATUS.md"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities/intake-card.md --profile pantheon", "go test ./modules/business/opsinit ./modules/business/k8s ./modules/business/deploy ./modules/business/filedist ./modules/business/cicd/argocd", "npm run check:business-boundaries", "npm run check:boundaries -- --strict", "npm run test:module-governance", "git diff --check"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-202-dashboard-capabilities/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-202-dashboard-capabilities/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-202-dashboard-capabilities/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-202-dashboard-capabilities/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities/plan.md", ".harness/tasks/2026-12-29-ops-next-202-dashboard-capabilities/EXECUTION_QUEUE.md"]
+  }
+}

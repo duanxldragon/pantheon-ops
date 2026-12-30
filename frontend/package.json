@@ -42,7 +42,7 @@
   "scripts": {
     "dev": "vite",
     "predev": "npm run patch:arco-react19",
-    "prebuild": "npm run patch:arco-react19 && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
+    "prebuild": "npm run patch:arco-react19 && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:i18n-snapshot && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
     "build": "tsc -b && vite build",
     "build:lib": "cross-env BUILD_MODE=library tsc -b && cross-env BUILD_MODE=library vite build",
     "patch:arco-react19": "node ./scripts/patch-arco-react19.mjs",
@@ -67,10 +67,11 @@
     "test:generator:quality": "node ./scripts/run-generator-quality-contract-test.mjs",
     "test:lowcode:smoke": "node ./scripts/run-lowcode-smoke.mjs",
     "test:generator:smoke": "npm run test:generator:dashboard-widget && npm run test:generator:quality && npm run test:lowcode:smoke && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope",
-    "audit:i18n-locales": "node ./scripts/audit-i18n-locales.mjs",
+    "audit:i18n-locales": "node ./scripts/audit-i18n-locales.mjs && npm run check:i18n-snapshot",
     "audit:i18n-runtime": "node ./scripts/report-system-i18n-audit.mjs",
     "cleanup:i18n-unused-placeholders": "node ./scripts/cleanup-unused-i18n-placeholders.mjs",
     "type-check": "tsc -b",
+    "check:i18n-snapshot": "node ./scripts/export-i18n-builtin-snapshot.mjs --check && node --test ./scripts/export-i18n-builtin-snapshot.test.mjs",
     "export:i18n-builtin-snapshot": "cd .. && node frontend/scripts/export-i18n-builtin-snapshot.mjs",
     "lint": "eslint .",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
@@ -99,7 +100,7 @@
     "test:smoke:system:iam-authz": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --cleanup-fixtures all --config playwright.config.ts -- tests/smoke/system/role-authorization.spec.ts",
     "test:smoke:system:governance": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --cleanup-fixtures all --config playwright.config.ts -- tests/smoke/system/governance/system-governance-action-matrix.spec.ts tests/smoke/system/governance/governance-insight-drawer.spec.ts tests/smoke/system/governance/permission-workbench-remediation.spec.ts tests/smoke/system/governance/permission-workbench-remediation-real.spec.ts tests/smoke/system/governance/module-governance.spec.ts tests/smoke/system/governance/cleanup-range-ui.spec.ts --workers=1",
     "test:smoke:system:api": "playwright test tests/smoke/system/api/system-import-export.spec.ts tests/smoke/system/api/system-batch-delete.spec.ts --config=playwright.api.config.ts",
-    "test:smoke:business": "npm run test:smoke:business:cmdb && npm run test:smoke:business:deploy:api && npm run test:smoke:business:deploy && npm run test:smoke:business:observability && npm run test:smoke:business:service && npm run test:smoke:business:k8s && npm run test:smoke:business:k8s:backup && npm run test:smoke:business:generated && npm run test:smoke:business:database-import && npm run test:smoke:business:master-detail && npm run test:smoke:business:many-to-many && npm run test:smoke:business:auto-recycle && npm run test:smoke:business:module-governance",
+    "test:smoke:business": "npm run test:smoke:business:cmdb && npm run test:smoke:business:deploy:api && npm run test:smoke:business:deploy && npm run test:smoke:business:observability && npm run test:smoke:business:applications && npm run test:smoke:business:k8s && npm run test:smoke:business:k8s:backup && npm run test:smoke:business:generated && npm run test:smoke:business:database-import && npm run test:smoke:business:master-detail && npm run test:smoke:business:many-to-many && npm run test:smoke:business:auto-recycle && npm run test:smoke:business:module-governance",
     "test:smoke:business:generated": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --cleanup-fixtures all --config playwright.config.ts -- tests/smoke/business/generated/module-governance-real.spec.ts",
     "test:smoke:business:database-import": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --cleanup-fixtures all --setup scripts/database-import-qa-setup.mjs --config playwright.config.ts -- tests/smoke/business/generated/module-governance-host-real.spec.ts",
     "test:smoke:business:master-detail": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5174 --cleanup-fixtures all --setup scripts/master-detail-qa-setup.mjs --config playwright.master-detail.config.ts -- tests/smoke/business/generated/module-master-detail-real.spec.ts",
@@ -139,7 +140,7 @@
     "test:smoke:business:deploy:experience": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/deploy/template-experience.spec.ts",
     "test:smoke:business:observability": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/observability-filedist-pages.spec.ts tests/smoke/business/observability-menu.spec.ts --workers=1",
     "test:smoke:business:observability:live": "playwright test tests/smoke/business/observability-live.spec.ts --config=playwright.api.config.ts",
-    "test:smoke:business:service": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/service/service-pages.spec.ts tests/smoke/business/service/ops-workbench-overview.spec.ts tests/smoke/business/service/ServiceCatalog.nav.spec.ts --workers=1",
+    "test:smoke:business:applications": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/applications/service-pages.spec.ts tests/smoke/business/applications/ops-workbench-overview.spec.ts tests/smoke/business/applications/ServiceCatalog.nav.spec.ts --workers=1",
     "test:smoke:business:k8s": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/k8s/k8s-pages.spec.ts",
     "test:smoke:business:k8s:backup": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/k8s/backup-workbench.spec.ts",
     "test:smoke:business:k8s:live": "playwright test tests/smoke/business/k8s/k8s-live.spec.ts --config=playwright.api.config.ts",
@@ -201,7 +202,7 @@
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^5.4.2"
     },
-    "minimatch@>=7.0.0": "11.0.10",
+    "minimatch@>=7.0.0": "11.0.25",
     "glob@>=13.0.5 <=14.0.5": "14.0.6"
   },
   "exports": {

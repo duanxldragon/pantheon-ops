@@ -1,4 +1,4 @@
-import type { ServiceInstanceRow, ServiceRow } from '../service/api';
+import type { ServiceInstanceRow, ServiceRow } from '../applications/api';
 import type { AlertEventRow, MonitoringTargetRow } from '../observability/api';
 
 export const SERVICE_OVERVIEW_LIMIT = 8;

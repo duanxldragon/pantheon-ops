@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-001-baseline-closeout",
+  "title": "残余基线收口与 AlertCenter F7 视觉证据补齐（NEXT-001）",
+  "goal": "确认 ops-residual-closeout 经 PR #323 合入 main 且 CI/Sonar 全绿，归档 F7 截图与 409 冲突证据，解除后续任务的 N0 基线阻塞。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-29-ops-residual-closeout"
+  ],
+  "parentTask": "2026-12-29-ops-next-stage-program",
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-001-baseline-closeout.task.md",
+  "scope": {
+    "in": [
+      "F7 浏览器截图与 capture-result.json 归档",
+      "PR #323 CI/Sonar 绿灯核对",
+      "residual-closeout summary 同步"
+    ],
+    "out": [
+      "新增业务功能或修改 API/权限/迁移",
+      "NEXT-002 干净候选指纹",
+      "NEXT-303 生产硬件外部 Gate"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-29-ops-next-001-baseline-closeout.task.md",
+      ".harness/evidence/2026-12-29-ops-next-001-baseline-closeout/**"
+    ],
+    "modify": [
+      ".harness/evidence/2026-12-29-ops-residual-closeout/summary.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "backend/modules/system/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "behaviour",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "implementationNotes": [
+    "F7 截图由真实后端 + Playwright 生成，仅出现预期的 409 Conflict 资源日志，listOverflow 与 detailOverflow 均为 0。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-001-baseline-closeout/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-29-ops-next-001-baseline-closeout.task.md"
+    ],
+    "runtimeEvidence": [
+      "F7 16 张截图位于 .harness/evidence/2026-12-29-ops-residual-closeout/screenshots/"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-001-baseline-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-29-ops-next-001-baseline-closeout/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-001-baseline-closeout.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-001-baseline-closeout/",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-001-baseline-closeout/review.md",
+    "changeRef": "PR #323",
+    "planRefs": [
+      ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/plan.md",
+      ".harness/tasks/2026-12-29-ops-next-001-baseline-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

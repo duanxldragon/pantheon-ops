@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"testing"
 
+	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"gorm.io/gorm"
 )
 

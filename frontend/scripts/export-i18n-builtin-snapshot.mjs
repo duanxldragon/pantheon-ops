@@ -12,7 +12,7 @@ const outputPath = path.resolve(frontendRoot, '..', 'backend', 'modules', 'syste
 
 const LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR'];
 
-function loadResourceModule(modulePath, cache = new Map()) {
+function loadResourceModule(modulePath, locale, cache = new Map()) {
   const resolvedPath = path.resolve(modulePath);
   if (cache.has(resolvedPath)) {
     return cache.get(resolvedPath);
@@ -24,7 +24,13 @@ function loadResourceModule(modulePath, cache = new Map()) {
 
   for (const [, localName, specifier] of importMatches) {
     const nextPath = path.resolve(path.dirname(resolvedPath), `${specifier}.ts`);
-    importedBindings[localName] = loadResourceModule(nextPath, cache);
+    const imported = loadResourceModule(nextPath, locale, cache);
+    const sourceLocale = path.basename(nextPath, '.ts').split('.').at(-1);
+    // Preserve the spread order, but omit inherited values from JSON. Explicit
+    // declarations (even identical terms such as "API") still override them.
+    importedBindings[localName] = LOCALES.includes(sourceLocale) && sourceLocale !== locale
+      ? Object.fromEntries(Object.keys(imported).map((key) => [key, undefined]))
+      : imported;
   }
 
   const sanitized = source
@@ -43,11 +49,11 @@ function loadResourceModule(modulePath, cache = new Map()) {
 }
 
 function loadLocale(locale) {
-  const base = loadResourceModule(path.join(resourcesRoot, `${locale}.ts`));
+  const base = loadResourceModule(path.join(resourcesRoot, `${locale}.ts`), locale);
   const overridePath = path.join(overrideResourcesRoot, `${locale}.ts`);
-  const override = fs.existsSync(overridePath) ? loadResourceModule(overridePath) : {};
+  const override = fs.existsSync(overridePath) ? loadResourceModule(overridePath, locale) : {};
   const generatedPath = path.join(generatedResourcesRoot, `${locale}.ts`);
-  const generated = fs.existsSync(generatedPath) ? loadResourceModule(generatedPath) : {};
+  const generated = fs.existsSync(generatedPath) ? loadResourceModule(generatedPath, locale) : {};
   return {
     ...base,
     ...override,
@@ -61,7 +67,12 @@ const snapshot = Object.fromEntries(
 
 const serialized = `${JSON.stringify(snapshot, null, 2)}\n`;
 
-if (process.argv.includes('--stdout')) {
+if (process.argv.includes('--check')) {
+  if (fs.readFileSync(outputPath, 'utf8').replace(/\r\n/g, '\n') !== serialized) {
+    console.error('Stale i18n snapshot. Run npm --prefix frontend run export:i18n-builtin-snapshot before building the backend.');
+    process.exitCode = 1;
+  }
+} else if (process.argv.includes('--stdout')) {
   process.stdout.write(serialized);
 } else {
   const tempOutputPath = `${outputPath}.tmp`;

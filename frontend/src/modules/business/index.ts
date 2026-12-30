@@ -6,7 +6,7 @@ import { DeployModule } from './deploy';
 import { FiledistModule } from './filedist';
 import { K8sModule } from './k8s';
 import { ObservabilityModule } from './observability';
-import { ServiceModule } from './service';
+import { ApplicationsModule } from './applications';
 import { BizScopeModule } from './bizscope';
 import { ModuleGovernanceModule } from './modulegovernance';
 import { registerOpsCommandPalette } from './shared/opsCommandPalette';
@@ -18,7 +18,7 @@ registerOpsCommandPalette();
 export const businessModules: ModuleConfig[] = [
   CmdbModule,
   BizScopeModule,
-  ServiceModule,
+  ApplicationsModule,
   DeployModule,
   FiledistModule,
   K8sModule,

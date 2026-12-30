@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-stage-program",
+  "title": "Pantheon Ops 下一阶段执行总任务（N0–N3：残余收口、Applications 模块与导航 IA、架构清债与上线前 Gate）",
+  "goal": "在 S0–S8 与 BASE-M 主线收口基础上，管理下一阶段任务：先完成残余收口和 RC1 候选治理；再按 Applications/应用管理方案拆解 Service 模块身份、模块治理 ID、导航信息架构、兼容迁移与跨模块关联；随后清理架构债务、CMDB 体验与上线前外部 Gate。",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-29-ops-residual-closeout",
+    "2026-12-29-ops-v02610-foundation-consume"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+  "baseline": {
+    "mainCommit": "16d4cb07",
+    "foundationVersion": "pantheon-base-v0.26.10",
+    "foundationCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
+    "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
+    "../docs/plans/Pantheon-Ops-下一阶段任务分解包-2026-12-29.md",
+    "docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md",
+    ".harness/tasks/2026-12-29-ops-next-stage-program/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "建立下一阶段 N0–N3 的任务队列、依赖关系、Applications 重命名/导航边界与执行顺序。",
+      "N0：闭环未提交的 2026-12-29-ops-residual-closeout（含 F7 截图、CI/Sonar）、对齐 method-consumption receipt 与干净 RC1-011 指纹。",
+      "N1：按 Applications/应用管理方案完成全仓引用审计、后端与前端模块重命名、模块/集成 ID 兼容迁移、导航 IA 分组、跨模块关联回归与交付收口。",
+      "N2：清理 ARCH-F-03（bizscope）、ARCH-F-04（opsinit dashboard）、ARCH-F-05/07（模块治理文档与 capability 契约矩阵）、ARCH-F-10（deploy->cmdb 类型别名）。",
+      "N3：CMDB 列表与工作台交互减法、权限/审计 warning triage 与上线前外部 Gate 跟踪。"
+    ],
+    "out": [
+      "本总任务不直接修改产品代码、API、数据库、权限、菜单或 i18n；实现由各子任务独立建包执行。",
+      "不扩展 K8s/ArgoCD 新功能（整体后置）；不在 CMDB 新增后端功能（已冻结，WinRM 搁置排除）。",
+      "不在 pantheon-ops 修改 Base 锁定共享文件；通用问题走 Base-first。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-29-ops-next-stage-program/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+      "docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md"
+    ],
+    "modify": [
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      "backend/modules/business/k8s/service/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "implementationNotes": [
+    "每个子任务开工前必须在 .harness/tasks/<task-id>/ 建立独立任务包（manifest.json + intake-card.md + plan.md + EXECUTION_QUEUE.md）及 docs/harness/tasks/<task-id>.task.md，单会话只做 1 个垂直切片。",
+    "Applications 迁移必须拆成全仓审计、后端重命名、前端/Overlay 重命名、治理/集成 ID 迁移、导航 IA、关联回归和交付收口独立任务；不得把权限 key、API 路径、数据库表名与模块身份机械批量替换。",
+    "原 service 模块的 i18n 资源位于 frontend/src/i18n/resources/business/*.ts 与 frontend/src/modules/business/v12locales/*.json（不存在 frontend/src/modules/business/service/locales/）。",
+    "所有 Go 提交/PR/推送前在 Windows 必须使用 D:\\msys64\\mingw64\\bin 且 CGO_ENABLED=1 执行 go test -race ./...。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-stage-program/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "本总任务仅负责任务分解与队列治理；实现与运行态证据由各子任务独立归档到 .harness/evidence/<subtask-id>/。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-stage-program/",
+    "reviewPath": ".harness/evidence/2026-12-29-ops-next-stage-program/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只做下一阶段任务分解、边界声明与执行队列管理；不改产品代码；每个子任务独立建包推进。",
+    "reviewerPosture": [
+      "核对 NEXT-001～NEXT-303 无重复开发已收口项（S0–S8、ARCH-F-01/02、Base v0.26.10）。",
+      "核对原 service/“服务目录”重命名与功能改动严格拆分且不误伤 k8s/service/。",
+      "核对依赖顺序与维护者 Human Gate 明确。"
+    ]
+  },
+  "humanGates": [
+    "NEXT-101 完成后、NEXT-102 启动前：维护者确认 Applications 模块迁移设计、模块/集成 ID 冲突策略、旧路由/权限/API/表兼容策略与回滚方案。",
+    "NEXT-001 完成后：维护者确认 AlertCenter F7 截图视觉效果。",
+    "NEXT-303：真实生产硬件规模 G2/G3 演练、RC1-012 正式人工签署与 RELEASE_GATE_TOKEN 配置。"
+  ],
+  "acceptanceCriteria": [
+    "A1 N0–N3 所有任务（含 NEXT-001/002、NEXT-101～107、NEXT-201～204、NEXT-301～303）在 EXECUTION_QUEUE.md 与详细规格文档中有明确目标、路径、依赖与验收标准。",
+    "A2 本总任务包通过 check-intake-card、check-task-packet 与 render-task-index 校验。",
+    "A3 未在本总任务中修改产品代码、API、DB、权限、菜单、i18n 或 pantheon-base 文件。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-stage-program/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-29-ops-next-stage-program/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-stage-program/",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-stage-program/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-stage-program/plan.md", ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"]
+  }
+}

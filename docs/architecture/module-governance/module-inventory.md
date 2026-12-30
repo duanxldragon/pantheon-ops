@@ -3,7 +3,7 @@ title: Ops 模块化治理 P0-2 真实模块资产清单
 doc_type: Assessment
 layer: business/*
 status: Active
-updated_at: 2026-12-22
+updated_at: 2026-12-29
 linked_contracts:
   - docs/reviews/pantheon-ops-module-governance-taskbook.md
   - docs/PROJECT_INHERITANCE.md
@@ -11,6 +11,8 @@ linked_contracts:
 ---
 
 # P0-2 真实模块资产清单
+
+> **当前状态勘误（2026-12-29）**：Applications 已取代历史目录称谓 Service；ARCH-F-03/04 的跨模块读取已能力化。历史基线中的目录、行号和待修复描述仅用于还原当时审查，不作为当前 HEAD 事实。当前合同见 [`capability-contract-matrix.md`](./capability-contract-matrix.md)。
 
 任务书：§3 P0-2。本清单从代码取证（入口函数、路由注册、迁移、菜单/权限 seed、后台任务、前端模块配置），**不凭目录名推导模块**。最终可启停清单与依赖以 P0-3/P0-4/P0-5 与 ADR 为准。
 

@@ -3,7 +3,7 @@ title: Ops 模块化治理 P0-3 模块依赖矩阵与调用证据
 doc_type: Assessment
 layer: business/*
 status: Active
-updated_at: 2026-12-22
+updated_at: 2026-12-29
 linked_contracts:
   - docs/reviews/pantheon-ops-module-governance-taskbook.md
   - docs/PROJECT_INHERITANCE.md
@@ -11,6 +11,10 @@ linked_contracts:
 ---
 
 # P0-3 模块依赖矩阵与调用证据
+
+> **当前状态勘误（2026-12-29）**：历史矩阵保留原始取证快照；ARCH-F-03/04 已分别由 NEXT-201/NEXT-202 关闭。当前 capability 语义、owner、错误与兼容策略以 [`2026-12-29-architecture-corrections.md`](./2026-12-29-architecture-corrections.md) 和 [`capability-contract-matrix.md`](./capability-contract-matrix.md) 为准。
+
+> **2026-12-29 identity/navigation addendum**：矩阵中历史称谓 `Service` 指 Applications 模块的业务领域对象。模块治理 canonical ID 为 `business.applications`，代码目录为 `backend/modules/business/applications`；`business:service:*`、`/api/v1/business/service`、`/business/service-catalog/**` 和三张 `biz_*` 表保持兼容。导航 M 目录与 parent_id 规则见 [`docs/architecture/business-navigation-ia.md`](../business-navigation-ia.md)。
 
 任务书：§3 P0-3。每条依赖向下追踪到调用点，不只从 `opsinit.Init` 参数推断。基线 `HEAD 0e10578806b85f44d4d976fb4868be2af2b5b68f`（工作区含 Phase 4 未提交改动）。
 

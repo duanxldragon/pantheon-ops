@@ -952,6 +952,12 @@ type i18nKeyMeta struct {
 }
 
 func (s *I18nService) ListMissingLocales(module string) (*I18nMissingLocaleResp, error) {
+	return s.listMissingLocales(module, true)
+}
+
+// Governance reports ineffective translations too. Creation paths must skip
+// existing rows, including placeholders, to preserve unique (locale, key).
+func (s *I18nService) listMissingLocales(module string, includeMissingValues bool) (*I18nMissingLocaleResp, error) {
 	locales, err := s.ListSupportedLocales()
 	if err != nil {
 		return nil, err
@@ -968,6 +974,7 @@ func (s *I18nService) ListMissingLocales(module string) (*I18nMissingLocaleResp,
 		Group  string
 		Key    string
 		Locale string
+		Value  string
 	}
 	var rows []row
 	query := s.db.Model(&SystemI18n{})
@@ -976,7 +983,7 @@ func (s *I18nService) ListMissingLocales(module string) (*I18nMissingLocaleResp,
 		query = query.Where(condModuleEquals, module)
 	}
 	if err := query.
-		Select("module, group_name as `group`, `key`, locale").
+		Select("module, group_name as `group`, `key`, locale, value").
 		Order(orderByModuleASC).
 		Order(orderByGroupNameASC).
 		Order(orderByKeyASC).
@@ -1000,7 +1007,7 @@ func (s *I18nService) ListMissingLocales(module string) (*I18nMissingLocaleResp,
 			keyMap[key] = meta
 		}
 		locale := strings.TrimSpace(item.Locale)
-		if locale != "" {
+		if locale != "" && (!includeMissingValues || hasStoredLocaleValue(item.Value)) {
 			meta.locales[locale] = struct{}{}
 		}
 	}
@@ -1044,7 +1051,7 @@ func (s *I18nService) appendMissingLocaleItems(keyMap map[string]*i18nKeyMeta, l
 }
 
 func (s *I18nService) FillMissingLocales(module string) (*I18nFillMissingLocaleResp, error) {
-	missing, err := s.ListMissingLocales(module)
+	missing, err := s.listMissingLocales(module, false)
 	if err != nil {
 		return nil, err
 	}
@@ -1130,7 +1137,7 @@ func (s *I18nService) HydrateBuiltinLocales(module string) (*I18nHydrateBuiltinR
 	if err != nil {
 		return nil, err
 	}
-	missing, err := s.ListMissingLocales(module)
+	missing, err := s.listMissingLocales(module, false)
 	if err != nil {
 		return nil, err
 	}

@@ -46,7 +46,7 @@ import {
   createService,
   createServiceInstance,
   type ApplicationRow,
-} from '../../service/api';
+} from '../../applications/api';
 import {
   cancelDeployTask,
   isDeployTaskCommandConflict,

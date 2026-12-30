@@ -14,7 +14,7 @@ const (
 	moduleCMDB          = "business.cmdb"
 	moduleBizScope      = "business.bizscope"
 	moduleK8s           = "business.k8s"
-	moduleService       = "business.service"
+	moduleApplications  = "business.applications"
 	moduleDeploy        = "business.deploy"
 	moduleFileDist      = "business.filedist"
 	moduleObservability = "business.observability"
@@ -44,7 +44,7 @@ var modulePlanMetadata = map[string]modulePlanMeta{
 		backgroundTasks: []string{"k8s-rbac-sync", "k8s-sync-center", "k8s-backup-reconciler"},
 		externalDepends: []string{"kubernetes-cluster-api"},
 	},
-	moduleService: {
+	moduleApplications: {
 		migrations: []string{"versioned:business.service"},
 		routes:     []string{"/api/v1/business/service"},
 	},
@@ -127,7 +127,8 @@ func (p *ModulePlan) IntegrationEnabled(integrationID string) bool {
 	if p == nil || p.integrations == nil {
 		return modulegovernance.IsIntegrationEnabled(integrationID)
 	}
-	enabled, ok := p.integrations[integrationID]
+	canonical := modulegovernance.CanonicalIntegrationID(integrationID)
+	enabled, ok := p.integrations[canonical]
 	if !ok {
 		return modulegovernance.IsIntegrationEnabled(integrationID)
 	}

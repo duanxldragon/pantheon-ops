@@ -40,9 +40,11 @@
     "backend/modules/business/modulegovernance",
     "backend/modules/business/observability",
     "backend/modules/business/opsinit",
+    "backend/modules/business/navigation",
     "backend/modules/business/retired_modules_overlay.go",
+    "backend/modules/business/architecture_contract_test.go",
     "backend/modules/business/secrets",
-    "backend/modules/business/service",
+    "backend/modules/business/applications",
     "backend/modules/business/shared",
     "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.en.md",
     "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.md",
@@ -88,7 +90,7 @@
     "frontend/tests/smoke/business/observability-menu.spec.ts",
     "frontend/tests/smoke/business/observability-live.spec.ts",
     "frontend/tests/smoke/business/acceptance",
-    "frontend/tests/smoke/business/service",
+    "frontend/tests/smoke/business/applications",
     "frontend/tests/unit/business"
   ],
   "repositoryOverlayPaths": [
@@ -190,12 +192,18 @@
     "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
     "docs/quality-governance/security-gates",
     "docs/architecture/module-governance",
+    "docs/architecture/business-navigation-ia.md",
     "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md"
   ],
   "backendModules": [
     {
       "alias": "opsinit",
       "importPath": "pantheon-base/modules/business/opsinit",
+      "init": "Init"
+    },
+    {
+      "alias": "navigation",
+      "importPath": "pantheon-base/modules/business/navigation",
       "init": "Init"
     }
   ],
@@ -209,8 +217,8 @@
       "importPath": "./business/bizscope"
     },
     {
-      "export": "ServiceModule",
-      "importPath": "./business/service"
+      "export": "ApplicationsModule",
+      "importPath": "./business/applications"
     },
     {
       "export": "DeployModule",
@@ -351,8 +359,12 @@
       "importPath": "../../modules/business/k8s/backup/BackupList"
     },
     {
+      "key": "business/applications/ServiceCatalog",
+      "importPath": "../../modules/business/applications/ServiceCatalog"
+    },
+    {
       "key": "business/service/ServiceCatalog",
-      "importPath": "../../modules/business/service/ServiceCatalog"
+      "importPath": "../../modules/business/applications/ServiceCatalog"
     },
     {
       "key": "business/observability/MonitoringCenter",
@@ -402,7 +414,7 @@
     "test:smoke:business:deploy:experience",
     "test:smoke:business:observability",
     "test:smoke:business:observability:live",
-    "test:smoke:business:service",
+    "test:smoke:business:applications",
     "test:smoke:business:k8s",
     "test:smoke:business:k8s:backup",
     "test:smoke:business:k8s:live",

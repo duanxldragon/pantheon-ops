@@ -431,7 +431,7 @@ spec:
     spec:
       containers:
         - name: migration
-          image: ghcr.io/duanxldragon/pantheon-base/backend:v0.26.10
+          image: ghcr.io/duanxldragon/pantheon-base/backend:v0.26.11
           command: ["/app/migrate"]
           envFrom:
             - secretRef:

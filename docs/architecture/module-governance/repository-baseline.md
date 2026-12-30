@@ -3,7 +3,7 @@ title: Ops 模块化治理 P0-1 仓库与 Foundation 基线
 doc_type: Assessment
 layer: business/*
 status: Active
-updated_at: 2026-12-22
+updated_at: 2026-12-29
 linked_contracts:
   - docs/reviews/pantheon-ops-module-governance-taskbook.md
   - docs/PROJECT_INHERITANCE.md
@@ -12,6 +12,8 @@ linked_contracts:
 ---
 
 # P0-1 仓库与 Foundation 基线
+
+> **当前状态勘误（2026-12-29）**：本文件记录的 2026-12-22 HEAD 是历史快照。当前工作区包含 NEXT-101～107、NEXT-201～202 的未提交业务实现和任务证据；不要用本页旧 HEAD/路径清单推断当前代码。架构状态以 [`2026-12-29-architecture-corrections.md`](./2026-12-29-architecture-corrections.md) 为准。
 
 任务书：`docs/reviews/pantheon-ops-module-governance-taskbook.md` §3 P0-1。本报告只读取证，不修改任何业务代码或 Base 文件。
 

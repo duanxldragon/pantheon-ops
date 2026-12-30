@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	opsservice "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
+	opsapplications "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -23,9 +23,9 @@ func (g disabledServiceReferenceGuard) HasActiveHostReferences(ctx context.Conte
 		return false, errors.New("database.not_initialized")
 	}
 	query := g.db.WithContext(ctx).
-		Table(opsservice.ServiceInstance{}.TableName()).
+		Table(opsapplications.ServiceInstance{}.TableName()).
 		Where("target_type = ? AND host_id = ? AND desired_state <> ? AND deleted_at IS NULL",
-			opsservice.TargetTypeVM, hostID, opsservice.DesiredStateRetired)
+			opsapplications.TargetTypeVM, hostID, opsapplications.DesiredStateRetired)
 	if tc := tenantcontext.From(ctx); tc != nil {
 		query = query.Where("tenant_id = ?", tenant.OwnerTenantID(tc))
 	}

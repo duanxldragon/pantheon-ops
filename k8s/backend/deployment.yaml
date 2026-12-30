@@ -33,7 +33,7 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: backend
-        image: ghcr.io/duanxldragon/pantheon-base/backend:v0.26.10 # SonarCloud kubernetes:S6596: 禁用 latest 标签
+        image: ghcr.io/duanxldragon/pantheon-base/backend:v0.26.11 # SonarCloud kubernetes:S6596: 禁用 latest 标签
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
