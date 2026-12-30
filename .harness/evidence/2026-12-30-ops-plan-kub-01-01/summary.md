@@ -6,7 +6,7 @@
 - 后端 `k8s_seed.go` 中 20 条 `system_i18n` 种子 `Value`（10 个键：8 个权限键 + `business.k8s.cluster.hero.eyebrow` + 错误提示 `k8s.kubeconfig_key_missing`）同步改为 `Kubernetes` 默认展示，避免 DB 种子覆盖回短名。
 - RBAC 角色模板 4 个 `DisplayName`（`templates.go` 与前端 `DEFAULT_ROLE_TEMPLATES` 镜像）改为 `Kubernetes ...`，`Name` / `ClusterRoleName`（`k8s_viewer` 等）保持不变；页面 Tooltip 可见的 RBAC 漂移 `last_error` 文案同步改为 `managed Kubernetes binding missing in cluster`。
 - 按 `generateBusinessFallbacks` 相同确定性合并规则重生成 5 个 `frontend/src/i18n/resources/business/{locale}.ts`（与 clean rebuild 生成规则逐字节一致），并用官方 `export-i18n-builtin-snapshot.mjs` 重导出 `builtin_locale_resources.json`（`--check` 通过，五语言快照中本批 18 个键 `K8s` 残留为 0）。
-- 同步更新 `k8s-pages.spec.ts` 集群标题 smoke 断言为 `Kubernetes 集群`；新增前端 vitest 与两个 Go 单测覆盖键名/标识保留、五语言源/fallback/快照一致、命令面板 `k8s` 关键词仍可搜、种子与模板无 `K8s` 短名。
+- 同步更新 `k8s-pages.spec.ts` 与 `ServiceCatalog.nav.spec.ts` 中的集群标题/入口文案断言为 `Kubernetes 集群`；新增前端 vitest 与两个 Go 单测覆盖键名/标识保留、五语言源/fallback/快照一致、命令面板 `k8s` 关键词仍可搜、种子与模板无 `K8s` 短名。
 - 审计中发现的 1 处范围外候选（`modulegovernance/catalog.go` 与 `integration.go` 共 3 条模块描述含 `K8s`）已记录在 `i18n-display-inventory.json` 的 `deferredCandidates`，移交 KUB-02 模块边界核对；存量 DB 覆盖保护与自定义翻译保留属 KUB-01-02。
 
 ## 验证结果

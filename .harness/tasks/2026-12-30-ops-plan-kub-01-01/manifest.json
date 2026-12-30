@@ -58,7 +58,8 @@
       "backend/modules/business/k8s/rbac/sync_controller.go",
       "frontend/src/modules/business/k8s/rbac/K8sRbacConsole.tsx",
       "backend/modules/system/i18n/builtin_locale_resources.json（仅由官方 export-i18n-builtin-snapshot.mjs 生成）",
-      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts"
+      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts",
+      "frontend/tests/smoke/business/applications/ServiceCatalog.nav.spec.ts"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
