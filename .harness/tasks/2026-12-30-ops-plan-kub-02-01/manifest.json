@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-kub-02-01",
   "title": "KUB-02-01 · 模块依赖与所有权",
   "goal": "核对模块目录、组合根、Reader、路由、迁移和后台任务，记录直接依赖与替代端口",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -23,13 +23,12 @@
   },
   "expectedFiles": {
     "create": [
-      ".harness/evidence/2026-12-30-ops-plan-kub-02-01/**",
-      "backend/modules/business/modulegovernance/*_test.go"
+      ".harness/tasks/2026-12-30-ops-plan-kub-02-01/intake.md",
+      "backend/modules/business/modulegovernance/k8s_ownership_test.go",
+      ".harness/evidence/2026-12-30-ops-plan-kub-02-01/**"
     ],
     "modify": [
-      "backend/modules/business/modulegovernance/**",
-      "frontend/src/modules/business/modulegovernance/**",
-      "business-overlay.json"
+      "frontend/tests/smoke/business/module-governance/module-governance-pages.spec.ts（同步 service→applications 改名遗留的模块/集成 ID smoke 夹具）"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
@@ -61,12 +60,15 @@
     "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/",
     "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/review.md",
     "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/summary.md",
-    "changeRef": "none",
+    "changeRef": "feat/kub-02-01-module-ownership",
     "planRefs": [
       ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "codebuddy-kimi",
+  "branch": "feat/kub-02-01-module-ownership",
+  "baseCommit": "caab358d3b738e6eb966da26479dde2032f112a2"
 }

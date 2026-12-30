@@ -1,0 +1,90 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "name": "root:check:encoding",
+      "exitCode": 0,
+      "durationMs": 2970
+    },
+    {
+      "name": "root:check:structure",
+      "exitCode": 0,
+      "durationMs": 876
+    },
+    {
+      "name": "root:check:boundaries",
+      "exitCode": 0,
+      "durationMs": 928
+    },
+    {
+      "name": "root:check:harness-permission-contract",
+      "exitCode": 0,
+      "durationMs": 1214
+    },
+    {
+      "name": "root:check:ui-quality-gate",
+      "exitCode": 0,
+      "durationMs": 750
+    },
+    {
+      "name": "root:check:business-boundaries",
+      "exitCode": 0,
+      "durationMs": 694
+    },
+    {
+      "name": "root:check:business-overlay",
+      "exitCode": 0,
+      "durationMs": 742
+    },
+    {
+      "name": "root:check:business-ui-contract",
+      "exitCode": 0,
+      "durationMs": 872
+    },
+    {
+      "name": "root:check:gorm-sql-literal",
+      "exitCode": 0,
+      "durationMs": 3930
+    },
+    {
+      "name": "frontend:type-check",
+      "exitCode": 0,
+      "durationMs": 40905
+    },
+    {
+      "name": "frontend:lint",
+      "exitCode": 0,
+      "durationMs": 53243
+    },
+    {
+      "name": "frontend:audit:i18n-locales",
+      "exitCode": 0,
+      "durationMs": 3113
+    },
+    {
+      "name": "frontend:test:unit",
+      "exitCode": 0,
+      "durationMs": 123002
+    },
+    {
+      "name": "frontend:build",
+      "exitCode": 0,
+      "durationMs": 68372
+    },
+    {
+      "name": "backend:go-test-race",
+      "exitCode": 0,
+      "durationMs": 28219
+    },
+    {
+      "name": "backend:build-server",
+      "exitCode": 0,
+      "durationMs": 9286
+    },
+    {
+      "name": "smoke:test:smoke:business:module-governance",
+      "exitCode": 0,
+      "durationMs": 23789
+    }
+  ]
+}
