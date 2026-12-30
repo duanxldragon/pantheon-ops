@@ -126,6 +126,21 @@ func (m *ObservabilityModule) SetBizScopeReader(reader capability.BizScopeReader
 	m.bizScopeReader = reader
 }
 
+// CountFiringAlerts exposes the dashboard's aggregate through the
+// Observability owner instead of allowing OpsInit to read alert tables.
+func (m *ObservabilityModule) CountFiringAlerts(ctx context.Context, tc *tenant.Context) (int64, error) {
+	if m == nil || m.db == nil {
+		return 0, nil
+	}
+	query := m.db.WithContext(ctx).Model(&AlertEvent{}).Where("status = ?", "firing")
+	if tc != nil && tc.IsMulti() {
+		query = query.Where("tenant_id = ?", tc.TenantID)
+	}
+	var count int64
+	err := query.Count(&count).Error
+	return count, err
+}
+
 // SetIntegrationEnabledChecker installs the composition-root integration gate.
 func (m *ObservabilityModule) SetIntegrationEnabledChecker(checker func(string) bool) {
 	if m == nil {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/datatypes"
@@ -16,8 +15,8 @@ import (
 )
 
 // ResolveTargetSelection resolves a target selection through the CMDB capability.
-func (s *DeployService) ResolveTargetSelection(ctx context.Context, req cmdb.TargetSelection, scope *common.DataScopeReq) (*cmdb.TargetSelectionResult, error) {
-	provider, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
+func (s *DeployService) ResolveTargetSelection(ctx context.Context, req bizcap.TargetSelection, scope *common.DataScopeReq) (*bizcap.TargetSelectionResult, error) {
+	provider, ok := s.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
 		return nil, errors.New("business.cmdb.selection.notConfigured")
 	}
@@ -38,17 +37,17 @@ func (s *DeployService) CreateTaskContext(ctx context.Context, req CreateTaskReq
 		return inner.createSelectedTask(req, actor, scope)
 	}, scope)
 }
-func (s *DeployService) createSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSelectionCapability, req CreateTaskRequest, actor string, scope *common.DataScopeReq) (uint64, error) {
+func (s *DeployService) createSelectedTaskTx(tx *gorm.DB, provider bizcap.TargetSelectionCapability, req CreateTaskRequest, actor string, scope *common.DataScopeReq) (uint64, error) {
 	owner := provider.WithTargetTransaction(tx)
 	selection, err := owner.ResolveTargetSelection(tx.Statement.Context, *req.TargetSelection, scope, true)
 	if err != nil {
 		return 0, err
 	}
 	if req.ScopeVersion == "" || selection.ScopeVersion != req.ScopeVersion {
-		return 0, cmdb.ErrTargetSelectionConflict
+		return 0, bizcap.ErrTargetSelectionConflict
 	}
 	if selection.UnavailableCount > 0 || selection.IneligibleCount > 0 || len(selection.Hosts) == 0 {
-		return 0, cmdb.ErrTargetSelectionInvalid
+		return 0, bizcap.ErrTargetSelectionInvalid
 	}
 	req.BusinessScopeID = selection.Selection.BusinessScopeID
 	req.TargetType = TargetTypeHost
@@ -56,7 +55,7 @@ func (s *DeployService) createSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSe
 	for _, host := range selection.Hosts {
 		req.TargetIDs = append(req.TargetIDs, host.ID)
 	}
-	capability, ok := owner.(cmdb.DeployCMDBCapability)
+	capability, ok := owner.(bizcap.DeployCMDBCapability)
 	if !ok {
 		return 0, errors.New("business.cmdb.selection.notConfigured")
 	}
@@ -83,7 +82,7 @@ func (s *DeployService) createSelectedTask(req CreateTaskRequest, actor string, 
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	provider, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
+	provider, ok := s.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
 		return nil, errors.New("business.cmdb.selection.notConfigured")
 	}
@@ -120,9 +119,9 @@ func (s *DeployService) updateSelectedTask(id uint64, req UpdateTaskRequest, act
 	if req.TargetSelection == nil {
 		return s.updateTaskWithoutSelection(id, req, actor, scope)
 	}
-	provider, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
+	provider, ok := s.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
-		return nil, cmdb.ErrTargetSelectionInvalid
+		return nil, bizcap.ErrTargetSelectionInvalid
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		return s.updateSelectedTaskTx(tx, provider, id, req, actor, scope)
@@ -140,15 +139,15 @@ func (s *DeployService) updateTaskWithoutSelection(id uint64, req UpdateTaskRequ
 	}
 	var snapshot deployTargetSnapshot
 	if len(current.TargetSnapshot) > 0 && json.Unmarshal(current.TargetSnapshot, &snapshot) != nil {
-		return nil, cmdb.ErrTargetSelectionConflict
+		return nil, bizcap.ErrTargetSelectionConflict
 	}
 	if snapshot.Selection != nil && (req.TargetIDs != nil || req.TargetType != nil || req.BusinessScopeID != nil) {
-		return nil, cmdb.ErrTargetSelectionInvalid
+		return nil, bizcap.ErrTargetSelectionInvalid
 	}
 	return s.updateTask(id, req, actor, scope)
 }
 
-func (s *DeployService) updateSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSelectionCapability, id uint64, req UpdateTaskRequest, actor string, scope *common.DataScopeReq) error {
+func (s *DeployService) updateSelectedTaskTx(tx *gorm.DB, provider bizcap.TargetSelectionCapability, id uint64, req UpdateTaskRequest, actor string, scope *common.DataScopeReq) error {
 	var current DeployTask
 	if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
 		return err
@@ -168,9 +167,9 @@ func (s *DeployService) updateSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSe
 	for _, host := range result.Hosts {
 		req.TargetIDs = append(req.TargetIDs, host.ID)
 	}
-	capability, ok := owner.(cmdb.DeployCMDBCapability)
+	capability, ok := owner.(bizcap.DeployCMDBCapability)
 	if !ok {
-		return cmdb.ErrTargetSelectionInvalid
+		return bizcap.ErrTargetSelectionInvalid
 	}
 	inner := s.targetTransactionService(tx, capability)
 	if _, err := inner.updateTask(id, req, actor, scope); err != nil {
@@ -184,18 +183,18 @@ func (s *DeployService) updateSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSe
 	return tx.Model(&DeployTask{}).Where(idWhereClause, id).UpdateColumn("target_snapshot", datatypes.JSON(raw)).Error
 }
 
-func validateResolvedTargetUpdate(scopeVersion string, result *cmdb.TargetSelectionResult) error {
+func validateResolvedTargetUpdate(scopeVersion string, result *bizcap.TargetSelectionResult) error {
 	if scopeVersion == "" || scopeVersion != result.ScopeVersion {
-		return cmdb.ErrTargetSelectionConflict
+		return bizcap.ErrTargetSelectionConflict
 	}
 	if result.UnavailableCount > 0 || result.IneligibleCount > 0 || len(result.Hosts) == 0 {
-		return cmdb.ErrTargetSelectionInvalid
+		return bizcap.ErrTargetSelectionInvalid
 	}
 	return nil
 }
 
 // Preserve provider ownership and transaction-bound scope reads in both paths.
-func (s *DeployService) targetTransactionService(tx *gorm.DB, provider cmdb.DeployCMDBCapability) *DeployService {
+func (s *DeployService) targetTransactionService(tx *gorm.DB, provider bizcap.DeployCMDBCapability) *DeployService {
 	reader := s.bizScopeReader
 	if owner, ok := reader.(interface {
 		WithBizScopeTransaction(*gorm.DB) bizcap.BizScopeReader
@@ -263,8 +262,8 @@ func (s *DeployService) targetRequestService(ctx context.Context) *DeployService
 	}
 	db := s.db.WithContext(s.ownerContext(ctx))
 	provider := s.cmdbCapability
-	if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
-		if bound, ok := owner.WithTargetTransaction(db).(cmdb.DeployCMDBCapability); ok {
+	if owner, ok := provider.(bizcap.TargetSelectionCapability); ok {
+		if bound, ok := owner.WithTargetTransaction(db).(bizcap.DeployCMDBCapability); ok {
 			provider = bound
 		}
 	}
@@ -281,7 +280,11 @@ func (s *DeployService) targetDiscoveryService(ctx context.Context) *DeployServi
 	db := s.db.WithContext(s.ownerContext(ctx))
 	provider := s.cmdbCapability
 	if provider != nil {
-		provider = cmdb.NewDeployCMDBCapability(db, s.bizScopeReader)
+		if binder, ok := provider.(bizcap.DeployReadCapabilityBinder); ok {
+			if bound := binder.BindReadDatabase(db); bound != nil {
+				provider = bound
+			}
+		}
 	}
 	inner := s.inheritTenant(NewDeployService(db, provider, s.bizScopeReader))
 	// Preserve explicit missing-owner failure, rather than constructor fallback.
@@ -309,8 +312,8 @@ func (s *DeployService) taskMutationTransaction(ctx context.Context, id uint64, 
 			}
 		}
 		provider := s.cmdbCapability
-		if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
-			bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability)
+		if owner, ok := provider.(bizcap.TargetSelectionCapability); ok {
+			bound, ok := owner.WithTargetTransaction(tx).(bizcap.DeployCMDBCapability)
 			if !ok {
 				return errors.New("business.cmdb.selection.notConfigured")
 			}

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-stage-program",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "codex",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "main",
+    "head": "16d4cb07",
+    "foundationVersion": "pantheon-base-v0.26.10",
+    "foundationCommit": "ffda334d1a9283b2b2f3c3342f2a0531b893cd58"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-stage-program/intake-card.md --profile pantheon",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Intake card is ready; Open Questions: none."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check: 1 file, 0 errors, 0 warnings."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task index is consistent with the manifest state."
+    }
+  ],
+  "scopeDecision": {
+    "pantheonBaseUiRepublish": "not-needed",
+    "reason": "Ops consumes the immutable Foundation Release source snapshot, not the npm package. The v0.26.10 change is in system/audit/OperationLogList and is not exported from frontend/src/index.ts."
+  },
+  "childTaskState": "queued",
+  "sourceTaskBook": "docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md",
+  "knownGaps": [
+    "NEXT-001 through NEXT-303 remain separate planned execution tasks with their own implementation and human gates.",
+    "No npm registry publish was attempted because the Ops consumption contract is the Foundation Release source snapshot."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-stage-program/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-stage-program.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-stage-program/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-stage-program/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-stage-program/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-29-ops-next-stage-program/plan.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"
+    ]
+  },
+  "notes": "This evidence closes the planning/queue task only. NEXT-001 through NEXT-303 remain separate execution tasks with their own gates and evidence."
+}

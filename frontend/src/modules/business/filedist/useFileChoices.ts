@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useCatalogOptions } from '../service/useCatalogOptions';
+import { useCatalogOptions } from '../applications/useCatalogOptions';
 import { getFileList, type FileListResponse } from './api';
 
 export const FILE_CHOICE_PAGE_SIZE = 20;

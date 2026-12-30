@@ -175,9 +175,10 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
   const hasFrontendScript = (name) => typeof frontendPkgJson[name] === 'string';
 
   const forceFull = scope === 'full';
-  const explicitBusinessModule =
-    /^business:(cmdb|deploy|service|k8s|observability|modulegovernance)$/.exec(scope)?.[1] ??
-    (/^(cmdb|deploy|service|k8s|observability|modulegovernance)$/.test(scope) ? scope : null);
+  const rawBusinessModule =
+    /^business:(cmdb|deploy|applications|service|k8s|observability|modulegovernance)$/.exec(scope)?.[1] ??
+    (/^(cmdb|deploy|applications|service|k8s|observability|modulegovernance)$/.test(scope) ? scope : null);
+  const explicitBusinessModule = rawBusinessModule === 'service' ? 'applications' : rawBusinessModule;
 
   const nonDocFiles = normalized.filter((f) => !DOC_OR_GOVERNANCE_ONLY.some((re) => re.test(f)));
   const backendTouched =
@@ -249,6 +250,7 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
       for (const file of normalized) {
         if (!file.startsWith('backend/') || !file.endsWith('.go')) continue;
         const relDir = path.posix.dirname(file.slice('backend/'.length));
+        if (relDir !== '.' && !fs.existsSync(path.join(root, 'backend', relDir))) continue;
         goPackages.add(relDir === '.' ? './...' : `./${relDir}/...`);
       }
       if (goPackages.size === 0 && fs.existsSync(path.join(root, 'backend', 'go.mod'))) {
@@ -267,7 +269,7 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
           'test:smoke:business:cmdb',
           'test:smoke:business:deploy:api',
           'test:smoke:business:deploy',
-          'test:smoke:business:service',
+          'test:smoke:business:applications',
           'test:smoke:business:k8s',
           'test:smoke:business:observability',
         ]) {
@@ -278,7 +280,7 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
       const map = {
         cmdb: ['test:smoke:business:cmdb'],
         deploy: ['test:smoke:business:deploy:api', 'test:smoke:business:deploy'],
-        service: ['test:smoke:business:service'],
+        applications: ['test:smoke:business:applications'],
         k8s: ['test:smoke:business:k8s'],
         observability: ['test:smoke:business:observability'],
         modulegovernance: ['test:smoke:business:module-governance'],
@@ -302,8 +304,8 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
             if (hasFrontendScript('test:smoke:business:deploy:api')) smokeSuites.add('test:smoke:business:deploy:api');
             if (hasFrontendScript('test:smoke:business:deploy')) smokeSuites.add('test:smoke:business:deploy');
           }
-          if (/modules\/business\/service\//.test(file) && hasFrontendScript('test:smoke:business:service')) {
-            smokeSuites.add('test:smoke:business:service');
+          if (/modules\/business\/(?:applications|service)\//.test(file) && hasFrontendScript('test:smoke:business:applications')) {
+            smokeSuites.add('test:smoke:business:applications');
           }
           if (/modules\/business\/(?:k8s|cicd)\//.test(file) && hasFrontendScript('test:smoke:business:k8s')) {
             smokeSuites.add('test:smoke:business:k8s');

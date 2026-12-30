@@ -1,5 +1,7 @@
 package modulegovernance
 
+import "strings"
+
 // IntegrationDescriptor describes one concrete optional collaboration between
 // two enabled modules. Integration state is independent from module activation.
 type IntegrationDescriptor struct {
@@ -52,17 +54,17 @@ var integrations = []IntegrationDescriptor{
 		Description: "集群业务域归属校验与 Sync 血缘业务域名称解析",
 	},
 	{
-		ID: "service.k8s.target", SourceModule: moduleIDService, TargetModule: moduleIDK8s,
+		ID: "applications.k8s.target", SourceModule: moduleIDApplications, TargetModule: moduleIDK8s,
 		Capability: "k8s workload target resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例关联 K8s Workload 目标",
 	},
 	{
-		ID: "service.cmdb.host", SourceModule: moduleIDService, TargetModule: moduleIDCMDB,
+		ID: "applications.cmdb.host", SourceModule: moduleIDApplications, TargetModule: moduleIDCMDB,
 		Capability: "cmdb host instance resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例关联 CMDB 主机",
 	},
 	{
-		ID: "service.bizscope.scope", SourceModule: moduleIDService, TargetModule: moduleIDBizScope,
+		ID: "applications.bizscope.scope", SourceModule: moduleIDApplications, TargetModule: moduleIDBizScope,
 		Capability: "service business-scope and environment resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例业务域/环境解析",
 	},
@@ -92,7 +94,7 @@ var integrations = []IntegrationDescriptor{
 		Description: "部署业务域解析",
 	},
 	{
-		ID: "deploy.service.state", SourceModule: moduleIDDeploy, TargetModule: moduleIDService,
+		ID: "deploy.applications.state", SourceModule: moduleIDDeploy, TargetModule: moduleIDApplications,
 		Capability: "service instance state and reference", Required: true, DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "部署任务关联服务实例、状态回写与引用检查（强依赖，不可关闭）",
 	},
@@ -112,6 +114,7 @@ func Integrations() []IntegrationDescriptor {
 
 // FindIntegration returns the descriptor for an integration ID.
 func FindIntegration(id string) (IntegrationDescriptor, bool) {
+	id = canonicalIntegrationID(id)
 	for _, item := range integrations {
 		if item.ID == id {
 			return item, true
@@ -119,3 +122,23 @@ func FindIntegration(id string) (IntegrationDescriptor, bool) {
 	}
 	return IntegrationDescriptor{}, false
 }
+
+var legacyIntegrationIDs = map[string]string{
+	"service.k8s.target":     "applications.k8s.target",
+	"service.cmdb.host":      "applications.cmdb.host",
+	"service.bizscope.scope": "applications.bizscope.scope",
+	"deploy.service.state":   "deploy.applications.state",
+}
+
+func canonicalIntegrationID(id string) string {
+	id = strings.TrimSpace(id)
+	if canonical, ok := legacyIntegrationIDs[id]; ok {
+		return canonical
+	}
+	return id
+}
+
+// CanonicalIntegrationID maps a legacy persisted/request ID to the current
+// Applications integration identity. Legacy IDs remain readable during the
+// migration window, while new writes use the canonical value.
+func CanonicalIntegrationID(id string) string { return canonicalIntegrationID(id) }

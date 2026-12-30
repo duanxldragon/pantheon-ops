@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/dashboard"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
@@ -111,6 +111,7 @@ func (h *DeployHandler) ListCredentialScopeOptions(c *gin.Context) {
 
 // CreateCredential handles credential reference creation.
 func (h *DeployHandler) CreateCredential(c *gin.Context) {
+	common.SetAuditMetadata(c, "创建部署凭据", common.BusinessInsert)
 	var req CreateDeployCredentialRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -126,6 +127,7 @@ func (h *DeployHandler) CreateCredential(c *gin.Context) {
 
 // UpdateCredential handles credential reference metadata updates and rotations.
 func (h *DeployHandler) UpdateCredential(c *gin.Context) {
+	common.SetAuditMetadata(c, "更新部署凭据", common.BusinessUpdate)
 	id, ok := parseIDParam(c)
 	if !ok {
 		return
@@ -145,6 +147,7 @@ func (h *DeployHandler) UpdateCredential(c *gin.Context) {
 
 // DeleteCredential handles credential reference deletion.
 func (h *DeployHandler) DeleteCredential(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除部署凭据", common.BusinessDelete)
 	id, ok := parseIDParam(c)
 	if !ok {
 		return
@@ -175,6 +178,7 @@ func (h *DeployHandler) ExportPackages(c *gin.Context) {
 
 // ImportPackages handles CSV import for deploy packages.
 func (h *DeployHandler) ImportPackages(c *gin.Context) {
+	common.SetAuditMetadata(c, "导入软件组件", common.BusinessImport)
 	file, err := multipartFile(c)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, err.Error())
@@ -213,6 +217,7 @@ func (h *DeployHandler) ExportTemplates(c *gin.Context) {
 
 // ImportTemplates handles CSV import for deploy templates.
 func (h *DeployHandler) ImportTemplates(c *gin.Context) {
+	common.SetAuditMetadata(c, "导入任务模板", common.BusinessImport)
 	file, err := multipartFile(c)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, err.Error())
@@ -663,7 +668,7 @@ func failDeployTaskHostError(c *gin.Context, err error, fallback string) {
 
 func deployTaskConflictError(err error) bool {
 	switch strings.TrimSpace(errorText(err)) {
-	case ErrTaskCommandConflict.Error(), ErrTaskPreviewConflict.Error(), cmdb.ErrTargetSelectionConflict.Error(),
+	case ErrTaskCommandConflict.Error(), ErrTaskPreviewConflict.Error(), bizcap.ErrTargetSelectionConflict.Error(),
 		stateStaleKey,
 		"business.deploy.task.invalidStartState",
 		"business.deploy.task.invalidCancelState",
@@ -696,7 +701,7 @@ func deployTaskValidationError(err error) bool {
 		return true
 	}
 	switch text {
-	case ErrTaskCommandVersionRequired.Error(), ErrTaskPreviewRequired.Error(), cmdb.ErrTargetSelectionInvalid.Error(),
+	case ErrTaskCommandVersionRequired.Error(), ErrTaskPreviewRequired.Error(), bizcap.ErrTargetSelectionInvalid.Error(),
 		errDeployServiceLinkInvalid,
 		"business.deploy.task.nameRequired",
 		"business.deploy.task.packageRequired",
@@ -1012,7 +1017,7 @@ func (h *DeployHandler) GetRollbackInfo(c *gin.Context) {
 // bounded counts through the response, never secret execution parameters.
 func (h *DeployHandler) ResolveTargetSelection(c *gin.Context) {
 	common.SetAuditMetadata(c, "解析部署目标", common.BusinessOther)
-	var req cmdb.TargetSelection
+	var req bizcap.TargetSelection
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return

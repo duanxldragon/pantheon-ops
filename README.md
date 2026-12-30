@@ -21,19 +21,19 @@ Pantheon Ops 是构建在 [Pantheon Base](https://github.com/duanxldragon/panthe
 
 当前处于试点交付准备阶段，尚未完成试点验收。以下能力按源码与装配现状描述，不等于当前候选已通过全部验收。
 
-| 领域                 | 当前实现与说明                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| CMDB                 | 主机、分组、标签、状态与引用关系；主机资产清单、分组匹配与导入导出相关能力。                                       |
-| BizScope             | 业务域、环境与资源绑定，为其他业务域提供范围与环境上下文。                                                         |
-| Service              | 应用、服务、服务实例及生命周期管理，向部署与 K8s 提供实例关联。                                                    |
-| Deploy               | 软件包、任务模板、部署任务、SSH 执行、队列/租约/checkpoint、取消、重试与回滚相关能力。                             |
-| K8s                  | 集群与 namespace 绑定、工作负载、镜像 Release、RBAC 同步与变更保护；Helm 专用模块只做登记记录，不执行 Chart 安装。 |
-| Observability        | Prometheus/VM、Loki、Tempo 等 provider 查询、告警与工作区维护相关能力。                                            |
-| FileDist             | 文件分发任务、存储与执行相关能力；真实传输需按目标环境单独验收。                                                   |
-| CICD / ArgoCD        | ArgoCD provider 与 GitOps 应用集成；生产 webhook 沿用既定合同。                                                    |
-| ModuleGovernance     | 业务模块目录、模块启用/禁用计划、集成开关与后台任务生命周期治理。                                                  |
-| OpsInit              | Ops overlay 组合根：业务模块装配、菜单/权限/i18n seed、品牌配置与运维工作台。                                      |
-| Credential / Secrets | 凭据与业务加密密钥相关共享能力，供部署、K8s、可观测等业务模块复用。                                                |
+| 领域                             | 当前实现与说明                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| CMDB                             | 主机、分组、标签、状态与引用关系；主机资产清单、分组匹配与导入导出相关能力。                                       |
+| BizScope                         | 业务域、环境与资源绑定，为其他业务域提供范围与环境上下文。                                                         |
+| Applications（领域仍称 Service） | 应用、服务、服务实例及生命周期管理，向部署与 K8s 提供实例关联；模块治理 canonical ID 为 `business.applications`。  |
+| Deploy                           | 软件包、任务模板、部署任务、SSH 执行、队列/租约/checkpoint、取消、重试与回滚相关能力。                             |
+| K8s                              | 集群与 namespace 绑定、工作负载、镜像 Release、RBAC 同步与变更保护；Helm 专用模块只做登记记录，不执行 Chart 安装。 |
+| Observability                    | Prometheus/VM、Loki、Tempo 等 provider 查询、告警与工作区维护相关能力。                                            |
+| FileDist                         | 文件分发任务、存储与执行相关能力；真实传输需按目标环境单独验收。                                                   |
+| CICD / ArgoCD                    | ArgoCD provider 与 GitOps 应用集成；生产 webhook 沿用既定合同。                                                    |
+| ModuleGovernance                 | 业务模块目录、模块启用/禁用计划、集成开关与后台任务生命周期治理。                                                  |
+| OpsInit                          | Ops overlay 组合根：业务模块装配、菜单/权限/i18n seed、品牌配置与运维工作台。                                      |
+| Credential / Secrets             | 凭据与业务加密密钥相关共享能力，供部署、K8s、可观测等业务模块复用。                                                |
 
 Helm 专用接口只提供发布记录登记、查询和删除登记，不执行 Chart 安装、升级、回滚或卸载。新建记录固定为 `registered`，请求中的运行状态不作为执行结果保存；所有响应的 `status` 和兼容字段 `effectiveStatus` 均为 `registered`，历史原始状态保留在 `storedStatus`，不重写历史数据库行。删除登记不会卸载集群资源。
 
@@ -121,6 +121,7 @@ npm run build
 - [文档索引](./docs/README.md)：业务设计、继承说明与验收文档入口。
 - [继承说明](./docs/PROJECT_INHERITANCE.md)：版本字段口径、升级流程、业务迁移与所有权。
 - [业务功能设计](./docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md)：能力矩阵与边界。
+- [导航 IA 与 Applications 身份](./docs/architecture/business-navigation-ia.md)：菜单目录、兼容合同与依赖方向。
 - [业务 QA 验收计划](./docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md) 与 [测试计划](./docs/designs/BUSINESS_TEST_PLAN.md)：验收场景与验证集合。
 - [当前任务状态](./.harness/STATUS.md) 与 [归档索引](./.harness/ARCHIVE.md)：任务状态与历史证据。
 - [试点交付计划（归档）](./.harness/archive/2026-11/tasks/2026-11-16-ops-pilot-delivery/plan.md)（当前任务以 `.harness/STATUS.md` 为准）。

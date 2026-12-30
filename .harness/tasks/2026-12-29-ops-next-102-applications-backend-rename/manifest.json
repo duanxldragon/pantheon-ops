@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-102-applications-backend-rename",
+  "title": "Applications 后端业务包重命名",
+  "goal": "将 pantheon-ops 后端业务包从 service 重命名为 applications，同时保持旧运行时合同兼容。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-101-applications-audit"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-102-applications-backend-rename.task.md",
+  "scope": {
+    "in": ["backend/modules/business/service/**", "backend/modules/business/opsinit/**", "backend/modules/business/deploy/**"],
+    "out": ["frontend/**", "business-overlay.json", "../pantheon-base/**", "backend/modules/business/k8s/service/**", "数据库迁移", "权限 key/API group/表名迁移"]
+  },
+  "expectedFiles": {
+    "create": ["backend/modules/business/applications/**"],
+    "modify": ["backend/modules/business/opsinit/**", "backend/modules/business/deploy/**"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "已发布迁移文件"]
+  },
+  "verificationPlan": {
+    "commands": ["gofmt -w backend/modules/business/applications backend/modules/business/opsinit backend/modules/business/deploy", "go test ./modules/business/applications ./modules/business/opsinit ./modules/business/deploy"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-102-applications-backend-rename/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-102-applications-backend-rename/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-102-applications-backend-rename.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-102-applications-backend-rename/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-102-applications-backend-rename/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-102-applications-backend-rename/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-102-applications-backend-rename/plan.md", ".harness/tasks/2026-12-29-ops-next-102-applications-backend-rename/EXECUTION_QUEUE.md"]
+  }
+}

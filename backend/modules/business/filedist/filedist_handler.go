@@ -105,6 +105,7 @@ func requireFileDistUnrestrictedScope(c *gin.Context) {
 
 // CreateStorage registers a file storage location from the request body.
 func (h *FileDistHandler) CreateStorage(c *gin.Context) {
+	common.SetAuditMetadata(c, "创建分发存储", common.BusinessInsert)
 	var dto StorageDTO
 	if err := c.ShouldBindJSON(&dto); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
@@ -150,6 +151,7 @@ func (h *FileDistHandler) GetStorage(c *gin.Context) {
 
 // UpdateStorage applies the request body to the file storage location identified by the path id.
 func (h *FileDistHandler) UpdateStorage(c *gin.Context) {
+	common.SetAuditMetadata(c, "更新分发存储", common.BusinessUpdate)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -171,6 +173,7 @@ func (h *FileDistHandler) UpdateStorage(c *gin.Context) {
 
 // DeleteStorage removes a file storage location that still holds no files.
 func (h *FileDistHandler) DeleteStorage(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除分发存储", common.BusinessDelete)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -275,6 +278,7 @@ func (h *FileDistHandler) resolveStorageID(c *gin.Context, requested uint64) (ui
 
 // InitChunkUpload creates a chunked upload session for files larger than the global request body cap.
 func (h *FileDistHandler) InitChunkUpload(c *gin.Context) {
+	common.SetAuditMetadata(c, "初始化分片上传", common.BusinessInsert)
 	var req ChunkUploadInitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
@@ -295,6 +299,7 @@ func (h *FileDistHandler) InitChunkUpload(c *gin.Context) {
 
 // UploadChunk receives one bounded multipart chunk belonging to an active chunked upload session.
 func (h *FileDistHandler) UploadChunk(c *gin.Context) {
+	common.SetAuditMetadata(c, "上传文件分片", common.BusinessUpdate)
 	uploadID := strings.TrimSpace(c.PostForm("uploadId"))
 	chunkIndex, err := strconv.Atoi(strings.TrimSpace(c.PostForm("chunkIndex")))
 	if uploadID == "" || err != nil || chunkIndex < 0 {
@@ -318,6 +323,7 @@ func (h *FileDistHandler) UploadChunk(c *gin.Context) {
 
 // CompleteChunkUpload finalizes all uploaded chunks into a stored file record.
 func (h *FileDistHandler) CompleteChunkUpload(c *gin.Context) {
+	common.SetAuditMetadata(c, "完成分片上传", common.BusinessInsert)
 	var req ChunkUploadCompleteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
@@ -416,6 +422,7 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 
 // DeleteFile removes the stored file identified by the path id and its record.
 func (h *FileDistHandler) DeleteFile(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除分发文件", common.BusinessDelete)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -433,6 +440,7 @@ func (h *FileDistHandler) DeleteFile(c *gin.Context) {
 
 // CreateTask registers a distribution task from the request body.
 func (h *FileDistHandler) CreateTask(c *gin.Context) {
+	common.SetAuditMetadata(c, "创建分发任务", common.BusinessInsert)
 	var dto DistributionTaskDTO
 	if err := c.ShouldBindJSON(&dto); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
@@ -495,6 +503,7 @@ func (h *FileDistHandler) GetTask(c *gin.Context) {
 
 // StartTask begins distributing the file of the task identified by the path id.
 func (h *FileDistHandler) StartTask(c *gin.Context) {
+	common.SetAuditMetadata(c, "启动分发任务", common.BusinessUpdate)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -561,6 +570,7 @@ func (h *FileDistHandler) GetTaskProgress(c *gin.Context) {
 // DeleteTask removes a distribution task and its target records after it has
 // reached a terminal state. Active transfers must be cancelled first.
 func (h *FileDistHandler) DeleteTask(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除分发任务", common.BusinessDelete)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -574,6 +584,7 @@ func (h *FileDistHandler) DeleteTask(c *gin.Context) {
 
 // CancelTask stops the running task identified by the path id.
 func (h *FileDistHandler) CancelTask(c *gin.Context) {
+	common.SetAuditMetadata(c, "取消分发任务", common.BusinessUpdate)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return
@@ -589,6 +600,7 @@ func (h *FileDistHandler) CancelTask(c *gin.Context) {
 
 // RetryTask re-runs the targets that failed in the task identified by the path id.
 func (h *FileDistHandler) RetryTask(c *gin.Context) {
+	common.SetAuditMetadata(c, "重试分发任务", common.BusinessUpdate)
 	id, ok := parseUintIDParam(c, "id")
 	if !ok {
 		return

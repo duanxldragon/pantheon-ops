@@ -24,6 +24,7 @@ Ops 文档聚焦业务设计、业务验收与本地继承说明；平台层和�
 - [TASK_PACKET_OPS_TEMPLATE.md](./TASK_PACKET_OPS_TEMPLATE.md)：业务与 `base -> ops` 同步任务模板。
 - [BUSINESS_FUNCTIONAL_DESIGN.md](./designs/BUSINESS_FUNCTIONAL_DESIGN.md)：现状能力矩阵与首期边界。
 - [BUSINESS_TARGET_ARCHITECTURE_DESIGN.md](./designs/BUSINESS_TARGET_ARCHITECTURE_DESIGN.md)：业务目标架构。
+- [business-navigation-ia.md](./architecture/business-navigation-ia.md)：Applications 身份、导航 IA 与 capability/Reader 依赖方向。
 - [BUSINESS_QA_ACCEPTANCE_PLAN.md](./designs/BUSINESS_QA_ACCEPTANCE_PLAN.md)：业务验收场景。
 - [BUSINESS_TEST_PLAN.md](./designs/BUSINESS_TEST_PLAN.md)：业务验证集合。
 - [BUSINESS_ERROR_SEMANTICS_APPENDIX.md](./designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md)：业务错误语义清单。

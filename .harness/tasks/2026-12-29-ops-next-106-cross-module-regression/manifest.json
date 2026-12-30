@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-106-cross-module-regression",
+  "title": "跨模块关联与架构边界回归",
+  "goal": "回归 CMDB、BizScope、Applications、Deploy、Kubernetes、Observability、FileDist 的 capability/Reader 关联与依赖方向，阻止跨模块私表读取和循环依赖回归。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-105-navigation-ia"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-106-cross-module-regression.task.md",
+  "scope": {
+    "in": ["backend/modules/business/capability/**", "backend/modules/business/* capability wiring tests", "scripts/check-business-module-boundaries.mjs"],
+    "out": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "business:service:*", "new cross-module business behaviour", "new database tables"]
+  },
+  "expectedFiles": {
+    "create": ["backend/modules/business/architecture_contract_test.go", ".harness/evidence/2026-12-29-ops-next-106-cross-module-regression/**"],
+    "modify": [".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["go test ./modules/business", "npm run check:business-boundaries", "npm run check:boundaries -- --strict", "npm run test:module-governance"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-106-cross-module-regression/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-106-cross-module-regression/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-106-cross-module-regression.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-106-cross-module-regression/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-106-cross-module-regression/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-106-cross-module-regression/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-106-cross-module-regression/plan.md", ".harness/tasks/2026-12-29-ops-next-106-cross-module-regression/EXECUTION_QUEUE.md"]
+  }
+}

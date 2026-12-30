@@ -10,7 +10,7 @@ import {
   getApplicationList,
   getServiceInstanceList,
   type ApplicationRow,
-} from '../../service/api';
+} from '../../applications/api';
 import {
   getDeployTaskDetail,
   resolveDeployTargets,

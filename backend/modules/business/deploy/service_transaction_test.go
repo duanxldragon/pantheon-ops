@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/gorm"
 )

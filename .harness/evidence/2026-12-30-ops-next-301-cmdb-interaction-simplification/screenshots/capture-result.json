@@ -1,0 +1,50 @@
+[
+  {
+    "mode": "light",
+    "width": 1440,
+    "listColorMode": "light",
+    "detailColorMode": "light",
+    "listOverflow": 0,
+    "detailOverflow": 0,
+    "collectInWorkbench": 1,
+    "consoleErrors": [],
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-list-light-1440.png",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-detail-light-1440.png"
+  },
+  {
+    "mode": "light",
+    "width": 390,
+    "listColorMode": "light",
+    "detailColorMode": "light",
+    "listOverflow": 0,
+    "detailOverflow": 0,
+    "collectInWorkbench": 1,
+    "consoleErrors": [],
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-list-light-390.png",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-detail-light-390.png"
+  },
+  {
+    "mode": "dark",
+    "width": 1440,
+    "listColorMode": "dark",
+    "detailColorMode": "dark",
+    "listOverflow": 0,
+    "detailOverflow": 0,
+    "collectInWorkbench": 1,
+    "consoleErrors": [],
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-list-dark-1440.png",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-detail-dark-1440.png"
+  },
+  {
+    "mode": "dark",
+    "width": 390,
+    "listColorMode": "dark",
+    "detailColorMode": "dark",
+    "listOverflow": 0,
+    "detailOverflow": 0,
+    "collectInWorkbench": 1,
+    "consoleErrors": [],
+    "listShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-list-dark-390.png",
+    "detailShot": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-12-30-ops-next-301-cmdb-interaction-simplification\\screenshots\\host-detail-dark-390.png"
+  }
+]

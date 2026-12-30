@@ -48,6 +48,23 @@ test('deriveSlicePlan maps module governance edits to its Go race package and re
   assert.ok(plan.smokeSuites.includes('test:smoke:business:module-governance'));
 });
 
+test('deriveSlicePlan maps applications rename without referencing deleted service package or smoke script', () => {
+  const root = process.cwd();
+  const plan = deriveSlicePlan({
+    root,
+    repoKind: 'pantheon-ops',
+    changedFiles: [
+      'backend/modules/business/service/capability.go',
+      'backend/modules/business/applications/capability.go',
+      'frontend/src/modules/business/applications/ServiceCatalog.tsx',
+    ],
+  });
+  assert.ok(plan.goPackages.includes('./modules/business/applications/...'));
+  assert.ok(!plan.goPackages.includes('./modules/business/service/...'));
+  assert.ok(plan.smokeSuites.includes('test:smoke:business:applications'));
+  assert.ok(!plan.smokeSuites.includes('test:smoke:business:service'));
+});
+
 test('deriveSlicePlan skips isolated runtime stack for pure documentation edits', () => {
   const root = process.cwd();
   const plan = deriveSlicePlan({

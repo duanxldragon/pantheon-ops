@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-next-302-warning-triage",
+  "title": "权限合同 22 warning 与审计覆盖 74 warning 分类 triage（NEXT-302）",
+  "goal": "逐条分类权限合同 22 条 warning 与审计覆盖 74 条 warning，修复 Ops business 侧低风险真实缺口（缺失的语义审计元数据）与附带暴露的集成 ID 测试遗留，Base 共享项单独登记，不修改 Base 共享权限码、不降低 checker 严格度。",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["business/*"],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": ["2026-12-29-ops-next-204-deploy-cmdb-alias-removal"],
+  "parentTask": "2026-12-29-ops-next-stage-program",
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-next-302-warning-triage.task.md",
+  "scope": {
+    "in": [
+      "backend/modules/business/applications/{handler.go,dependency_gate_test.go}",
+      "backend/modules/business/deploy/deploy_handler.go",
+      "backend/modules/business/filedist/filedist_handler.go",
+      "backend/modules/business/observability/query_workspace_handler.go",
+      ".harness/evidence/2026-12-30-ops-next-302-warning-triage/**",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md",
+      ".harness/STATUS.md"
+    ],
+    "out": [
+      "Base 共享文件（../pantheon-base/**）与 Ops 侧继承 system/auth 共享文件",
+      "权限码、菜单、API、数据库迁移、i18n、UI 变更",
+      "checker 严格度或共享 harness 脚本修改"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-30-ops-next-302-warning-triage/**",
+      "docs/harness/tasks/2026-12-30-ops-next-302-warning-triage.task.md",
+      ".harness/evidence/2026-12-30-ops-next-302-warning-triage/**"
+    ],
+    "modify": [
+      "backend/modules/business/applications/handler.go",
+      "backend/modules/business/applications/dependency_gate_test.go",
+      "backend/modules/business/deploy/deploy_handler.go",
+      "backend/modules/business/filedist/filedist_handler.go",
+      "backend/modules/business/observability/query_workspace_handler.go",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md",
+      ".harness/STATUS.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "backend/modules/business/k8s/service/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "method-health"]
+  },
+  "implementationNotes": [
+    "权限 22 warning 分类：17 条 Ops list-permission 邻近动作提示确认为只读/导航门控正常项；1 条 Ops deploy credential:list Type F 遗留基线保持不改；4 条系统域项与 Base 一致登记 Base-first。",
+    "审计 74 warning 修复 Ops 业务真实缺口：deploy 凭据/导入 5 个 handler、filedist 12 个写 handler、observability 保存视图/删除 5 条路由对应 handler 增加 common.SetAuditMetadata 语义标题（仅审计元数据）；应用的 11 个写 handler 也补充了语义标题。",
+    "共享 checker 仅匹配导出（首字母大写）handler 方法，applications 的小写 handler 名称仍报 could not be identified，登记 Base-first checker 改进；未修改共享脚本。",
+    "附带修复 NEXT-104 遗留失败测试：dependency_gate_test.go 仍用旧集成 ID service.cmdb.host，更新为 applications.cmdb.host。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-30-ops-next-302-warning-triage/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs docs/harness/tasks/2026-12-30-ops-next-302-warning-triage.task.md",
+      "cd backend && go build ./...",
+      "cd backend && go vet ./modules/business/applications/ ./modules/business/deploy/ ./modules/business/filedist/ ./modules/business/observability/ ./modules/business/k8s/storage/",
+      "node scripts/harness/check-permission-contract.mjs --root . --strict",
+      "node scripts/harness/check-audit-coverage.mjs --root .. --strict",
+      "go test -count=1 ./modules/business/applications/ ./modules/business/filedist/ ./modules/business/k8s/storage/ ./modules/business/observability/",
+      "go test -count=1 ./modules/business/deploy/ -run 'TestDeployPackageImportAndExport|TestDeployCredential|TestCredential|TestCSVImportValidationRejectsDirtyBatchWithoutDBWrite|TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks'"
+    ],
+    "runtimeEvidence": [
+      "Go 单测日志、checker before/after 日志与逐条 triage 表归档到证据目录。",
+      "本机 CGO -race 环境缺口沿用 NEXT-204 登记；本任务为审计元数据与测试字典修正，不伪造 -race 通过。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-302-warning-triage/",
+    "reviewPath": ".harness/evidence/2026-12-30-ops-next-302-warning-triage/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-next-302-warning-triage/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-next-302-warning-triage.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-30-ops-next-302-warning-triage/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-30-ops-next-302-warning-triage/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-302-warning-triage/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-next-302-warning-triage/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-next-302-warning-triage/plan.md",
+      ".harness/tasks/2026-12-30-ops-next-302-warning-triage/EXECUTION_QUEUE.md"
+    ]
+  }
+}

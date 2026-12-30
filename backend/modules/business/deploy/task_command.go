@@ -10,7 +10,6 @@ import (
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -271,8 +270,8 @@ func (s *DeployService) lockVisibleTaskForControl(tx *gorm.DB, id uint64, scope 
 		return nil, DeployTask{}, err
 	}
 	provider := s.cmdbCapability
-	if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
-		if bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability); ok {
+	if owner, ok := provider.(bizcap.TargetSelectionCapability); ok {
+		if bound, ok := owner.WithTargetTransaction(tx).(bizcap.DeployCMDBCapability); ok {
 			provider = bound
 		}
 	}

@@ -66,6 +66,7 @@ func EnabledSet(desired map[string]DesiredState) map[string]bool {
 		enabled[d.ID] = true
 	}
 	for id, state := range desired {
+		id = CanonicalModuleID(id)
 		if _, ok := FindModule(id); !ok {
 			continue
 		}
@@ -118,10 +119,18 @@ func validateEnabledDependencies(enabled map[string]bool) ValidationErrors {
 // dependencies, optional-dependency prerequisites, mutual exclusions and
 // cycles.
 func ValidateActivation(desired map[string]DesiredState) error {
-	if findings := validateDesiredStates(desired); len(findings) > 0 {
+	normalized := make(map[string]DesiredState, len(desired))
+	for id, state := range desired {
+		canonical := CanonicalModuleID(id)
+		if previous, exists := normalized[canonical]; exists && previous != state {
+			return (&ValidationErrors{{Key: ErrKeyDependencyConflict, ModuleID: canonical, Detail: "legacy and canonical module states conflict"}}).Err()
+		}
+		normalized[canonical] = state
+	}
+	if findings := validateDesiredStates(normalized); len(findings) > 0 {
 		return findings.Err()
 	}
-	enabled := EnabledSet(desired)
+	enabled := EnabledSet(normalized)
 	if findings := validateEnabledDependencies(enabled); len(findings) > 0 {
 		return findings.Err()
 	}

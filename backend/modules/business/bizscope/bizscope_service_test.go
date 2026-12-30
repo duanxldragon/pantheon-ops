@@ -291,7 +291,26 @@ func newBizScopeServiceWithCMDB(t *testing.T, db *gorm.DB) *Service {
 	return NewService(db, ServiceDependencies{
 		HostReader:       testCMDBHostReader{db: db},
 		OwnershipCommand: testCMDBOwnershipCommand{},
+		ReferenceReaders: []bizcap.BizScopeReferenceReader{
+			fixtureBizScopeReferenceReader{db: db, table: "biz_application"},
+			fixtureBizScopeReferenceReader{db: db, table: "biz_k8s_cluster"},
+			fixtureBizScopeReferenceReader{db: db, table: "biz_deploy_task"},
+		},
 	})
+}
+
+type fixtureBizScopeReferenceReader struct {
+	db    *gorm.DB
+	table string
+}
+
+func (r fixtureBizScopeReferenceReader) HasBusinessScopeReferences(_ context.Context, businessScopeID uint64) (bool, error) {
+	if r.db == nil || !r.db.Migrator().HasTable(r.table) {
+		return false, nil
+	}
+	var count int64
+	err := r.db.Table(r.table).Where("business_scope_id = ? AND deleted_at IS NULL", businessScopeID).Count(&count).Error
+	return count > 0, err
 }
 func TestFailBizScopeErrorReturnsCanonicalOrGenericKey(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -421,6 +440,22 @@ func TestBizScopeDeleteRejectsNonCMDBReferences(t *testing.T) {
 				t.Fatalf("expected %s for %s reference, got %v", bizScopeInUseKey, ref.table, err)
 			}
 		})
+	}
+}
+
+func TestBizScopeDeleteFailsClosedWithoutAllReferenceReaders(t *testing.T) {
+	db := setupBizScopeTestDB(t)
+	svc := NewService(db, ServiceDependencies{
+		HostReader:       testCMDBHostReader{db: db},
+		OwnershipCommand: testCMDBOwnershipCommand{},
+		ReferenceReaders: []bizcap.BizScopeReferenceReader{fixtureBizScopeReferenceReader{db: db, table: "biz_application"}},
+	})
+	scope := BizScope{Code: "missing-reference-reader", Name: "Missing Reader", Environment: "dev", Status: "active"}
+	if err := db.Create(&scope).Error; err != nil {
+		t.Fatalf("seed scope: %v", err)
+	}
+	if err := svc.Delete(scope.ID); err == nil || err.Error() != bizScopeReferenceMissing {
+		t.Fatalf("expected fail-closed reference-reader error, got %v", err)
 	}
 }
 

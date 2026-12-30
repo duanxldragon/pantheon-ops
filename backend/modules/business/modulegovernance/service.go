@@ -3,6 +3,7 @@ package modulegovernance
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -174,7 +175,93 @@ func (s *Service) Migrate() error {
 	if s == nil || s.db == nil {
 		return nil
 	}
-	return s.db.AutoMigrate(&ModuleStateRecord{}, &IntegrationRecord{}, &ChangeAuditRecord{})
+	if err := s.db.AutoMigrate(&ModuleStateRecord{}, &IntegrationRecord{}, &ChangeAuditRecord{}); err != nil {
+		return err
+	}
+	return migrateApplicationsIdentifiers(s.db)
+}
+
+// migrateApplicationsIdentifiers performs the one-way canonicalization of
+// persisted Service identifiers. It never rewrites audit rows. A conflicting
+// old/new pair fails closed so an operator can resolve the state explicitly.
+func migrateApplicationsIdentifiers(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var legacyModule, canonicalModule ModuleStateRecord
+		legacyModuleErr := tx.Where("module_id = ?", legacyApplicationsModuleID).First(&legacyModule).Error
+		canonicalModuleErr := tx.Where("module_id = ?", moduleIDApplications).First(&canonicalModule).Error
+		if legacyModuleErr != nil && !errors.Is(legacyModuleErr, gorm.ErrRecordNotFound) {
+			return legacyModuleErr
+		}
+		if canonicalModuleErr != nil && !errors.Is(canonicalModuleErr, gorm.ErrRecordNotFound) {
+			return canonicalModuleErr
+		}
+		legacyModuleExists := legacyModuleErr == nil
+		canonicalModuleExists := canonicalModuleErr == nil
+		switch {
+		case legacyModuleExists && canonicalModuleExists:
+			if legacyModule.DesiredState != canonicalModule.DesiredState {
+				return fmt.Errorf("applications module ID conflict: legacy=%s canonical=%s", legacyModule.DesiredState, canonicalModule.DesiredState)
+			}
+			if legacyModule.UpdatedAt.After(canonicalModule.UpdatedAt) || legacyModule.ConfigVersion > canonicalModule.ConfigVersion {
+				if err := tx.Model(&ModuleStateRecord{}).Where("id = ?", canonicalModule.ID).Updates(map[string]any{
+					"desired_state": legacyModule.DesiredState, "config_version": legacyModule.ConfigVersion,
+					"updated_by": legacyModule.UpdatedBy, "created_at": legacyModule.CreatedAt, "updated_at": legacyModule.UpdatedAt,
+				}).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Delete(&ModuleStateRecord{}, legacyModule.ID).Error; err != nil {
+				return err
+			}
+		case legacyModuleExists:
+			if err := tx.Model(&ModuleStateRecord{}).Where("id = ?", legacyModule.ID).Update("module_id", moduleIDApplications).Error; err != nil {
+				return err
+			}
+		}
+
+		for legacyID, canonicalID := range legacyIntegrationIDs {
+			var legacy, canonical IntegrationRecord
+			legacyErr := tx.Where("integration_id = ?", legacyID).First(&legacy).Error
+			canonicalErr := tx.Where("integration_id = ?", canonicalID).First(&canonical).Error
+			if legacyErr != nil && !errors.Is(legacyErr, gorm.ErrRecordNotFound) {
+				return legacyErr
+			}
+			if canonicalErr != nil && !errors.Is(canonicalErr, gorm.ErrRecordNotFound) {
+				return canonicalErr
+			}
+			legacyExists := legacyErr == nil
+			canonicalExists := canonicalErr == nil
+			switch {
+			case legacyExists && canonicalExists:
+				if !sameIntegrationState(legacy, canonical) {
+					return fmt.Errorf("applications integration ID conflict: legacy=%s canonical=%s", legacyID, canonicalID)
+				}
+				if legacy.UpdatedAt.After(canonical.UpdatedAt) {
+					if err := tx.Model(&IntegrationRecord{}).Where("id = ?", canonical.ID).Updates(map[string]any{
+						"enabled": legacy.Enabled, "required": legacy.Required, "config_schema_version": legacy.ConfigSchemaVersion,
+						"config_scope": legacy.ConfigScope, "validation_status": legacy.ValidationStatus,
+						"last_validation_error": legacy.LastValidationError, "changed_by": legacy.ChangedBy,
+						"changed_at": legacy.ChangedAt, "created_at": legacy.CreatedAt, "updated_at": legacy.UpdatedAt,
+					}).Error; err != nil {
+						return err
+					}
+				}
+				if err := tx.Delete(&IntegrationRecord{}, legacy.ID).Error; err != nil {
+					return err
+				}
+			case legacyExists:
+				if err := tx.Model(&IntegrationRecord{}).Where("id = ?", legacy.ID).Updates(map[string]any{"integration_id": canonicalID}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func sameIntegrationState(a, b IntegrationRecord) bool {
+	return a.Enabled == b.Enabled && a.Required == b.Required && a.ConfigSchemaVersion == b.ConfigSchemaVersion &&
+		a.ConfigScope == b.ConfigScope && a.ValidationStatus == b.ValidationStatus && a.LastValidationError == b.LastValidationError
 }
 
 // RecordChangeAudit persists one sanitized governance mutation attempt.
@@ -289,7 +376,7 @@ func (s *Service) SetDesiredState(ctx context.Context, moduleID string, desired 
 	if s == nil || s.db == nil {
 		return ModuleState{}, errors.New("database.not_initialized")
 	}
-	moduleID = strings.TrimSpace(moduleID)
+	moduleID = CanonicalModuleID(moduleID)
 	desired = DesiredState(strings.TrimSpace(string(desired)))
 	desc, ok := FindModule(moduleID)
 	if !ok {
@@ -310,7 +397,7 @@ func (s *Service) SetDesiredState(ctx context.Context, moduleID string, desired 
 	}
 	desiredMap := make(map[string]DesiredState, len(records)+1)
 	for _, r := range records {
-		desiredMap[r.ModuleID] = DesiredState(r.DesiredState)
+		desiredMap[CanonicalModuleID(r.ModuleID)] = DesiredState(r.DesiredState)
 	}
 	desiredMap[moduleID] = desired
 	if err := ValidateActivation(desiredMap); err != nil {
@@ -372,7 +459,13 @@ func (s *Service) ListIntegrations(ctx context.Context) ([]IntegrationConfig, er
 	}
 	byID := make(map[string]IntegrationRecord, len(records))
 	for _, r := range records {
-		byID[r.IntegrationID] = r
+		canonicalID := CanonicalIntegrationID(r.IntegrationID)
+		if previous, exists := byID[canonicalID]; exists && !sameIntegrationState(previous, r) {
+			return nil, fmt.Errorf("applications integration ID conflict: %s", canonicalID)
+		}
+		if previous, exists := byID[canonicalID]; !exists || r.UpdatedAt.After(previous.UpdatedAt) {
+			byID[canonicalID] = r
+		}
 	}
 	out := make([]IntegrationConfig, 0, len(integrations))
 	for _, d := range integrations {
@@ -409,7 +502,8 @@ func (s *Service) SetIntegrationEnabled(ctx context.Context, integrationID strin
 	if s == nil || s.db == nil {
 		return IntegrationConfig{}, errors.New("database.not_initialized")
 	}
-	desc, ok := FindIntegration(strings.TrimSpace(integrationID))
+	integrationID = CanonicalIntegrationID(integrationID)
+	desc, ok := FindIntegration(integrationID)
 	if !ok {
 		return IntegrationConfig{}, &ValidationError{Key: ErrKeyInvalidIntegration, ModuleID: integrationID}
 	}
@@ -482,12 +576,13 @@ func (s *Service) DesiredStates(ctx context.Context) (map[string]DesiredState, m
 		return nil, nil, err
 	}
 	for _, r := range records {
-		if _, ok := FindModule(r.ModuleID); !ok {
+		moduleID := CanonicalModuleID(r.ModuleID)
+		if _, ok := FindModule(moduleID); !ok {
 			continue
 		}
-		out[r.ModuleID] = DesiredState(r.DesiredState)
+		out[moduleID] = DesiredState(r.DesiredState)
 		if r.ConfigVersion > 0 {
-			versions[r.ModuleID] = r.ConfigVersion
+			versions[moduleID] = r.ConfigVersion
 		}
 	}
 	return out, versions, nil
@@ -515,6 +610,7 @@ func (s *Service) IntegrationSwitches(ctx context.Context) (map[string]bool, err
 // IntegrationEnabled reports the effective switch for an integration ID using
 // persisted configuration with compiled defaults.
 func (s *Service) IntegrationEnabled(ctx context.Context, integrationID string) (bool, error) {
+	integrationID = CanonicalIntegrationID(integrationID)
 	desc, ok := FindIntegration(integrationID)
 	if !ok {
 		return false, &ValidationError{Key: ErrKeyInvalidIntegration, ModuleID: integrationID}

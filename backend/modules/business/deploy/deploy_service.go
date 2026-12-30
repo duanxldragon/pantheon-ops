@@ -17,12 +17,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	service "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	executorprovider "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/executor"
 	deployorchestrator "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/orchestrator"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -36,7 +35,7 @@ type DeployService struct {
 	tenant.Scoper
 	db                       *gorm.DB
 	credentials              *credential.Service
-	cmdbCapability           cmdb.DeployCMDBCapability
+	cmdbCapability           bizcap.DeployCMDBCapability
 	bizScopeReader           bizcap.BizScopeReader
 	hostReader               bizcap.CMDBHostReader
 	integrationEnabled       func(string) bool
@@ -106,7 +105,7 @@ type deployExecutionStep struct {
 }
 
 type deployExecutionSummary struct {
-	InstalledComponents   []cmdb.InstalledComponentUpsert
+	InstalledComponents   []bizcap.InstalledComponentUpsert
 	RemovedComponentNames []string
 }
 
@@ -167,7 +166,7 @@ const (
 )
 
 // NewDeployService creates the deployment service with owner-module capabilities.
-func NewDeployService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, readers ...bizcap.BizScopeReader) *DeployService {
+func NewDeployService(db *gorm.DB, cmdbCapability bizcap.DeployCMDBCapability, readers ...bizcap.BizScopeReader) *DeployService {
 	var bizScopeReader bizcap.BizScopeReader
 	if len(readers) > 0 {
 		bizScopeReader = readers[0]
@@ -657,7 +656,7 @@ func (s *DeployService) resolveDeployScopeName(businessScopeID uint64, targetIDs
 	if err != nil {
 		return "", errors.New(taskCommandScopeInvalid)
 	}
-	hosts, err := s.cmdbCapability.ResolveDeployTargets(cmdb.DeployHostResolveRequest{
+	hosts, err := s.cmdbCapability.ResolveDeployTargets(bizcap.DeployHostResolveRequest{
 		Tenant:          s.TenantCtx,
 		BusinessScopeID: businessScopeID,
 		TargetType:      TargetTypeHost,
@@ -2532,8 +2531,8 @@ func (s *DeployService) taskControlTransaction(id uint64, command func(*DeploySe
 			return err
 		}
 		provider := s.cmdbCapability
-		if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
-			if bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability); ok {
+		if owner, ok := provider.(bizcap.TargetSelectionCapability); ok {
+			if bound, ok := owner.WithTargetTransaction(tx).(bizcap.DeployCMDBCapability); ok {
 				provider = bound
 			}
 		}
@@ -3141,7 +3140,7 @@ func (s *DeployService) writebackMarkedHostResult(host DeployTaskHost, task *Dep
 		}
 		return validateRetireResult(*task, summary)
 	}
-	writeback := cmdb.DeployHostWritebackRequest{
+	writeback := bizcap.DeployHostWritebackRequest{
 		HostID: host.HostID,
 		Status: hostStatusForAction(task.Action),
 		Actor:  actor,
@@ -3153,7 +3152,7 @@ func (s *DeployService) writebackMarkedHostResult(host DeployTaskHost, task *Dep
 	case normalizeTaskAction(task.Action) == TaskActionUninstall:
 		writeback.RemovedComponentNames = []string{task.PackageName}
 	default:
-		writeback.InstalledComponents = []cmdb.InstalledComponentUpsert{{
+		writeback.InstalledComponents = []bizcap.InstalledComponentUpsert{{
 			Name:           task.PackageName,
 			Version:        task.PackageVersion,
 			DeployedAt:     now,
@@ -3386,7 +3385,7 @@ func (s *DeployService) resolveTaskTargets(task *DeployTask, dataScope *common.D
 	if len(targetIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := s.cmdbCapability.ResolveDeployTargets(cmdb.DeployHostResolveRequest{
+	rows, err := s.cmdbCapability.ResolveDeployTargets(bizcap.DeployHostResolveRequest{
 		Tenant:          s.TenantCtx,
 		BusinessScopeID: task.BusinessScopeID,
 		TargetType:      task.TargetType,
@@ -4234,7 +4233,7 @@ func (e *taskHostExecution) recordComponent(step deployExecutionStep, task Deplo
 		e.summary.RemovedComponentNames = append(e.summary.RemovedComponentNames, step.Package.Name)
 		return
 	}
-	e.summary.InstalledComponents = append(e.summary.InstalledComponents, cmdb.InstalledComponentUpsert{
+	e.summary.InstalledComponents = append(e.summary.InstalledComponents, bizcap.InstalledComponentUpsert{
 		Name:           step.Package.Name,
 		Version:        step.Package.Version,
 		DeployedAt:     time.Now(),
@@ -4432,7 +4431,7 @@ func (s *DeployService) executeOrchestratedSSHHost(ctx context.Context, task Dep
 	}
 	defer func() { _ = runner.Close() }()
 	runner = &executionScopeSSHRunner{deploySSHRunner: runner, service: s, task: task, hostID: taskHost.HostID}
-	execution := &taskHostExecution{stdoutSections: make([]string, 0, len(steps)), stderrSections: make([]string, 0, len(steps)), summary: deployExecutionSummary{InstalledComponents: make([]cmdb.InstalledComponentUpsert, 0, len(steps)), RemovedComponentNames: make([]string, 0, len(steps))}}
+	execution := &taskHostExecution{stdoutSections: make([]string, 0, len(steps)), stderrSections: make([]string, 0, len(steps)), summary: deployExecutionSummary{InstalledComponents: make([]bizcap.InstalledComponentUpsert, 0, len(steps)), RemovedComponentNames: make([]string, 0, len(steps))}}
 	_ = s.appendTaskHostTrace(task.ID, taskHost.ID, []map[string]any{{"at": time.Now().Format(time.RFC3339), "phase": "connect", "message": "SSH connected"}})
 	provider := &sshStepProvider{service: s, task: task, target: target, taskHost: taskHost, runner: runner, execution: execution, steps: make(map[string]deployExecutionStep, len(steps))}
 	plan := executorprovider.ExecutionPlan{TaskID: task.ID, TaskHostID: taskHost.ID, TaskName: task.Name, Action: task.Action, ExecutorType: ExecutorTypeSSH, TargetIP: target.IP, TargetPort: target.SSHPort, TargetOS: target.OS, MaxParallelSteps: 1, Actor: actor}
@@ -4601,7 +4600,7 @@ func (s *DeployService) executeSSHHost(ctx context.Context, task DeployTask, tar
 		stdoutSections: make([]string, 0, len(plan)),
 		stderrSections: make([]string, 0, len(plan)),
 		summary: deployExecutionSummary{
-			InstalledComponents:   make([]cmdb.InstalledComponentUpsert, 0, len(plan)),
+			InstalledComponents:   make([]bizcap.InstalledComponentUpsert, 0, len(plan)),
 			RemovedComponentNames: make([]string, 0, len(plan)),
 		},
 	}
@@ -5564,7 +5563,7 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 		s.ownership.fail(errExecutionOwnership)
 		return errExecutionOwnership
 	}
-	upsert := cmdb.InstalledComponentUpsert{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}
+	upsert := bizcap.InstalledComponentUpsert{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}
 	if s.ownership != nil {
 		return s.fencedTransaction(taskID, func(tx *gorm.DB, _ lockedDeployment) error {
 			return s.writeInstalledComponentTx(tx, hostID, actor, upsert)
@@ -5575,20 +5574,20 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 	})
 }
 
-func (s *DeployService) writeInstalledComponentTx(tx *gorm.DB, hostID uint64, actor string, upsert cmdb.InstalledComponentUpsert) error {
+func (s *DeployService) writeInstalledComponentTx(tx *gorm.DB, hostID uint64, actor string, upsert bizcap.InstalledComponentUpsert) error {
 	provider, err := s.boundCMDB(tx, []uint64{hostID})
 	if err != nil {
 		return err
 	}
-	return provider.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{
+	return provider.WriteDeployHostResult(bizcap.DeployHostWritebackRequest{
 		Tenant:              s.TenantCtx,
 		HostID:              hostID,
 		Actor:               actor,
-		InstalledComponents: []cmdb.InstalledComponentUpsert{upsert},
+		InstalledComponents: []bizcap.InstalledComponentUpsert{upsert},
 	})
 }
 
-func (s *DeployService) upsertUnownedInstalledComponentTx(tx *gorm.DB, taskID, hostID uint64, actor string, upsert cmdb.InstalledComponentUpsert) error {
+func (s *DeployService) upsertUnownedInstalledComponentTx(tx *gorm.DB, taskID, hostID uint64, actor string, upsert bizcap.InstalledComponentUpsert) error {
 	if err := lockHistoricalTaskForComponentUpsert(tx, taskID, hostID); err != nil {
 		return err
 	}

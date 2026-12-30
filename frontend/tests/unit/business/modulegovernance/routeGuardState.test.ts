@@ -7,7 +7,7 @@ import {
 describe('routeGuardState', () => {
   it('maps business route paths to catalog module IDs', () => {
     expect(resolveGovernanceModuleId('/business/cmdb/host')).toBe('business.cmdb');
-    expect(resolveGovernanceModuleId('business/service-catalog')).toBe('business.service');
+    expect(resolveGovernanceModuleId('business/service-catalog')).toBe('business.applications');
     expect(resolveGovernanceModuleId('/business/k8s/cluster/1')).toBe('business.k8s');
     expect(resolveGovernanceModuleId('/business/module-governance')).toBeUndefined();
     expect(resolveGovernanceModuleId('/system/user')).toBeUndefined();
@@ -19,7 +19,7 @@ describe('routeGuardState', () => {
       { path: '/business/service-catalog' },
     ];
     expect(moduleHasVisibleMenu(menu, 'business.cmdb')).toBe(true);
-    expect(moduleHasVisibleMenu(menu, 'business.service')).toBe(true);
+    expect(moduleHasVisibleMenu(menu, 'business.applications')).toBe(true);
     expect(moduleHasVisibleMenu(menu, 'business.k8s')).toBe(false);
     expect(moduleHasVisibleMenu([], 'business.cmdb')).toBe(false);
     expect(moduleHasVisibleMenu(menu, 'business.module_governance')).toBe(true);

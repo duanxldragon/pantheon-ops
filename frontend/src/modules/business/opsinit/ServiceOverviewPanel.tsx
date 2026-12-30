@@ -22,7 +22,7 @@ import {
   type ServiceOverviewRow,
   type ServiceOverviewTarget,
 } from './serviceOverviewModel';
-import type { ServiceInstanceRow, ServiceRow } from '../service/api';
+import type { ServiceInstanceRow, ServiceRow } from '../applications/api';
 import type { AlertEventRow, MonitoringTargetRow } from '../observability/api';
 
 type OverviewTone = 'success' | 'warning' | 'error' | 'info' | 'neutral';

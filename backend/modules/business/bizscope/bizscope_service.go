@@ -19,6 +19,8 @@ const (
 	bizScopeCodeExistsKey     = "business.bizscope.codeExists"
 	bizScopeInUseKey          = "business.bizscope.inUse"
 	bizScopeNotFoundKey       = "business.bizscope.notFound"
+	bizScopeReferenceMissing  = "business.bizscope.referenceReaderNotConfigured"
+	requiredReferenceReaders  = 3 // Applications, K8s clusters, and Deploy tasks.
 	cmdbCapabilityMissing     = "business.cmdb.capability.notConfigured"
 	bizScopeStatusWhereClause = "status = ?"
 )
@@ -29,12 +31,14 @@ type Service struct {
 	db               *gorm.DB
 	hostReader       bizcap.CMDBHostReader
 	ownershipCommand bizcap.CMDBOwnershipCommand
+	referenceReaders []bizcap.BizScopeReferenceReader
 }
 
 // ServiceDependencies contains owner-module capabilities required by Service.
 type ServiceDependencies struct {
 	HostReader       bizcap.CMDBHostReader
 	OwnershipCommand bizcap.CMDBOwnershipCommand
+	ReferenceReaders []bizcap.BizScopeReferenceReader
 }
 
 // NewService creates the business-scope service.
@@ -43,8 +47,18 @@ func NewService(db *gorm.DB, dependencies ...ServiceDependencies) *Service {
 	if len(dependencies) > 0 {
 		service.hostReader = dependencies[0].HostReader
 		service.ownershipCommand = dependencies[0].OwnershipCommand
+		service.referenceReaders = append([]bizcap.BizScopeReferenceReader(nil), dependencies[0].ReferenceReaders...)
 	}
 	return service
+}
+
+// SetReferenceReaders wires the owner-module reference checks after all
+// optional business modules have been initialized by the composition root.
+func (s *Service) SetReferenceReaders(readers ...bizcap.BizScopeReferenceReader) {
+	if s == nil {
+		return
+	}
+	s.referenceReaders = append([]bizcap.BizScopeReferenceReader(nil), readers...)
 }
 
 // WithTenantContext binds the request tenant to a shallow clone. The receiver
@@ -380,18 +394,21 @@ func (s *Service) ensureScopeNotReferenced(id uint64) error {
 	if hasReferences {
 		return errors.New(bizScopeInUseKey)
 	}
-	// References beyond CMDB hosts: applications, Kubernetes clusters and
-	// deploy tasks (including drafts) must also block deletion, otherwise
-	// those resources would dangle with a deleted business scope.
-	for _, table := range []string{"biz_application", "biz_k8s_cluster", "biz_deploy_task"} {
-		var refCount int64
-		// gorm-sql-literal:allow table 只取自上方内联切片里的三个字面量表名（biz_application/biz_k8s_cluster/biz_deploy_task），循环不接受任何请求输入
-		if err := s.db.Table(table).
-			Where("business_scope_id = ? AND deleted_at IS NULL", id).
-			Count(&refCount).Error; err != nil {
+	// References beyond CMDB hosts are owned by their respective modules. A
+	// missing owner capability fails closed so disabled modules cannot leave a
+	// dangling historical reference that permits scope deletion.
+	if len(s.referenceReaders) != requiredReferenceReaders {
+		return errors.New(bizScopeReferenceMissing)
+	}
+	for _, reader := range s.referenceReaders {
+		if reader == nil {
+			return errors.New(bizScopeReferenceMissing)
+		}
+		hasReferences, err := reader.HasBusinessScopeReferences(s.ownerContext(context.Background()), id)
+		if err != nil {
 			return err
 		}
-		if refCount > 0 {
+		if hasReferences {
 			return errors.New(bizScopeInUseKey)
 		}
 	}

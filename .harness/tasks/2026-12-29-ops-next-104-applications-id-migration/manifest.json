@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-104-applications-id-migration",
+  "title": "Applications 模块治理与集成 ID 兼容迁移",
+  "goal": "将 business.service 与 service.* 运行时标识迁移到 Applications canonical ID，并保持历史状态可读、迁移幂等且冲突 fail-closed。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-103-applications-frontend-rename"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-104-applications-id-migration.task.md",
+  "scope": {
+    "in": ["backend/modules/business/modulegovernance/**", "backend/modules/business/applications/**", "backend/modules/business/opsinit/**", "backend/modules/business/deploy/**", "frontend/src/modules/business/modulegovernance/**", "frontend/tests/unit/business/modulegovernance/**"],
+    "out": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "business:service:*", "/business/service", "biz_* business tables", "navigation M nodes"]
+  },
+  "expectedFiles": {
+    "create": [".harness/evidence/2026-12-29-ops-next-104-applications-id-migration/**"],
+    "modify": ["backend/modules/business/modulegovernance/**", "backend/modules/business/applications/**", "backend/modules/business/opsinit/**", "backend/modules/business/deploy/**", "frontend/src/modules/business/modulegovernance/**", "frontend/tests/unit/business/modulegovernance/**"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["go test ./modules/business/modulegovernance ./modules/business/applications ./modules/business/opsinit ./modules/business/deploy", "npm run check:ui-quality-gate"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-104-applications-id-migration/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-104-applications-id-migration/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-104-applications-id-migration.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-104-applications-id-migration/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-104-applications-id-migration/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-104-applications-id-migration/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-104-applications-id-migration/plan.md", ".harness/tasks/2026-12-29-ops-next-104-applications-id-migration/EXECUTION_QUEUE.md"]
+  }
+}

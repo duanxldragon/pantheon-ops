@@ -29,7 +29,7 @@
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/business/observability/migration_recovery.go::result := db.WithContext(ctx).Exec(\"UPDATE schema_migrations SET dirty=false WHERE version=37 AND dirty=true\")",
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/business/observability/seed.go::if err := tx.Exec(\"INSERT INTO system_role_menu (role_id, menu_id) VALUES (?, ?)\", roleID, menuID).Error; err != nil {",
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/business/observability/seed.go::if err := tx.Exec(\"INSERT INTO system_role_permission (role_id, permission_key) VALUES (?, ?)\", roleID, permissionKey).Error; err != nil {",
-    "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/business/service/seed.go::if err := tx.Exec(\"INSERT INTO system_role_menu (tenant_id, role_id, menu_id) \"+",
+    "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/business/applications/seed.go::if err := tx.Exec(\"INSERT INTO system_role_menu (tenant_id, role_id, menu_id) \"+",
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/system/i18n/i18n_seed.go::return s.db.Exec(\"CREATE UNIQUE INDEX uidx_system_i18n_locale_key ON system_i18n (locale, `key`)\").Error",
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/system/i18n/i18n_service.go::if err := s.db.Exec(",
     "GORM Exec() usage (potential SQL injection if not parameterized)::backend/modules/system/iam/permission/permission_service.go::if err := s.db.Exec(`",

@@ -1,7 +1,7 @@
 import { isForbiddenRequestError, isRequestError } from '../../../../api/request';
 import type { EnvironmentOption } from '../../bizscope/api';
 import type { HostRow } from '../../cmdb/host/api';
-import type { ServiceInstanceRow } from '../../service/api';
+import type { ServiceInstanceRow } from '../../applications/api';
 import { deployFixedTemplateCatalog } from '../catalog';
 import type {
   DeployTargetResolution,

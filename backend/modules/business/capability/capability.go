@@ -30,6 +30,13 @@ type BizScopeReader interface {
 	VisibleIDs(ctx context.Context, scope *common.DataScopeReq) ([]uint64, error)
 }
 
+// BizScopeReferenceReader reports whether an owner module still has live rows
+// referencing a business scope. BizScope uses this narrow read-only contract
+// before deletion instead of reading another module's private table.
+type BizScopeReferenceReader interface {
+	HasBusinessScopeReferences(ctx context.Context, businessScopeID uint64) (bool, error)
+}
+
 // ActiveBizScopeLister reads the scopes eligible to own new resources.
 type ActiveBizScopeLister interface {
 	ListActive(ctx context.Context, scope *common.DataScopeReq) ([]BizScopeRef, error)

@@ -1,7 +1,7 @@
 package deploy
 
 import (
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	"time"
 
@@ -347,7 +347,7 @@ type deployTargetHostSnapshot struct {
 type deployTargetSnapshot struct {
 	ExecutionGeneration uint64                      `json:"executionGeneration,omitempty"`
 	ServiceState        *deployServiceStateSnapshot `json:"serviceState,omitempty"`
-	Selection           *cmdb.TargetSelection       `json:"selection,omitempty"`
+	Selection           *bizcap.TargetSelection     `json:"selection,omitempty"`
 	ScopeVersion        string                      `json:"scopeVersion,omitempty"`
 	Sources             map[string]int              `json:"sources,omitempty"`
 	TargetType          string                      `json:"targetType"`

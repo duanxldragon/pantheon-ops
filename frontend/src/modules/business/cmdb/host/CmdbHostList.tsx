@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Card, Button, Tag, Space, Popconfirm, Select, Message, Input } from '@arco-design/web-react';
+import { Alert, Card, Button, Dropdown, Menu, Tag, Space, Select, Message, Input } from '@arco-design/web-react';
 import type { ColumnProps, SorterInfo } from '@arco-design/web-react/es/Table/interface';
 import {
   IconPlus,
@@ -13,6 +13,7 @@ import {
   IconCode,
   IconEye,
   IconDesktop,
+  IconMore,
 } from '@arco-design/web-react/icon';
 import {
   AppModal,
@@ -30,8 +31,10 @@ import {
   PageError,
   PageLoading,
   Status,
+  SystemRowActions,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
+  showAppModalConfirm,
   showAppModalError,
   useGovernanceRail,
 } from '../../../../components';
@@ -244,45 +247,44 @@ function buildHostColumns({
       title: t('common.action'),
       key: 'action',
       fixed: 'right',
-      width: TABLE_ACTION_COLUMN_WIDTH.wide,
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
       render: (_: unknown, row: HostRow) => (
-        <Space className="system-list__actions">
-          <Button
-            type="text"
-            size="small"
-            icon={<IconEye />}
-            onClick={() => {
-              openDetail(row.id);
-            }}
-          >
-            {t('common.detail')}
-          </Button>
-          {canUpdate && (
-            <Button type="text" size="small" icon={<IconEdit />} onClick={() => handleEdit(row)}>
-              {t('common.edit')}
-            </Button>
-          )}
-          {canCollect && row.os === 'linux' && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconCode />}
-              onClick={() => navigate(`/business/cmdb/host/${row.id}?collect=1`)}
-            >
-              {t('business.cmdb.host.collect')}
-            </Button>
-          )}
-          {canDelete && (
-            <Popconfirm
-              title={t('business.cmdb.host.deleteConfirm')}
-              onOk={() => handleDelete(row.id)}
-            >
-              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
+        <SystemRowActions
+          maxInlineActions={1}
+          actions={[
+            {
+              key: 'detail',
+              text: t('common.detail'),
+              icon: <IconEye />,
+              onClick: () => openDetail(row.id),
+            },
+            {
+              key: 'edit',
+              text: t('common.edit'),
+              icon: <IconEdit />,
+              hidden: !canUpdate,
+              onClick: () => handleEdit(row),
+            },
+            {
+              key: 'collect',
+              text: t('business.cmdb.host.collect'),
+              icon: <IconCode />,
+              hidden: !(canCollect && row.os === 'linux'),
+              onClick: () => navigate(`/business/cmdb/host/${row.id}?collect=1`),
+            },
+            {
+              key: 'delete',
+              text: t('common.delete'),
+              icon: <IconDelete />,
+              status: 'danger',
+              hidden: !canDelete,
+              confirm: {
+                title: t('business.cmdb.host.deleteConfirm'),
+                onOk: () => handleDelete(row.id),
+              },
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -1117,31 +1119,56 @@ export default function CmdbHostList() {
                 onCommand={() => setBatchCommandVisible(true)}
                 onInspect={() => setBatchInspectionVisible(true)}
               />
-              {canUpdate ? (
-                <Button
-                  disabled={selectedRowKeys.length === 0 || submitting}
-                  onClick={openBatchLabelModal}
-                >
-                  {t('business.cmdb.host.batchLabelsAction')}
-                </Button>
-              ) : null}
-              {canDelete ? (
-                <Popconfirm
-                  title={t('common.deleteConfirm')}
-                  onOk={async () => {
-                    await handleBatchDelete();
-                  }}
-                  disabled={selectedRowKeys.length === 0 || submitting}
+              {canUpdate || canDelete ? (
+                <Dropdown
+                  trigger="click"
+                  position="br"
+                  droplist={
+                    <Menu
+                      onClickMenuItem={(key) => {
+                        if (selectedRowKeys.length === 0 || submitting) {
+                          return;
+                        }
+                        if (key === 'batch-labels') {
+                          openBatchLabelModal();
+                        } else if (key === 'batch-delete') {
+                          showAppModalConfirm({
+                            title: t('common.deleteConfirm'),
+                            okText: t('common.delete'),
+                            onOk: async () => {
+                              await handleBatchDelete();
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      {canUpdate ? (
+                        <Menu.Item
+                          key="batch-labels"
+                          disabled={selectedRowKeys.length === 0 || submitting}
+                        >
+                          {t('business.cmdb.host.batchLabelsAction')}
+                        </Menu.Item>
+                      ) : null}
+                      {canDelete ? (
+                        <Menu.Item
+                          key="batch-delete"
+                          disabled={selectedRowKeys.length === 0 || submitting}
+                        >
+                          {t('common.deleteSelected')}
+                        </Menu.Item>
+                      ) : null}
+                    </Menu>
+                  }
                 >
                   <Button
-                    status="danger"
-                    icon={<IconDelete />}
+                    icon={<IconMore />}
                     disabled={selectedRowKeys.length === 0 || submitting}
-                    loading={submitting}
+                    aria-label={t('common.actions')}
                   >
-                    {t('common.deleteSelected')}
+                    {t('common.actions')}
                   </Button>
-                </Popconfirm>
+                </Dropdown>
               ) : null}
             </Space>
           }

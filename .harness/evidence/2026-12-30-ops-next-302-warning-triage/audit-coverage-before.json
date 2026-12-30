@@ -1,0 +1,514 @@
+{
+  "mode": "strict",
+  "findingCount": 0,
+  "warningCount": 74,
+  "scanWarningCount": 0,
+  "writeRouteCount": 521,
+  "results": [
+    {
+      "repo": "pantheon-base",
+      "findings": [],
+      "warnings": [
+        {
+          "file": "pantheon-base/backend/modules/auth/login/login_tenant_switch.go",
+          "line": 135,
+          "route": "POST /tenants/switch",
+          "handler": "SwitchTenant",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 559,
+          "route": "POST /notifications/:id/read",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 560,
+          "route": "POST /notifications/read-all",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 563,
+          "route": "POST /api-keys",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 564,
+          "route": "DELETE /api-keys/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 569,
+          "route": "POST /notifications",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 572,
+          "route": "POST /files",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 573,
+          "route": "DELETE /files/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 576,
+          "route": "POST /jobs",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-base/backend/modules/system/config/extensions/extensions.go",
+          "line": 577,
+          "route": "POST /jobs/:id/trigger",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        }
+      ],
+      "scanWarnings": [],
+      "writeRouteCount": 145
+    },
+    {
+      "repo": "pantheon-ops",
+      "findings": [],
+      "warnings": [
+        {
+          "file": "pantheon-ops/backend/modules/auth/login/login_tenant_switch.go",
+          "line": 135,
+          "route": "POST /tenants/switch",
+          "handler": "SwitchTenant",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 54,
+          "route": "POST /applications",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 55,
+          "route": "PUT /applications/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 56,
+          "route": "DELETE /applications/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 60,
+          "route": "POST /services",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 61,
+          "route": "PUT /services/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 62,
+          "route": "DELETE /services/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 66,
+          "route": "POST /instances",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 67,
+          "route": "PUT /instances/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 68,
+          "route": "DELETE /instances/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 69,
+          "route": "PATCH /instances/:id/state",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/applications/handler.go",
+          "line": 70,
+          "route": "POST /instances/:id/reconcile",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/cicd/argocd/argocd_handler.go",
+          "line": 164,
+          "route": "POST /cicd/argocd/servers/:id/test",
+          "handler": "TestServerConnection",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/release/release_handler.go",
+          "line": 64,
+          "route": "POST /schedules/preview",
+          "handler": "Preview",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/deploy/deploy_handler.go",
+          "line": 177,
+          "route": "POST /packages/import",
+          "handler": "ImportPackages",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/deploy/deploy_handler.go",
+          "line": 215,
+          "route": "POST /templates/import",
+          "handler": "ImportTemplates",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/deploy/deploy_handler.go",
+          "line": 113,
+          "route": "POST /credentials",
+          "handler": "CreateCredential",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/deploy/deploy_handler.go",
+          "line": 128,
+          "route": "PUT /credentials/:id",
+          "handler": "UpdateCredential",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/deploy/deploy_handler.go",
+          "line": 147,
+          "route": "DELETE /credentials/:id",
+          "handler": "DeleteCredential",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 435,
+          "route": "POST /tasks",
+          "handler": "CreateTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 563,
+          "route": "DELETE ",
+          "handler": "DeleteTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 497,
+          "route": "POST /tasks/:id/start",
+          "handler": "StartTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 591,
+          "route": "POST /tasks/:id/retry",
+          "handler": "RetryTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 576,
+          "route": "POST /tasks/:id/cancel",
+          "handler": "CancelTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 107,
+          "route": "POST /storages",
+          "handler": "CreateStorage",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 152,
+          "route": "PUT /storages/:id",
+          "handler": "UpdateStorage",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 173,
+          "route": "DELETE /storages/:id",
+          "handler": "DeleteStorage",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 277,
+          "route": "POST /files/upload/init",
+          "handler": "InitChunkUpload",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 297,
+          "route": "POST /files/upload/chunk",
+          "handler": "UploadChunk",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 320,
+          "route": "POST /files/upload/complete",
+          "handler": "CompleteChunkUpload",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 418,
+          "route": "DELETE /files/:id",
+          "handler": "DeleteFile",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 435,
+          "route": "POST /tasks",
+          "handler": "CreateTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 497,
+          "route": "POST /tasks/:id/start",
+          "handler": "StartTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 563,
+          "route": "DELETE /tasks/:id",
+          "handler": "DeleteTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 576,
+          "route": "POST /tasks/:id/cancel",
+          "handler": "CancelTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/filedist/filedist_handler.go",
+          "line": 591,
+          "route": "POST /tasks/:id/retry",
+          "handler": "RetryTask",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/helm/helm_executor.go",
+          "line": 1084,
+          "route": "POST /helm/releases/dry-run",
+          "handler": "DryRun",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/rbac/handler.go",
+          "line": 333,
+          "route": "POST /rbac/oidc/probe",
+          "handler": "ProbeOIDC",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/release/release_handler.go",
+          "line": 64,
+          "route": "POST /releases/preview",
+          "handler": "Preview",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/storage/storage.go",
+          "line": 536,
+          "route": "POST /storage/pvs/sync",
+          "handler": "SyncPVs",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/storage/storage.go",
+          "line": 571,
+          "route": "DELETE /storage/pvs/:id",
+          "handler": "DeletePV",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/storage/storage.go",
+          "line": 541,
+          "route": "POST /storage/pvcs/sync",
+          "handler": "SyncPVCs",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/k8s/storage/storage.go",
+          "line": 546,
+          "route": "POST /storage/storage-classes/sync",
+          "handler": "SyncStorageClasses",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 254,
+          "route": "POST /datasources/:id/query",
+          "handler": "RunQuery",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/datasource_explore.go",
+          "line": 623,
+          "route": "POST /datasources/:id/query-range",
+          "handler": "QueryRangeDatasource",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/datasource_explore.go",
+          "line": 623,
+          "route": "POST /datasources/:id/query_range",
+          "handler": "QueryRangeDatasource",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 254,
+          "route": "POST /datasources/:id/logs",
+          "handler": "RunQuery",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 254,
+          "route": "POST /datasources/:id/traces",
+          "handler": "RunQuery",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 589,
+          "route": "DELETE /query-history",
+          "handler": "DeleteHistory",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 589,
+          "route": "DELETE /query-history/:id",
+          "handler": "DeleteHistory",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 399,
+          "route": "POST /query-history/:id/restore",
+          "handler": "QueryHistory",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 543,
+          "route": "POST /saved-views",
+          "handler": "SaveView",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 543,
+          "route": "PUT /saved-views/:id",
+          "handler": "SaveView",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 592,
+          "route": "DELETE /saved-views/:id",
+          "handler": "DeleteView",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/business/observability/query_workspace_handler.go",
+          "line": 402,
+          "route": "POST /saved-views/:id/restore",
+          "handler": "SavedViews",
+          "reason": "write handler relies on global operation log defaults; consider common.SetAuditMetadata for semantic audit titles"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 559,
+          "route": "POST /notifications/:id/read",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 560,
+          "route": "POST /notifications/read-all",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 563,
+          "route": "POST /api-keys",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 564,
+          "route": "DELETE /api-keys/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 569,
+          "route": "POST /notifications",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 572,
+          "route": "POST /files",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 573,
+          "route": "DELETE /files/:id",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 576,
+          "route": "POST /jobs",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        },
+        {
+          "file": "pantheon-ops/backend/modules/system/config/extensions/extensions.go",
+          "line": 577,
+          "route": "POST /jobs/:id/trigger",
+          "reason": "write route handler could not be identified for audit metadata inspection"
+        }
+      ],
+      "scanWarnings": [],
+      "writeRouteCount": 376
+    }
+  ]
+}

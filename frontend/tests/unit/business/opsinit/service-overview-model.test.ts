@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildServiceOverview } from '../../../../src/modules/business/opsinit/serviceOverviewModel';
-import type { ServiceInstanceRow, ServiceRow } from '../../../../src/modules/business/service/api';
+import type { ServiceInstanceRow, ServiceRow } from '../../../../src/modules/business/applications/api';
 import type { AlertEventRow, MonitoringTargetRow } from '../../../../src/modules/business/observability/api';
 
 function service(id: number, overrides: Partial<ServiceRow> = {}): ServiceRow {

@@ -17,7 +17,7 @@ import {
   Popconfirm,
   Typography,
 } from '@arco-design/web-react';
-import { IconCode, IconLeft, IconTool } from '@arco-design/web-react/icon';
+import { IconLeft, IconTool } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -46,8 +46,8 @@ import type {
   HostCollectionRunRow,
   HostStateTransitionPayload,
 } from './api';
-import { getServiceInstanceList } from '../../service/api';
-import type { ServiceInstanceRow } from '../../service/api';
+import { getServiceInstanceList } from '../../applications/api';
+import type { ServiceInstanceRow } from '../../applications/api';
 import { getDeployCredentialList, getDeployTaskList } from '../../deploy/api';
 import type { DeployCredentialRow, DeployTaskRow } from '../../deploy/api';
 import { credentialsForTask } from '../../deploy/task/taskCredentials';
@@ -1317,10 +1317,8 @@ function HostDetailFailureView({
 interface HostDetailHeaderExtraProps {
   readonly host: HostRow;
   readonly canCreateDeploy: boolean;
-  readonly canCollect: boolean;
   readonly canTransition: boolean;
   readonly transitioning: boolean;
-  readonly onCollect: () => void;
   readonly onTransition: (action: HostStateTransitionPayload['action']) => void;
   readonly onNavigate: (path: string) => void;
 }
@@ -1357,10 +1355,8 @@ function hostLifecycleActions(host: HostRow): Array<{
 function HostDetailHeaderExtra({
   host,
   canCreateDeploy,
-  canCollect,
   canTransition,
   transitioning,
-  onCollect,
   onTransition,
   onNavigate,
 }: Readonly<HostDetailHeaderExtraProps>) {
@@ -1399,11 +1395,6 @@ function HostDetailHeaderExtra({
       {canCreateDeploy ? (
         <Button type={deployBtnType} icon={<IconTool />} onClick={handleDeployFromHost}>
           {t('business.cmdb.host.deployAction')}
-        </Button>
-      ) : null}
-      {canCollect && host.os === 'linux' ? (
-        <Button icon={<IconCode />} onClick={onCollect}>
-          {t('business.cmdb.host.collect')}
         </Button>
       ) : null}
       <Button icon={<IconLeft />} onClick={() => onNavigate('/business/cmdb/host')}>
@@ -1626,10 +1617,8 @@ export default function CmdbHostDetail() {
           <HostDetailHeaderExtra
             host={host}
             canCreateDeploy={canCreateDeploy}
-            canCollect={canCollect}
             canTransition={canTransition}
             transitioning={transitioning}
-            onCollect={collectCtrl.openCollectModal}
             onTransition={(action) => void handleTransition(action)}
             onNavigate={navigate}
           />
@@ -1644,6 +1633,8 @@ export default function CmdbHostDetail() {
           <CmdbHostWorkbench
             host={host}
             refreshToken={operationsRefreshToken}
+            canCollect={canCollect}
+            onOpenCollect={collectCtrl.openCollectModal}
             onOpenWebshell={() => setWebshellVisible(true)}
             onOpenFileManager={() => setFileManagerVisible(true)}
           />

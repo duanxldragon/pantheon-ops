@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-29-ops-next-107-delivery-closeout",
+  "title": "文档、测试与交付收口",
+  "goal": "同步 Applications 身份、导航 IA、模块依赖矩阵、状态入口与任务索引，并复跑交付门禁，明确剩余外部环境和视觉验收缺口。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": ["2026-12-29-ops-next-106-cross-module-regression"],
+  "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-107-delivery-closeout.task.md",
+  "scope": {
+    "in": ["docs/README.md", "README.md", ".harness/STATUS.md", "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md", "docs/architecture/module-governance/module-dependency-matrix.md", "docs/architecture/business-navigation-ia.md", "task index and evidence"],
+    "out": ["../pantheon-base/**", "new product features", "permission/API/table contract changes", "backend/modules/business/k8s/service/**"]
+  },
+  "expectedFiles": {
+    "create": ["docs/architecture/business-navigation-ia.md", ".harness/evidence/2026-12-29-ops-next-107-delivery-closeout/**"],
+    "modify": ["README.md", "docs/README.md", ".harness/STATUS.md", "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md", "docs/architecture/module-governance/module-dependency-matrix.md", ".harness/TASK_INDEX.md"],
+    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+  },
+  "verificationPlan": {
+    "commands": ["go test ./modules/business", "npm run check:business-overlay", "npm run check:business-boundaries", "npm run check:boundaries -- --strict", "npm run check:docs-frontmatter", "npm run check:task-packet", "npm run test:business-ui-contract", "node scripts/run-frontend-typecheck.mjs", "git diff --check"],
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-107-delivery-closeout/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-29-ops-next-107-delivery-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-29-ops-next-107-delivery-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-29-ops-next-107-delivery-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-29-ops-next-107-delivery-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-29-ops-next-107-delivery-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-29-ops-next-107-delivery-closeout/plan.md", ".harness/tasks/2026-12-29-ops-next-107-delivery-closeout/EXECUTION_QUEUE.md"]
+  }
+}

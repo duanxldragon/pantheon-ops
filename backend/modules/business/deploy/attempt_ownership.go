@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	biztx "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/transaction"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"gorm.io/datatypes"
@@ -396,19 +396,19 @@ func (s *DeployService) fencedTransaction(taskID uint64, write func(*gorm.DB, lo
 	})
 }
 
-func (s *DeployService) boundCMDB(tx *gorm.DB, hostIDs []uint64) (cmdb.DeployCMDBCapability, error) {
-	owner, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
+func (s *DeployService) boundCMDB(tx *gorm.DB, hostIDs []uint64) (bizcap.DeployCMDBCapability, error) {
+	owner, ok := s.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
 		return nil, errors.New("business.cmdb.selection.notConfigured")
 	}
-	bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability)
+	bound, ok := owner.WithTargetTransaction(tx).(bizcap.DeployCMDBCapability)
 	if !ok {
 		return nil, errors.New("business.cmdb.selection.notConfigured")
 	}
 	ids := append([]uint64(nil), hostIDs...)
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	if len(ids) > 0 {
-		rows, err := bound.ResolveDeployTargets(cmdb.DeployHostResolveRequest{Tenant: s.TenantCtx, TargetType: TargetTypeHost, TargetIDs: ids})
+		rows, err := bound.ResolveDeployTargets(bizcap.DeployHostResolveRequest{Tenant: s.TenantCtx, TargetType: TargetTypeHost, TargetIDs: ids})
 		if err != nil {
 			return nil, err
 		}

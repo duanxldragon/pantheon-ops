@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	opsapplications "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	cicd "github.com/duanxldragon/pantheon-base/backend/modules/business/cicd"
@@ -22,7 +23,6 @@ import (
 	k8s "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/modulegovernance"
 	observability "github.com/duanxldragon/pantheon-base/backend/modules/business/observability"
-	opsservice "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
@@ -220,11 +220,11 @@ func serviceIntegrationChecker(plan *ModulePlan) func(string) bool {
 			return false
 		}
 		switch integrationID {
-		case "service.cmdb.host":
+		case "applications.cmdb.host", "service.cmdb.host":
 			return plan.ModuleEnabled(moduleCMDB)
-		case "service.k8s.target":
+		case "applications.k8s.target", "service.k8s.target":
 			return plan.ModuleEnabled(moduleK8s)
-		case "service.bizscope.scope":
+		case "applications.bizscope.scope", "service.bizscope.scope":
 			return plan.ModuleEnabled(moduleBizScope)
 		default:
 			return true
@@ -232,11 +232,11 @@ func serviceIntegrationChecker(plan *ModulePlan) func(string) bool {
 	}
 }
 
-func initServiceModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, k8sReader bizcap.K8sTargetReader) opsservice.Reader {
-	if !plan.ModuleEnabled(moduleService) {
+func initApplicationsModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, k8sReader bizcap.K8sTargetReader) opsapplications.Reader {
+	if !plan.ModuleEnabled(moduleApplications) {
 		return nil
 	}
-	deps := opsservice.Dependencies{}
+	deps := opsapplications.Dependencies{}
 	if bizScopeService != nil {
 		deps.BizScopeReader = bizScopeService
 		deps.EnvironmentReader = bizScopeService
@@ -247,8 +247,8 @@ func initServiceModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizSco
 	if k8sReader != nil {
 		deps.K8sReader = k8sReader
 	}
-	serviceReader := opsservice.InitServiceModule(r, db, deps)
-	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
+	serviceReader := opsapplications.InitApplicationsModule(r, db, deps)
+	if manager, ok := serviceReader.(*opsapplications.Manager); ok && manager != nil {
 		manager.SetIntegrationEnabledChecker(serviceIntegrationChecker(plan))
 	}
 	return serviceReader
@@ -264,15 +264,15 @@ func deployIntegrationChecker(plan *ModulePlan) func(string) bool {
 			return plan.ModuleEnabled(moduleCMDB)
 		case "deploy.bizscope.scope":
 			return plan.ModuleEnabled(moduleBizScope)
-		case "deploy.service.state":
-			return plan.ModuleEnabled(moduleService)
+		case "deploy.applications.state", "deploy.service.state":
+			return plan.ModuleEnabled(moduleApplications)
 		default:
 			return true
 		}
 	}
 }
 
-func initDeployModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, serviceReader opsservice.Reader, bizScopeService *bizscope.Service) *deploy.DeployService {
+func initDeployModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, serviceReader opsapplications.Reader, bizScopeService *bizscope.Service) *deploy.DeployService {
 	if !plan.ModuleEnabled(moduleDeploy) || serviceReader == nil || cmdbCapability == nil {
 		return nil
 	}
@@ -281,7 +281,7 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCap
 		bizScopeReaders = append(bizScopeReaders, bizScopeService)
 	}
 	var deployService *deploy.DeployService
-	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
+	if manager, ok := serviceReader.(*opsapplications.Manager); ok && manager != nil {
 		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, manager, manager.WithServiceInstanceStateTransaction, bizScopeReaders...)
 	} else if stateApplier, ok := serviceReader.(bizcap.ServiceInstanceStateApplier); ok {
 		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, stateApplier, nil, bizScopeReaders...)
@@ -292,7 +292,7 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCap
 	return deployService
 }
 
-func wireHostServiceReference(hostService *host.HostService, serviceReader opsservice.Reader, db *gorm.DB) {
+func wireHostServiceReference(hostService *host.HostService, serviceReader opsapplications.Reader, db *gorm.DB) {
 	if hostService == nil {
 		return
 	}
@@ -303,6 +303,23 @@ func wireHostServiceReference(hostService *host.HostService, serviceReader opsse
 	// Service is disabled (or unavailable): keep host reference
 	// protection active against historical service instance rows.
 	hostService.SetServiceInstanceReferenceReader(disabledServiceReferenceGuard{db: db})
+}
+
+func wireBizScopeReferenceReaders(bizScopeService *bizscope.Service, serviceReader opsapplications.Reader, k8sReader bizcap.K8sTargetReader, deployService *deploy.DeployService) {
+	if bizScopeService == nil {
+		return
+	}
+	readers := make([]bizcap.BizScopeReferenceReader, 0, 3)
+	if reader, ok := serviceReader.(bizcap.BizScopeReferenceReader); ok {
+		readers = append(readers, reader)
+	}
+	if reader, ok := k8sReader.(bizcap.BizScopeReferenceReader); ok {
+		readers = append(readers, reader)
+	}
+	if deployService != nil {
+		readers = append(readers, deployService)
+	}
+	bizScopeService.SetReferenceReaders(readers...)
 }
 
 func observabilityIntegrationChecker(plan *ModulePlan) func(string) bool {
@@ -321,9 +338,9 @@ func observabilityIntegrationChecker(plan *ModulePlan) func(string) bool {
 	}
 }
 
-func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) {
+func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) *observability.ObservabilityModule {
 	if !plan.ModuleEnabled(moduleObservability) {
-		return
+		return nil
 	}
 	observabilityModule := observability.InitObservabilityModule(r, db)
 	if cmdbCapability != nil {
@@ -341,28 +358,30 @@ func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, 
 		observabilityModule.StartBackground(ctx)
 		return nil
 	}, observabilityModule.StopBackground)
+	return observabilityModule
 }
 
 // ArgoCD (CICD) module: v1.2 real integration is active — the client wires
 // create/sync/rollback/delete to the ArgoCD API, credentials are encrypted,
 // and routes run under the DataScopedGroup authz chain.
-func initCICDModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, lifecycle *LifecycleManager) {
+func initCICDModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, lifecycle *LifecycleManager) *argocd.ArgoCDService {
 	if !plan.ModuleEnabled(moduleCICD) {
-		return
+		return nil
 	}
-	_ = cicd.InitCICDModule(r, db)
+	argocdService := cicd.InitCICDModule(r, db)
 	if !plan.IntegrationEnabled("cicd.argocd.reconcile") {
-		return
+		return argocdService
 	}
 	reconciler := argocd.NewReconciler(db, 30*time.Second)
 	lifecycle.AddRunner("argocd-reconciler", moduleCICD, func(ctx context.Context) {
 		reconciler.Start(ctx)
 	}, reconciler.Stop)
+	return argocdService
 }
 
-func initFileDistModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) {
+func initFileDistModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) *filedist.FileDistModule {
 	if !plan.ModuleEnabled(moduleFileDist) {
-		return
+		return nil
 	}
 	fileDistModule := filedist.InitFileDistModule(r, db, resolveFileDistUploadDir())
 	if plan.IntegrationEnabled("filedist.cmdb.targets") {
@@ -378,6 +397,7 @@ func initFileDistModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbC
 	}
 	fileDistModule.RegisterRoutes(r)
 	lifecycle.AddStarter("filedist-runtime", moduleFileDist, fileDistModule.Start, fileDistModule.Stop)
+	return fileDistModule
 }
 
 func startLifecycle(lifecycle *LifecycleManager) {
@@ -416,18 +436,19 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	hostService := initHostService(r, db, plan, cmdbIntegration, bizScopeService)
 	initCredentialAndRemote(r, db, hostService, bizScopeService, lifecycle)
 	k8sReader := initK8sModule(r, db, plan, hostService, cmdbCapability, bizScopeService, lifecycle)
-	serviceReader := initServiceModule(r, db, plan, bizScopeService, cmdbCapability, k8sReader)
+	serviceReader := initApplicationsModule(r, db, plan, bizScopeService, cmdbCapability, k8sReader)
 	deployService := initDeployModule(r, db, plan, cmdbCapability, serviceReader, bizScopeService)
 	wireHostServiceReference(hostService, serviceReader, db)
-	initObservabilityModule(r, db, plan, bizScopeService, cmdbCapability, lifecycle)
-	initCICDModule(r, db, plan, lifecycle)
-	initFileDistModule(r, db, plan, cmdbCapability, lifecycle)
+	wireBizScopeReferenceReaders(bizScopeService, serviceReader, k8sReader, deployService)
+	observabilityModule := initObservabilityModule(r, db, plan, bizScopeService, cmdbCapability, lifecycle)
+	argocdService := initCICDModule(r, db, plan, lifecycle)
+	fileDistModule := initFileDistModule(r, db, plan, cmdbCapability, lifecycle)
 	if deployService != nil {
 		lifecycle.AddRunner("deploy-queue-reconciler", moduleDeploy, func(ctx context.Context) {
 			deployService.RunQueueReconciler(ctx)
 		}, nil)
 	}
-	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db))
+	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db, observabilityModule, k8sReader, deployService, fileDistModule, argocdService))
 	registerOpsInitModule(r, db)
 	startLifecycle(lifecycle)
 	applyRuntimeStates(governance, plan)

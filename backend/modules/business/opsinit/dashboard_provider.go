@@ -14,11 +14,47 @@ import (
 const opsAlertsRoutePath = "/business/observability/alerts"
 
 type opsDashboardProvider struct {
-	db *gorm.DB
+	db                *gorm.DB
+	alerts            dashboardAlertReader
+	clusters          dashboardClusterReader
+	deploys           dashboardDeployReader
+	filedistributions dashboardFileDistReader
+	argocd            dashboardArgoReader
 }
 
-func newOpsDashboardProvider(db *gorm.DB) contracts.DashboardSectionProvider {
-	return &opsDashboardProvider{db: db}
+type dashboardAlertReader interface {
+	CountFiringAlerts(context.Context, *tenant.Context) (int64, error)
+}
+type dashboardClusterReader interface {
+	CountUnhealthyClusters(context.Context, *tenant.Context) (int64, error)
+}
+type dashboardDeployReader interface {
+	CountFailedDeploys(context.Context, *tenant.Context) (int64, error)
+}
+type dashboardFileDistReader interface {
+	CountFailedFileDistributions(context.Context, *tenant.Context) (int64, error)
+}
+type dashboardArgoReader interface {
+	CountDegradedApplications(context.Context, *tenant.Context) (int64, error)
+}
+
+func newOpsDashboardProvider(db *gorm.DB, readers ...any) contracts.DashboardSectionProvider {
+	p := &opsDashboardProvider{db: db}
+	for _, reader := range readers {
+		switch typed := reader.(type) {
+		case dashboardAlertReader:
+			p.alerts = typed
+		case dashboardClusterReader:
+			p.clusters = typed
+		case dashboardDeployReader:
+			p.deploys = typed
+		case dashboardFileDistReader:
+			p.filedistributions = typed
+		case dashboardArgoReader:
+			p.argocd = typed
+		}
+	}
+	return p
 }
 
 func (p *opsDashboardProvider) Name() string {
@@ -30,16 +66,11 @@ func (p *opsDashboardProvider) LoadDashboardSections(ctx context.Context, req co
 		return contracts.DashboardSectionResult{}, nil
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
-	tenantID := uint64(0)
-	if req.TenantCtx != nil && req.TenantCtx.IsMulti() {
-		tenantID = req.TenantCtx.TenantID
-	}
-
-	firingAlerts := p.countFiringAlerts(ctx, tenantID, req.TenantCtx)
-	unhealthyClusters := p.countUnhealthyClusters(ctx, tenantID, req.TenantCtx)
-	failedDeploys := p.countFailedDeploys(ctx, tenantID, req.TenantCtx)
-	failedFiledist := p.countFailedFiledist(ctx, tenantID, req.TenantCtx)
-	degradedArgo := p.countDegradedArgo(ctx, tenantID, req.TenantCtx)
+	firingAlerts := p.countFiringAlerts(ctx, req.TenantCtx)
+	unhealthyClusters := p.countUnhealthyClusters(ctx, req.TenantCtx)
+	failedDeploys := p.countFailedDeploys(ctx, req.TenantCtx)
+	failedFiledist := p.countFailedFiledist(ctx, req.TenantCtx)
+	degradedArgo := p.countDegradedArgo(ctx, req.TenantCtx)
 
 	sections := []contracts.DashboardSection{
 		{
@@ -109,50 +140,59 @@ func (p *opsDashboardProvider) LoadDashboardSections(ctx context.Context, req co
 	}, nil
 }
 
-func (p *opsDashboardProvider) finishCount(q *gorm.DB, tenantID uint64, tctx *tenant.Context) int64 {
-	if tctx != nil && tctx.IsMulti() {
-		q = q.Where("tenant_id = ?", tenantID)
+func (p *opsDashboardProvider) countFiringAlerts(ctx context.Context, tctx *tenant.Context) int64 {
+	if p.alerts == nil {
+		return 0
 	}
-	var count int64
-	if err := q.Count(&count).Error; err != nil {
+	count, err := p.alerts.CountFiringAlerts(ctx, tctx)
+	if err != nil {
 		return 0
 	}
 	return count
 }
 
-func (p *opsDashboardProvider) countFiringAlerts(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_observability_alert_event") {
+func (p *opsDashboardProvider) countUnhealthyClusters(ctx context.Context, tctx *tenant.Context) int64 {
+	if p.clusters == nil {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_observability_alert_event").Where("status = ?", "firing"), tenantID, tctx)
+	count, err := p.clusters.CountUnhealthyClusters(ctx, tctx)
+	if err != nil {
+		return 0
+	}
+	return count
 }
 
-func (p *opsDashboardProvider) countUnhealthyClusters(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_k8s_cluster") {
+func (p *opsDashboardProvider) countFailedDeploys(ctx context.Context, tctx *tenant.Context) int64 {
+	if p.deploys == nil {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_k8s_cluster").Where("status != ? AND deleted_at IS NULL", "online"), tenantID, tctx)
+	count, err := p.deploys.CountFailedDeploys(ctx, tctx)
+	if err != nil {
+		return 0
+	}
+	return count
 }
 
-func (p *opsDashboardProvider) countFailedDeploys(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_deploy_task") {
+func (p *opsDashboardProvider) countFailedFiledist(ctx context.Context, tctx *tenant.Context) int64 {
+	if p.filedistributions == nil {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_deploy_task").Where("status = ? AND deleted_at IS NULL", "failed"), tenantID, tctx)
+	count, err := p.filedistributions.CountFailedFileDistributions(ctx, tctx)
+	if err != nil {
+		return 0
+	}
+	return count
 }
 
-func (p *opsDashboardProvider) countFailedFiledist(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_filedist_task") {
+func (p *opsDashboardProvider) countDegradedArgo(ctx context.Context, tctx *tenant.Context) int64 {
+	if p.argocd == nil {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_filedist_task").Where("status = ? AND deleted_at IS NULL", "failed"), tenantID, tctx)
-}
-
-func (p *opsDashboardProvider) countDegradedArgo(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_argocd_application") {
+	count, err := p.argocd.CountDegradedApplications(ctx, tctx)
+	if err != nil {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_argocd_application").Where("(sync_status != ? OR health_status != ?) AND deleted_at IS NULL", "Synced", "Healthy"), tenantID, tctx)
+	return count
 }
 
 func opsSeverity(count int64) string {

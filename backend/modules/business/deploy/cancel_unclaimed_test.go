@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
+	serviceowner "github.com/duanxldragon/pantheon-base/backend/modules/business/applications"
 	"gorm.io/gorm"
 )
 

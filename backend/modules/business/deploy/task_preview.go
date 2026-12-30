@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -301,16 +301,16 @@ func (s *DeployService) validateSelectionForPreview(ctx context.Context, task *D
 	if snapshot.Selection == nil {
 		return nil
 	}
-	provider, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
+	provider, ok := s.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
-		return cmdb.ErrTargetSelectionInvalid
+		return bizcap.ErrTargetSelectionInvalid
 	}
 	resolved, err := provider.ResolveTargetSelection(s.ownerContext(ctx), *snapshot.Selection, scope, lock)
 	if err != nil {
 		return err
 	}
 	if resolved.ScopeVersion != snapshot.ScopeVersion || resolved.UnavailableCount > 0 || resolved.IneligibleCount > 0 {
-		return cmdb.ErrTargetSelectionConflict
+		return bizcap.ErrTargetSelectionConflict
 	}
 	return nil
 }
@@ -373,13 +373,13 @@ func (c *startTaskClaim) resolveReviewedPreviewTicket() (taskPreviewTicket, bool
 }
 
 func (c *startTaskClaim) previewTransactionService(tx *gorm.DB) (*DeployService, error) {
-	owner, ok := c.service.cmdbCapability.(cmdb.TargetSelectionCapability)
+	owner, ok := c.service.cmdbCapability.(bizcap.TargetSelectionCapability)
 	if !ok {
-		return nil, cmdb.ErrTargetSelectionInvalid
+		return nil, bizcap.ErrTargetSelectionInvalid
 	}
-	bound, valid := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability)
+	bound, valid := owner.WithTargetTransaction(tx).(bizcap.DeployCMDBCapability)
 	if !valid {
-		return nil, cmdb.ErrTargetSelectionInvalid
+		return nil, bizcap.ErrTargetSelectionInvalid
 	}
 	return c.service.targetTransactionService(tx, bound), nil
 }

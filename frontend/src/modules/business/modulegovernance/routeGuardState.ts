@@ -7,7 +7,7 @@ interface MenuTreeNode {
 const ROUTE_MODULE_PREFIXES: Array<[string, string]> = [
   ['business/cmdb', 'business.cmdb'],
   ['business/business-scope', 'business.bizscope'],
-  ['business/service-catalog', 'business.service'],
+  ['business/service-catalog', 'business.applications'],
   ['business/deploy', 'business.deploy'],
   ['business/filedist', 'business.filedist'],
   ['business/k8s', 'business.k8s'],

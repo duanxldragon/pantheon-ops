@@ -39,7 +39,7 @@ const coreBusinessSmoke = [
   'test:smoke:business:cmdb',
   'test:smoke:business:deploy:api',
   'test:smoke:business:deploy',
-  'test:smoke:business:service',
+  'test:smoke:business:applications',
   'test:smoke:business:k8s',
 ];
 

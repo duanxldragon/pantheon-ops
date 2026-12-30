@@ -1,7 +1,7 @@
 package deploy
 
 import (
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"time"
 )
 
@@ -206,14 +206,14 @@ type TaskQuery struct {
 }
 
 type CreateTaskRequest struct {
-	TargetSelection   *cmdb.TargetSelection `json:"targetSelection"`
-	ScopeVersion      string                `json:"scopeVersion"`
-	Name              string                `json:"name" binding:"required"`
-	TemplateID        uint64                `json:"templateId"`
-	PackageID         uint64                `json:"packageId"`
-	BusinessScopeID   uint64                `json:"businessScopeId"`
-	ServiceID         uint64                `json:"serviceId"`
-	ServiceInstanceID uint64                `json:"serviceInstanceId"`
+	TargetSelection   *bizcap.TargetSelection `json:"targetSelection"`
+	ScopeVersion      string                  `json:"scopeVersion"`
+	Name              string                  `json:"name" binding:"required"`
+	TemplateID        uint64                  `json:"templateId"`
+	PackageID         uint64                  `json:"packageId"`
+	BusinessScopeID   uint64                  `json:"businessScopeId"`
+	ServiceID         uint64                  `json:"serviceId"`
+	ServiceInstanceID uint64                  `json:"serviceInstanceId"`
 	// serviceName is resolved from the linked instance, never bound from input.
 	serviceName    string            `json:"-"`
 	Action         string            `json:"action"`
@@ -226,21 +226,21 @@ type CreateTaskRequest struct {
 }
 
 type UpdateTaskRequest struct {
-	TargetSelection   *cmdb.TargetSelection `json:"targetSelection"`
-	ScopeVersion      string                `json:"scopeVersion"`
-	Name              *string               `json:"name"`
-	TemplateID        *uint64               `json:"templateId"`
-	PackageID         *uint64               `json:"packageId"`
-	BusinessScopeID   *uint64               `json:"businessScopeId"`
-	ServiceID         *uint64               `json:"serviceId"`
-	ServiceInstanceID *uint64               `json:"serviceInstanceId"`
-	Action            *string               `json:"action"`
-	TargetType        *string               `json:"targetType"`
-	TargetIDs         []uint64              `json:"targetIds"`
-	ExecutorType      *string               `json:"executorType"`
-	TemplateParams    *map[string]any       `json:"templateParams"`
-	SecretParams      *map[string]string    `json:"secretParams"`
-	Remark            *string               `json:"remark"`
+	TargetSelection   *bizcap.TargetSelection `json:"targetSelection"`
+	ScopeVersion      string                  `json:"scopeVersion"`
+	Name              *string                 `json:"name"`
+	TemplateID        *uint64                 `json:"templateId"`
+	PackageID         *uint64                 `json:"packageId"`
+	BusinessScopeID   *uint64                 `json:"businessScopeId"`
+	ServiceID         *uint64                 `json:"serviceId"`
+	ServiceInstanceID *uint64                 `json:"serviceInstanceId"`
+	Action            *string                 `json:"action"`
+	TargetType        *string                 `json:"targetType"`
+	TargetIDs         []uint64                `json:"targetIds"`
+	ExecutorType      *string                 `json:"executorType"`
+	TemplateParams    *map[string]any         `json:"templateParams"`
+	SecretParams      *map[string]string      `json:"secretParams"`
+	Remark            *string                 `json:"remark"`
 }
 
 // StartTaskRequest is the public Start API contract. It accepts only a
@@ -342,7 +342,7 @@ type TaskResponse struct {
 	StepHistoryLimited bool                      `json:"stepHistoryLimited"`
 	LogAttempts        []TaskLogAttemptResponse  `json:"logAttempts"`
 	StateVersion       string                    `json:"stateVersion"`
-	TargetSelection    *cmdb.TargetSelection     `json:"targetSelection,omitempty"`
+	TargetSelection    *bizcap.TargetSelection   `json:"targetSelection,omitempty"`
 	ScopeVersion       string                    `json:"scopeVersion,omitempty"`
 	Steps              []TaskStepResponse        `json:"steps"`
 

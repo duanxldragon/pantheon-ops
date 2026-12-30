@@ -44,6 +44,17 @@ type TargetSelectionResult = bizcap.TargetSelectionResult
 // TargetSelectionCapability resolves and locks target selections within a scope.
 type TargetSelectionCapability = bizcap.TargetSelectionCapability
 
+// BindReadDatabase returns a read-scoped copy of the capability bound to a
+// caller-provided DB handle. It mirrors the historical fresh-construction
+// fallback used by Deploy discovery and never enables ownership locking.
+func (c *deployCMDBCapability) BindReadDatabase(handle any) bizcap.DeployCMDBCapability {
+	db, ok := handle.(*gorm.DB)
+	if !ok || db == nil {
+		return nil
+	}
+	return &deployCMDBCapability{db: db, bizScopeReader: c.bizScopeReader}
+}
+
 func (c *deployCMDBCapability) WithTargetTransaction(handle any) TargetSelectionCapability {
 	tx, ok := handle.(*gorm.DB)
 	if !ok || tx == nil {

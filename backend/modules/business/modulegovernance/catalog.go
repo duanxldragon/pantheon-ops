@@ -14,7 +14,7 @@ const (
 	moduleIDCMDB          = "business.cmdb"
 	moduleIDBizScope      = "business.bizscope"
 	moduleIDK8s           = "business.k8s"
-	moduleIDService       = "business.service"
+	moduleIDApplications  = "business.applications"
 	moduleIDDeploy        = "business.deploy"
 	moduleIDFiledist      = "business.filedist"
 	moduleIDObservability = "business.observability"
@@ -90,7 +90,7 @@ var catalog = []ModuleDescriptor{
 		Scope:      ScopeInstance,
 	},
 	{
-		ID:          moduleIDService,
+		ID:          moduleIDApplications,
 		Name:        "服务目录与实例",
 		Description: "应用、服务与服务实例；按实例类型使用 CMDB、K8s 与 BizScope 能力。",
 		Category:    CategoryStrong,
@@ -109,7 +109,7 @@ var catalog = []ModuleDescriptor{
 		Name:            "安装部署编排与执行",
 		Description:     "部署模板、任务与执行器；强依赖 Service 与 CMDB 主机能力。",
 		Category:        CategoryStrong,
-		RequiredModules: []string{moduleIDService, moduleIDCMDB},
+		RequiredModules: []string{moduleIDApplications, moduleIDCMDB},
 		OptionalModules: []string{moduleIDBizScope},
 		Provides:        []string{"deploy.executor", "deploy.deployment.reference.reader"},
 		CanDisable:      true,
@@ -224,7 +224,7 @@ func Catalog() []ModuleDescriptor {
 
 // FindModule returns the descriptor for a module ID.
 func FindModule(id string) (ModuleDescriptor, bool) {
-	id = strings.TrimSpace(id)
+	id = canonicalModuleID(id)
 	for _, d := range catalog {
 		if d.ID == id {
 			return d, true
@@ -232,6 +232,19 @@ func FindModule(id string) (ModuleDescriptor, bool) {
 	}
 	return ModuleDescriptor{}, false
 }
+
+const legacyApplicationsModuleID = "business.service"
+
+func canonicalModuleID(id string) string {
+	id = strings.TrimSpace(id)
+	if id == legacyApplicationsModuleID {
+		return moduleIDApplications
+	}
+	return id
+}
+
+// CanonicalModuleID maps the legacy Service module ID to Applications.
+func CanonicalModuleID(id string) string { return canonicalModuleID(id) }
 
 func validateCatalogEntry(d ModuleDescriptor, seen map[string]struct{}) error {
 	id := strings.TrimSpace(d.ID)

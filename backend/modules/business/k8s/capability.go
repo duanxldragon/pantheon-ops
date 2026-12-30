@@ -9,6 +9,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -20,11 +21,15 @@ type targetReader struct {
 		GetClientset(uint64, *common.DataScopeReq) (*kubernetes.Clientset, error)
 		GetMeta(uint64, *common.DataScopeReq) (uint64, uint64, error)
 	}
+	referenceReader bizcap.BizScopeReferenceReader
+	dashboardReader interface {
+		CountUnhealthyClusters(context.Context, *tenant.Context) (int64, error)
+	}
 }
 
 // NewTargetReader creates the Kubernetes target reader capability.
 func NewTargetReader(clusters *cluster.ClusterService) bizcap.K8sTargetReader {
-	return &targetReader{clusters: clusters}
+	return &targetReader{clusters: clusters, referenceReader: clusters, dashboardReader: clusters}
 }
 
 func (r *targetReader) ResolveTarget(ctx context.Context, req bizcap.K8sTargetQuery) (bizcap.K8sTargetRef, error) {

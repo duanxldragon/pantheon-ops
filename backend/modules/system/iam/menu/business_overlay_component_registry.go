@@ -29,6 +29,7 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/k8s/storage/StorageList":                {},
 	"business/k8s/backup/BackupList":                  {},
 	"business/service/ServiceCatalog":                 {},
+	"business/applications/ServiceCatalog":            {},
 	"business/observability/MonitoringCenter":         {},
 	"business/observability/AlertCenter":              {},
 	"business/observability/LogExplorer":              {},
