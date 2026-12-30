@@ -1,0 +1,186 @@
+{
+  "startedAt": "2026-12-30T11:24:18.037Z",
+  "checks": [
+    {
+      "name": "restrictedRole.k8sRead403",
+      "ok": true
+    },
+    {
+      "name": "restrictedRole.k8sWrite403",
+      "ok": true
+    },
+    {
+      "name": "restrictedRole.zeroSideEffect",
+      "before": "n/a",
+      "after": "n/a",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.zh-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.zh-light-390",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.zh-dark-390",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.en-dark-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.ja-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.ko-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.cluster.fr-light-1440",
+      "ok": true
+    },
+    {
+      "name": "ui.rbac.zhFullNameVisible",
+      "ok": true
+    },
+    {
+      "name": "db.permissionSeedsKubernetesFullName",
+      "ok": true
+    },
+    {
+      "name": "db.permissionSeedsKubernetesFullName",
+      "ok": true
+    },
+    {
+      "name": "ui.restrictedPageForbidden",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-zh-light-1440.png",
+      "lang": "zh-CN",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "barText": "Kubernetes 集群集群总数0健康集群0节点总数0集群授权与联邦资源同步与漂移",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-zh-light-390.png",
+      "lang": "zh-CN",
+      "width": 390,
+      "height": 844,
+      "colorMode": "light",
+      "barText": "Kubernetes 集群集群总数0健康集群0节点总数0集群授权与联邦资源同步与漂移",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-zh-dark-390.png",
+      "lang": "zh-CN",
+      "width": 390,
+      "height": 844,
+      "colorMode": "dark",
+      "barText": "Kubernetes 集群集群总数0健康集群0节点总数0集群授权与联邦资源同步与漂移",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-en-dark-1440.png",
+      "lang": "en-US",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "dark",
+      "barText": "Kubernetes ClustersTotal Clusters0Healthy Clusters0Total Nodes0Cluster AccessSync & Drift",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-ja-light-1440.png",
+      "lang": "ja-JP",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "barText": "クラスター管理クラスター総数0正常クラスター0ノード総数0クラスタ権限と連携リソース同期とドリフト",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-ko-light-1440.png",
+      "lang": "ko-KR",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "barText": "클러스터 관리전체 클러스터0정상 클러스터0전체 노드0클러스터 권한 및 연동리소스 동기화 및 드리프트",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-fr-light-1440.png",
+      "lang": "fr-FR",
+      "width": 1440,
+      "height": 900,
+      "colorMode": "light",
+      "barText": "ClustersTotal des clusters0Clusters sains0Total des nœuds0Accès aux clustersSynchronisation et dérives",
+      "overflowPx": 0,
+      "hasRawKey": false,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/rbac-grants-zh-light-1440.png",
+      "lang": "zh-CN",
+      "width": 1440,
+      "hasKubernetesFull": true,
+      "hasShortK8s": false
+    },
+    {
+      "file": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/screenshots/cluster-restricted-forbidden-1440.png",
+      "kind": "restricted-forbidden",
+      "forbiddenShown": true
+    }
+  ],
+  "forbidden": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters",
+      "http": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "expected": 403,
+      "ok": true
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters",
+      "http": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "expected": 403,
+      "ok": true
+    }
+  ],
+  "dbPermissionSeeds": {
+    "sample": [
+      "business.k8s.backup.permission.view\ten-US\tView backup\r",
+      "business.k8s.cluster.permission.view\ten-US\tView cluster\r",
+      "business.k8s.configmap.permission.view\ten-US\tView ConfigMaps\r",
+      "business.k8s.ingress.permission.view\ten-US\tView Ingress\r"
+    ],
+    "hasKubernetes": true,
+    "hasShortK8s": false
+  },
+  "finishedAt": "2026-12-30T11:25:53.871Z",
+  "ok": true
+}

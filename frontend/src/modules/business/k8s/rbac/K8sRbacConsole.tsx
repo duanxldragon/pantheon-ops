@@ -88,10 +88,10 @@ function RbacClusterQuickLinks({ clusterId }: { readonly clusterId: number }) {
 }
 
 const DEFAULT_ROLE_TEMPLATES: K8sRbacRoleTemplate[] = [
-  { name: 'k8s_viewer', displayName: 'K8s Viewer (Read-Only)', allowedScopes: ['namespace', 'cluster'], rank: 1 },
-  { name: 'k8s_operator', displayName: 'K8s Operator', allowedScopes: ['namespace'], rank: 2 },
-  { name: 'k8s_namespace_admin', displayName: 'K8s Namespace Admin', allowedScopes: ['namespace'], rank: 3 },
-  { name: 'k8s_cluster_admin', displayName: 'K8s Controlled Cluster Ops Admin', allowedScopes: ['cluster'], rank: 4 },
+  { name: 'k8s_viewer', displayName: 'Kubernetes Viewer (Read-Only)', allowedScopes: ['namespace', 'cluster'], rank: 1 },
+  { name: 'k8s_operator', displayName: 'Kubernetes Operator', allowedScopes: ['namespace'], rank: 2 },
+  { name: 'k8s_namespace_admin', displayName: 'Kubernetes Namespace Admin', allowedScopes: ['namespace'], rank: 3 },
+  { name: 'k8s_cluster_admin', displayName: 'Kubernetes Controlled Cluster Ops Admin', allowedScopes: ['cluster'], rank: 4 },
 ];
 
 const GRANT_STATUS_TONE: Record<string, StatusTone> = {

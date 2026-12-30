@@ -93,11 +93,10 @@
   "business.ops.commandPalette.navArgoCD": "ArgoCD GitOps アプリ",
   "business.ops.commandPalette.navFiledist": "ファイル配布とストレージ",
   "business.ops.commandPalette.kindHost": "ホスト",
-  "business.ops.commandPalette.kindCluster": "K8s クラスタ",
+  "business.ops.commandPalette.kindCluster": "Kubernetes クラスタ",
   "business.ops.commandPalette.kindService": "サービス",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD アプリ",
-  "business.ops.commandPalette.kindAlertRule": "アラートルール"
-,
+  "business.ops.commandPalette.kindAlertRule": "アラートルール",
   "common.copied": "コピーしました",
   "common.deleteFailed": "削除に失敗しました",
   "common.description": "説明",

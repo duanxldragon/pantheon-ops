@@ -339,7 +339,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 	TemplateViewer: {
 		Name:            TemplateViewer,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateViewer,
-		DisplayName:     "K8s Viewer (Read-Only)",
+		DisplayName:     "Kubernetes Viewer (Read-Only)",
 		Description:     "Read-only access to standard workloads, services, configmaps, and topology; strictly forbids reading Secrets or mutating resources.",
 		AllowedScopes:   []string{ScopeNamespace, ScopeCluster},
 		Rank:            1,
@@ -369,7 +369,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 	TemplateOperator: {
 		Name:            TemplateOperator,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateOperator,
-		DisplayName:     "K8s Operator",
+		DisplayName:     "Kubernetes Operator",
 		Description:     "Namespace-scoped workload scale/restart, Pod logs, and read-only ConfigMaps; strictly forbids Secret access, arbitrary Job creation, and RBAC modifications.",
 		AllowedScopes:   []string{ScopeNamespace},
 		Rank:            2,
@@ -409,7 +409,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 	TemplateNamespaceAdmin: {
 		Name:            TemplateNamespaceAdmin,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateNamespaceAdmin,
-		DisplayName:     "K8s Namespace Admin",
+		DisplayName:     "Kubernetes Namespace Admin",
 		Description:     "Full application lifecycle management within a single Namespace; strictly forbids cross-namespace access, ClusterRoleBindings, Nodes, and PVs.",
 		AllowedScopes:   []string{ScopeNamespace},
 		Rank:            3,
@@ -444,7 +444,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 	TemplateClusterAdmin: {
 		Name:            TemplateClusterAdmin,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateClusterAdmin,
-		DisplayName:     "K8s Controlled Cluster Ops Admin",
+		DisplayName:     "Kubernetes Controlled Cluster Ops Admin",
 		Description:     "Controlled cluster operations template (NOT native cluster-admin): manages workloads, namespaces, storage, and node scheduling while explicitly excluding cluster-wide Secrets/pods-exec, privilege escalation (impersonate/escalate/bind), direct RBAC mutation, and audit/webhook tampering.",
 		AllowedScopes:   []string{ScopeCluster},
 		Rank:            4,

@@ -937,7 +937,7 @@ func (c *RBACSyncController) detectMissingGrantBindings(ctx context.Context, act
 			Where(rbacWhereID, g.ID).
 			Updates(map[string]any{
 				"status":     GrantStatusDrifted,
-				"last_error": "managed K8s binding missing in cluster",
+				"last_error": "managed Kubernetes binding missing in cluster",
 				"updated_at": scan.now,
 			}).Error
 		ev := RBACDriftEvent{

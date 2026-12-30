@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-01-01",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/kub-01-01-k8s-official-name",
+    "baseCommit": "9fe32d3a064bd2bc4073af28c2b58e923526dc79",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-kub-01-01/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local (with dedicated PANTHEON_TEST_DSN=pantheon_ops_kub01_slice and GOFLAGS=-p=1 for Windows linker RAM)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "19/19 steps passed; see verify-slice-summary.json"
+    },
+    {
+      "command": "npm run test:scripts",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "322 pass / 0 fail"
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node frontend/scripts/export-i18n-builtin-snapshot.mjs --check",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/kub0101-ui-evidence.mjs (isolated temp DB + real backend + Vite + Playwright)",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "ui-evidence.json ok=true"
+    }
+  ]
+}

@@ -93,11 +93,10 @@
   "business.ops.commandPalette.navArgoCD": "ArgoCD GitOps 应用",
   "business.ops.commandPalette.navFiledist": "文件分发与存储",
   "business.ops.commandPalette.kindHost": "主机",
-  "business.ops.commandPalette.kindCluster": "K8s 集群",
+  "business.ops.commandPalette.kindCluster": "Kubernetes 集群",
   "business.ops.commandPalette.kindService": "服务",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD 应用",
-  "business.ops.commandPalette.kindAlertRule": "告警规则"
-,
+  "business.ops.commandPalette.kindAlertRule": "告警规则",
   "common.copied": "已复制",
   "common.deleteFailed": "删除失败",
   "common.description": "描述",
