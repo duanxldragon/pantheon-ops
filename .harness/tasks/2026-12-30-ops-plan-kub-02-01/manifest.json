@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-02-01",
+  "title": "KUB-02-01 · 模块依赖与所有权",
+  "goal": "核对模块目录、组合根、Reader、路由、迁移和后台任务，记录直接依赖与替代端口",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "KUB-02",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-kub-01-02"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-kub-02-01.task.md",
+  "scope": {
+    "in": [
+      "核对模块目录、组合根、Reader、路由、迁移和后台任务，记录直接依赖与替代端口"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-kub-02-01/**",
+      "backend/modules/business/modulegovernance/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/modulegovernance/**",
+      "frontend/src/modules/business/modulegovernance/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "禁用 CMDB、Deploy、组件中心与监控后仍能管理已导入集群，禁止跨模块私表读取",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/modulegovernance/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-02-01/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-kub-02-01.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-01/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

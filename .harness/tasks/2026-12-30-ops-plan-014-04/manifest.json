@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-014-04",
+  "title": "014-04 · 离线授权与续期",
+  "goal": "定义模块权益、签发、导入、续期、过期和恢复规则，服务端校验",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "014",
+  "gapIds": [
+    "GAP-17"
+  ],
+  "dependencies": [
+    "2026-12-30-ops-plan-014-03"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-014-04.task.md",
+  "scope": {
+    "in": [
+      "定义模块权益、签发、导入、续期、过期和恢复规则，服务端校验"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-014-04/**",
+      "backend/modules/business/modulegovernance/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/modulegovernance/**",
+      "frontend/src/modules/business/modulegovernance/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+  ],
+  "acceptanceCriteria": [
+    "合法续期保留数据，篡改和错客户拒绝，到期保留只读导出和续期入口",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/modulegovernance/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-014-04/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-014-04/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-014-04.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-014-04/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-014-04/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-014-04/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

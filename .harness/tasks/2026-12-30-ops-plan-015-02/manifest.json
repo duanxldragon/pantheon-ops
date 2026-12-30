@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-015-02",
+  "title": "015-02 · 商业交付清单",
+  "goal": "按版本列第三方许可、分发权、组件清单、维护周期、复用率、实施成本及支持范围",
+  "status": "planned",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "015",
+  "gapIds": [
+    "GAP-20"
+  ],
+  "dependencies": [
+    "2026-12-30-ops-plan-015-01"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-015-02.task.md",
+  "scope": {
+    "in": [
+      "按版本列第三方许可、分发权、组件清单、维护周期、复用率、实施成本及支持范围"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-015-02/**",
+      "docs/designs/**"
+    ],
+    "modify": [
+      "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+  ],
+  "acceptanceCriteria": [
+    "可追溯每项成本和来源，许可未清不得分发",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "npm run check:docs-frontmatter"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-015-02/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-015-02/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-015-02.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-015-02/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-015-02/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-015-02/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-010-05",
+  "title": "010-05 · 整改复检与报告",
+  "goal": "生成问题、责任人、整改记录、复检结论和脱敏导出",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "010",
+  "gapIds": [
+    "GAP-14"
+  ],
+  "dependencies": [
+    "2026-12-30-ops-plan-010-04"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-010-05.task.md",
+  "scope": {
+    "in": [
+      "生成问题、责任人、整改记录、复检结论和脱敏导出"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-010-05/**",
+      "backend/modules/business/observability/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/observability/**",
+      "frontend/src/modules/business/observability/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+  ],
+  "acceptanceCriteria": [
+    "复检通过才关闭，缺失证据保持待核查，导出遵守范围",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/observability/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-010-05/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-010-05/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-010-05.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-010-05/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-010-05/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-010-05/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

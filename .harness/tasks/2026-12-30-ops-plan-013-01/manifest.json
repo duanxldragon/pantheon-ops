@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-013-01",
+  "title": "013-01 · 集群版本升级",
+  "goal": "校验版本跨度与插件兼容性，按控制面和节点分批升级",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "013",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-011-03",
+    "2026-12-30-ops-plan-kub-09-04"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-013-01.task.md",
+  "scope": {
+    "in": [
+      "校验版本跨度与插件兼容性，按控制面和节点分批升级"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-013-01/**",
+      "backend/modules/business/k8s/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/**",
+      "frontend/src/modules/business/k8s/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "升级后复检通过，异常停批，禁止不受支持的直接降级",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/k8s/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-013-01/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-013-01/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-013-01.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-013-01/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-013-01/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-013-01/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

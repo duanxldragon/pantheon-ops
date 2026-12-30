@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-009-03",
+  "title": "009-03 · 事件日志与诊断",
+  "goal": "按资源关联事件和日志，展示数据来源与可用性",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "009",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-009-02"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-009-03.task.md",
+  "scope": {
+    "in": [
+      "按资源关联事件和日志，展示数据来源与可用性"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-009-03/**",
+      "backend/modules/business/k8s/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/**",
+      "frontend/src/modules/business/k8s/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "无监控插件仍可读原生事件，断连显示不可用且不泄露其他空间日志",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/k8s/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-009-03/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-009-03/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-009-03.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-009-03/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-009-03/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-009-03/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

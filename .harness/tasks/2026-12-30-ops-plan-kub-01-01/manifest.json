@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-01-01",
+  "title": "KUB-01-01 · 正式名称与多语言资源",
+  "goal": "统一表单、权限、告警和命令面板的 Kubernetes 展示值，核对五语言与 v12locales 的候选项",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "KUB-01",
+  "gapIds": [],
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-kub-01-01.task.md",
+  "scope": {
+    "in": [
+      "统一表单、权限、告警和命令面板的 Kubernetes 展示值，核对五语言与 v12locales 的候选项"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-kub-01-01/**",
+      "frontend/src/modules/business/k8s/**"
+    ],
+    "modify": [
+      "frontend/src/modules/business/k8s/**",
+      "frontend/src/modules/business/{observability,shared,v12locales}/**",
+      "业务菜单种子（仅展示值）",
+      "backend/modules/system/i18n/builtin_locale_resources.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**（仅允许官方脚本生成 i18n/builtin_locale_resources.json，禁止手改）"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "五语切换后标题完整，旧 API、权限、翻译键和深链逐字不变",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "node frontend/scripts/export-i18n-builtin-snapshot.mjs",
+      "node frontend/scripts/export-i18n-builtin-snapshot.mjs --check"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-01-01/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-kub-01-01.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-01/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

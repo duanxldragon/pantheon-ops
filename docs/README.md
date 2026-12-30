@@ -8,7 +8,7 @@ Ops 文档聚焦业务设计、业务验收与本地继承说明；平台层和�
 
 ## 当前交付与任务
 
-[环境交付产品设计](./designs/BUSINESS_ENVIRONMENT_DELIVERY.md) · [Kubernetes 与环境交付任务及退役登记](../.harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md)
+[编码交接与任务分解](../.harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md) · [环境交付产品设计](./designs/BUSINESS_ENVIRONMENT_DELIVERY.md) · [Kubernetes 与环境交付任务及退役登记](../.harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md)
 
 当前执行以 [审查整改父计划](../.harness/tasks/2026-11-20-ops-review-remediation/plan.md)、[任务索引](../.harness/TASK_INDEX.md) 和 [STATUS](../.harness/STATUS.md) 为准。原试点计划已归档，未验收 residual 由当前主线承接；历史完成证据按原范围保存。
 

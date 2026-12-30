@@ -4,7 +4,7 @@
 
 ## 2026-12-30 项目环境交付
 
-[设计](../docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md) · [执行队列](./tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md) · [001 预检证据](./evidence/2026-12-30-ops-delivery-001/summary.md)
+[编码交接](./tasks/2026-12-30-ops-delivery-001/HANDOFF.md) · [设计](../docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md) · [执行队列](./tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md) · [001 预检证据](./evidence/2026-12-30-ops-delivery-001/summary.md)
 
 001 已完成离线关联计划检查，只读取本地文件。下一项 KUB-01 统一 Kubernetes 展示名称，随后 KUB-02 验证单进程模块边界。项目环境任务 002 保留，直接建群无需等它。尚未执行远端初始化。
 
