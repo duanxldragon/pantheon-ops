@@ -10,7 +10,11 @@
   },
   "candidate": {
     "baseVersion": "pantheon-base-v0.26.11",
-    "foundationCommit": "8045a309379e034c913a47c4678f073c44fd3a10"
+    "foundationCommit": "8045a309379e034c913a47c4678f073c44fd3a10",
+    "cleanHeadCommit": "27a815c908446d4eb629ad722be38c25c9fa9261",
+    "workingTreeDirty": false,
+    "distAggregateSha256": "fb92af70ad04af26c705ac582aa51d5bc4ac9ff5f5191690dec9049061e50eb3",
+    "binarySha256": "cf6062933b61d360bb7aedb82b5e55ee5dd95bb11585baa3eb9cce14e6c49a19"
   },
   "commands": [
     {
@@ -20,6 +24,21 @@
     },
     {
       "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "npm run build (frontend)",
+      "cwd": "frontend",
+      "status": "passed"
+    },
+    {
+      "command": "go build -o ../.tmp/rc1-candidate-server.exe ./cmd/server",
+      "cwd": "backend",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/gen-clean-candidate.mjs (clean tree assertion workingTreeDirty=false)",
       "cwd": ".",
       "status": "passed"
     }
