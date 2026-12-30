@@ -105,22 +105,21 @@ function entryButton(page: Page, label: string, level: number) {
     .getByText(label, { exact: true });
 }
 
-// Expands a SubMenu group via its header arrow area so the inner group button's
-// navigation handler is not triggered, and skips clicks when already expanded.
+// Self-correcting expansion: clicking a SubMenu group button bubbles to Arco's
+// header toggle and navigates into the module (which keeps active ancestors open).
+// Re-check visibility after each click so both open and closed starting states converge.
 async function ensureGroupExpanded(page: Page, groupLabel: string, groupLevel: number, childLabel: string) {
   const child = entryButton(page, childLabel, groupLevel + 1).first();
-  if (await child.isVisible().catch(() => false)) {
-    return;
-  }
   const groupBtn = entryButton(page, groupLabel, groupLevel).first();
-  await expect(groupBtn).toBeVisible({ timeout: 10000 });
-  const header = groupBtn.locator('xpath=ancestor::div[contains(@class,"arco-menu-inline-header")][1]');
-  const box = await header.boundingBox();
-  if (!box) {
-    throw new Error(`Group header not rendered for ${groupLabel}`);
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (await child.isVisible().catch(() => false)) {
+      return;
+    }
+    await expect(groupBtn).toBeVisible({ timeout: 10000 });
+    await groupBtn.click({ timeout: 8000 }).catch(() => undefined);
+    await page.waitForTimeout(300);
   }
-  await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2);
-  await expect(child).toBeVisible({ timeout: 10000 });
+  await expect(child).toBeVisible({ timeout: 15000 });
 }
 
 async function ensureServiceCatalogExpanded(page: Page) {
