@@ -1,0 +1,57 @@
+{
+  "taskId": "2026-12-30-ops-delivery-001",
+  "ok": true,
+  "timestamp": "2026-12-30T09:24:54.065Z",
+  "steps": [
+    {
+      "name": "root:check:encoding",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:structure",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:boundaries",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:harness-permission-contract",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:ui-quality-gate",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:business-boundaries",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:business-overlay",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:business-ui-contract",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:check:gorm-sql-literal",
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "name": "root:test:scripts",
+      "exitCode": 0,
+      "timedOut": false
+    }
+  ]
+}

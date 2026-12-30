@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "target": { "tenantId": 1, "businessScopeId": 11, "environmentId": 12, "harborId": 21, "nacosId": 22, "clusterId": 23 },
+  "names": {
+    "project": "orders-prod", "pullRobot": "orders-pull",
+    "namespace": "orders-prod", "serviceAccount": "orders", "secret": "orders-registry",
+    "nacosSpace": "orders-prod", "group": "ORDERS", "reader": "orders-runtime", "publisher": "orders-release"
+  }
+}
