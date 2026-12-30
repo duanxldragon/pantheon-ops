@@ -175,10 +175,10 @@ func TestSeedI18nPreservesCustomerOverridesAndIsIdempotent(t *testing.T) {
 		t.Fatalf("rollback value mismatch: %q", got)
 	}
 	// Customer row rollback guard: value filter and updated_by filter prevent touching it.
-	if affected := int64(db.Table("system_i18n").
+	if affected := db.Table("system_i18n").
 		Where("module = ? AND locale = ? AND `key` = ? AND value = ? AND (updated_by IS NULL OR updated_by = '')",
 			k8sModuleKey, "zh-CN", customKey, wantLegacy).
-		Updates(map[string]interface{}{"value": legacyValue}).RowsAffected); affected != 0 {
+		Updates(map[string]interface{}{"value": legacyValue}).RowsAffected; affected != 0 {
 		t.Fatalf("customer row must not be touched by rollback, affected=%d", affected)
 	}
 	if got := readState(customKey, "zh-CN").Value; got != customValue {
