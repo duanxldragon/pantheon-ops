@@ -1,6 +1,6 @@
 # Execution Queue：2026-12-29-ops-next-stage-program
 
-图例：`[x]` 已完成；`[ ]` 未开始；`[~]` 进行中。状态词仅用 harness 允许值（`planned` / `in-progress` / `completed` / `abandoned`）。本队列已吸收 `D:\Downloads\Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md` 的 P0–P6 实施阶段；产品子任务均保持未完成，必须独立建包和留证。
+图例：`[x]` 已完成；`[ ]` 未开始；`[~]` 进行中。状态词仅用 harness 允许值（`planned` / `in-progress` / `completed` / `abandoned`）。本队列已吸收实施任务书的 P0–P6 实施阶段；全部子任务已独立建包并留证收口，外部/人工残余边界在 NEXT-303 证据中显式登记。
 
 ## N0：基线落盘与治理对齐
 

@@ -7,19 +7,52 @@
   "priority": "P2",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
-  "dependencies": ["2026-12-29-ops-next-201-bizscope-reference-capability", "2026-12-29-ops-next-202-dashboard-capabilities"],
+  "dependencies": [
+    "2026-12-29-ops-next-201-bizscope-reference-capability",
+    "2026-12-29-ops-next-202-dashboard-capabilities"
+  ],
   "taskDoc": "docs/harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix.task.md",
   "scope": {
-    "in": ["docs/architecture/module-governance/**", "backend/modules/business/capability/**", ".harness/tasks/2026-12-29-ops-next-stage-program/**"],
-    "out": ["../pantheon-base/**", "backend/modules/business/k8s/service/**", "API/permission/table schema changes", "new product behaviour"]
+    "in": [
+      "docs/architecture/module-governance/**",
+      "backend/modules/business/capability/**",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/**"
+    ],
+    "out": [
+      "../pantheon-base/**",
+      "backend/modules/business/k8s/service/**",
+      "API/permission/table schema changes",
+      "new product behaviour"
+    ]
   },
   "expectedFiles": {
-    "create": ["docs/architecture/module-governance/2026-12-29-architecture-corrections.md", "docs/architecture/module-governance/capability-contract-matrix.md", ".harness/evidence/2026-12-29-ops-next-203-governance-capability-matrix/**"],
-    "modify": ["docs/architecture/module-governance/module-dependency-matrix.md", "docs/architecture/module-governance/module-inventory.md", "docs/architecture/module-governance/repository-baseline.md", ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md", ".harness/STATUS.md"],
-    "doNotTouch": ["../pantheon-base/**", "backend/modules/business/k8s/service/**"]
+    "create": [
+      "docs/architecture/module-governance/2026-12-29-architecture-corrections.md",
+      "docs/architecture/module-governance/capability-contract-matrix.md",
+      ".harness/evidence/2026-12-29-ops-next-203-governance-capability-matrix/**"
+    ],
+    "modify": [
+      "docs/architecture/module-governance/module-dependency-matrix.md",
+      "docs/architecture/module-governance/module-inventory.md",
+      "docs/architecture/module-governance/repository-baseline.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md",
+      ".harness/STATUS.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/k8s/service/**"
+    ]
   },
   "verificationPlan": {
-    "commands": ["node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/intake-card.md --profile pantheon", "node ../pantheon-harness/scripts/harness/check-task-packet.mjs docs/harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix.task.md", "node ../pantheon-harness/scripts/harness/check-doc-frontmatter.mjs --root docs/harness/tasks", "npm run check:business-boundaries", "npm run check:boundaries -- --strict", "npm run test:module-governance", "git diff --check"],
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs docs/harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix.task.md",
+      "node ../pantheon-harness/scripts/harness/check-doc-frontmatter.mjs --root docs/harness/tasks",
+      "npm run check:business-boundaries",
+      "npm run check:boundaries -- --strict",
+      "npm run test:module-governance",
+      "git diff --check"
+    ],
     "evidenceDir": ".harness/evidence/2026-12-29-ops-next-203-governance-capability-matrix/"
   },
   "linkage": {
@@ -29,6 +62,9 @@
     "summaryFile": ".harness/evidence/2026-12-29-ops-next-203-governance-capability-matrix/summary.md",
     "reviewFile": ".harness/evidence/2026-12-29-ops-next-203-governance-capability-matrix/review.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/plan.md", ".harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/EXECUTION_QUEUE.md"]
+    "planRefs": [
+      ".harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/plan.md",
+      ".harness/tasks/2026-12-29-ops-next-203-governance-capability-matrix/EXECUTION_QUEUE.md"
+    ]
   }
 }

@@ -3,7 +3,7 @@
   "taskId": "2026-12-29-ops-next-stage-program",
   "title": "Pantheon Ops 下一阶段执行总任务（N0–N3：残余收口、Applications 模块与导航 IA、架构清债与上线前 Gate）",
   "goal": "在 S0–S8 与 BASE-M 主线收口基础上，管理下一阶段任务：先完成残余收口和 RC1 候选治理；再按 Applications/应用管理方案拆解 Service 模块身份、模块治理 ID、导航信息架构、兼容迁移与跨模块关联；随后清理架构债务、CMDB 体验与上线前外部 Gate。",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -29,7 +29,7 @@
     "docs/PROJECT_INHERITANCE.md",
     "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
     "docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md",
-    "../docs/plans/Pantheon-Ops-下一阶段任务分解包-2026-12-29.md",
+    "docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md",
     "docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md",
     ".harness/tasks/2026-12-29-ops-next-stage-program/intake-card.md"
   ],
@@ -82,7 +82,8 @@
     "每个子任务开工前必须在 .harness/tasks/<task-id>/ 建立独立任务包（manifest.json + intake-card.md + plan.md + EXECUTION_QUEUE.md）及 docs/harness/tasks/<task-id>.task.md，单会话只做 1 个垂直切片。",
     "Applications 迁移必须拆成全仓审计、后端重命名、前端/Overlay 重命名、治理/集成 ID 迁移、导航 IA、关联回归和交付收口独立任务；不得把权限 key、API 路径、数据库表名与模块身份机械批量替换。",
     "原 service 模块的 i18n 资源位于 frontend/src/i18n/resources/business/*.ts 与 frontend/src/modules/business/v12locales/*.json（不存在 frontend/src/modules/business/service/locales/）。",
-    "所有 Go 提交/PR/推送前在 Windows 必须使用 D:\\msys64\\mingw64\\bin 且 CGO_ENABLED=1 执行 go test -race ./...。"
+    "所有 Go 提交/PR/推送前在 Windows 必须使用 D:\\msys64\\mingw64\\bin 且 CGO_ENABLED=1 执行 go test -race ./...。",
+    "2026-12-30 收口完成：NEXT-001..303 全部子任务独立建包并 completed；PR #326 消费 Base v0.26.11 并全绿合入；Base-first 移交建 pantheon-base#615/#616/#617；三项纯外部/人工边界见 NEXT-303 证据。"
   ],
   "verificationPlan": {
     "commands": [
@@ -123,6 +124,9 @@
     "evidenceDir": ".harness/evidence/2026-12-29-ops-next-stage-program/",
     "reviewFile": ".harness/evidence/2026-12-29-ops-next-stage-program/review.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-12-29-ops-next-stage-program/plan.md", ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"]
+    "planRefs": [
+      ".harness/tasks/2026-12-29-ops-next-stage-program/plan.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md"
+    ]
   }
 }

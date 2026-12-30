@@ -96,3 +96,12 @@
 - 已修复 27 条（deploy 5、filedist 17、observability 保存视图/删除 5）；applications 11 条已在 handler 增加 SetAuditMetadata 但共享 checker 无法识别小写 handler 名称，warning 计数不变并登记 Base-first checker 改进。
 - 剩余 47 条：Base 共享 10、Ops 共享 system/auth 10、applications checker 限制 11、只读/探测/预览类 POST 16。
 - Ops 侧低风险真实缺口已全部修复；未修改 Base 共享权限码、未降低 checker 严格度、未修改共享 checker 脚本。
+
+## Base-first 正式移交单（2026-12-30 建单）
+
+原表中仅文字登记的 Base-first 项已正式建 GitHub issue 跟踪（维护者确认收口）：
+
+- `pantheon-base#615`（https://github.com/duanxldragon/pantheon-base/issues/615）：10 个共享 `auth`/`system/config` 写路由语义审计标题缺口（含本表所有 Base 共享与 Ops 镜像共享的 20 行 Base-first 项）。
+- `pantheon-base#616`（https://github.com/duanxldragon/pantheon-base/issues/616）：共享审计 checker 不识别小写 handler（本表 11 条 `applications` 项）与 helper 委托审计元数据追踪局限（4 条误报类项）。
+
+剩余只读/预览/探测类 POST warning（12 条）为已确认的正常只读语义提示，`OperationLogMiddleware` metadata-only 审计已覆盖，无需改业务代码。

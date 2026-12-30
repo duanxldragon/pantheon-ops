@@ -2,7 +2,7 @@
 title: Pantheon Ops 下一阶段执行总任务（N0–N3）
 doc_type: Plan
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-29
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -43,7 +43,7 @@ business/*
 - `docs/PROJECT_INHERITANCE.md`
 - `docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md`
 - `docs/reviews/roadmap-2026-12/S0-S1-FINDINGS.md`
-- `../docs/plans/Pantheon-Ops-下一阶段任务分解包-2026-12-29.md`
+- `docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md`
 - `docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md`
 - `.harness/tasks/2026-12-29-ops-next-stage-program/intake-card.md`
 
@@ -84,7 +84,7 @@ business/*
 - 每个子任务开工前创建独立 `.harness/tasks/<task-id>/` 与 `docs/harness/tasks/<task-id>.task.md`，并先运行 `check-intake-card.mjs`。
 - `NEXT-102`（纯重命名）与 `NEXT-103`（新字段 + 迁移 `000063`）必须分 PR 执行。
 - 原 `service` 模块的 i18n 资源位于 `frontend/src/i18n/resources/business/*.ts` 与 `frontend/src/modules/business/v12locales/*.json`。
-- 完整规格与每个任务的具体代码路径/测试要求见工作区 `../docs/plans/Pantheon-Ops-下一阶段任务分解包-2026-12-29.md`。
+- 完整规格与每个任务的具体代码路径/测试要求见工作区 `docs/harness/tasks/Pantheon-Ops-业务模块命名与导航架构调整实施任务书.md`。
 
 ## Verification Plan
 

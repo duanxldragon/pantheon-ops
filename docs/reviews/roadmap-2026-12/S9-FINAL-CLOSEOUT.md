@@ -49,8 +49,8 @@ linked_contracts:
 3. **ArgoCD 连接测试**：已关闭——`TestConnection` 改用认证端点 `/api/v1/applications`，无效 token 返回 `cicd.argocd.server_test_failed`；认证调用仍 fail-closed。
 4. **WinRM 真机**：保留搁置——本机 WinRM 服务未启用，按维护者授权继续搁置并列入 RC1 范围排除，不宣称已验证。
 5. **生产规模/多副本**：多副本与本地演练已关闭，真实生产硬件规模保留上线前 Gate——MOD-007 AlertEvaluator MySQL 单行 CAS leader 租约（TTL 30s/续期 10s）与 FileDist standby/TransferEngine 可重启双副本验证通过；RC1-R08 本地隔离演练完成 binlog PITR、密钥恢复 live restart、合成容量（3000 hosts/300 services/600 instances/3000 alert events）与 HTTP 基线；全角色浏览器 403 矩阵 5 角色 × 54 页面 = 270 单元格 0 mismatch、32 API 403 单元格 0 failed。真实生产硬件规模压测仍为上线前 Gate。
-6. **Base 安装漂移同步**：已关闭——Base PR #608 修复 7 项漂移，Ops 已通过 `pantheon-base-v0.26.10` 官方 Foundation release 消费生效（RC1-R09 resolved）。
-7. **外部/人工 Gate**：保留——正式人工签署（RC1-012 为维护者委托授权记录，非人工签名）、CI `RELEASE_GATE_TOKEN` 外部 Secret 配置、WinRM 真机验收仍需维护者/外部条件；本地可执行验证已全部通过。
+6. **Base 安装漂移同步**：已关闭——Base PR #608 修复 7 项漂移，Ops 已通过官方 Foundation release 消费生效；2026-12-30 进一步升级到 `pantheon-base-v0.26.11`（PR #326，含 OTLP 1.48.0 / minimatch 11.0.25 安全补丁与 i18n 覆盖修正）。
+7. **外部/人工 Gate**：本地可执行验证与 NEXT-002 干净候选指纹已全部完成；剩余三项纯外部/人工项经维护者 2026-12-30 明确确认保留为受控边界（NEXT-303 任务包收口）：真实生产硬件 G2/G3 基线、正式人工手写签名（现有维护者委托授权批准记录）、CI `RELEASE_GATE_TOKEN` 仓库 Secret（平台凭据策略不允许代理写入个人会话 token，需维护者本人用专用 PAT 执行 `gh secret set RELEASE_GATE_TOKEN`）。WinRM 按维护者决定继续排除。
 
 ## 结论
 
