@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-next-002-rc1-candidate-closeout",
+  "title": "method-consumption receipt 与干净 RC1-011 候选刷新（NEXT-002）",
+  "goal": "审查 harness 变更后更新 method-consumption 回执 pin 并通过严格校验；在已消费 Base v0.26.11 的干净提交上重建 RC1-011 候选事实（workingTreeDirty=false），解除干净候选缺口。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-29-ops-next-001-baseline-closeout"
+  ],
+  "parentTask": "2026-12-29-ops-next-stage-program",
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout.task.md",
+  "scope": {
+    "in": [
+      ".harness/method-consumption.json 回执 pin 官方更新",
+      "干净提交上的 RC1-011 候选二进制/前端 dist/迁移清单与 SHA-256 重建",
+      "S8 RC1-011 状态行同步"
+    ],
+    "out": [
+      "修改 Base 或 Foundation 锁版本",
+      "重打产品发布 tag（本任务生成候选事实而非发布正式 tag）"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/**",
+      "docs/harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout.task.md",
+      ".harness/evidence/2026-12-30-ops-next-002-rc1-candidate-closeout/**"
+    ],
+    "modify": [
+      ".harness/method-consumption.json",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-011-candidate-build.json",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-011-candidate-facts.log",
+      "docs/reviews/roadmap-2026-12/S8-RC1-READINESS.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "method-health",
+      "maintainability"
+    ]
+  },
+  "implementationNotes": [
+    "回执更新前审查了 harness 33cebf6c..8bf1f6cd 两次提交（#16 intake/loop supervisor、#17 wildcard layer 修复），未改 7 项核心 policy 哈希。",
+    "候选二进制与前端 dist 在干净提交工作树生成，生成器先记录干净状态（workingTreeDirty=false, statusEntryCount=0）后写入证据 JSON/log，证据归档提交不改动任何产品文件。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout.task.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "前端 `npm run build` 与后端 `go build ./cmd/server` 在干净工作树成功",
+      "rc1-011-candidate-build.json 记录 workingTreeDirty=false"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-002-rc1-candidate-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-30-ops-next-002-rc1-candidate-closeout/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-002-rc1-candidate-closeout/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-next-002-rc1-candidate-closeout/review.md",
+    "changeRef": "PR #326",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/plan.md",
+      ".harness/tasks/2026-12-30-ops-next-002-rc1-candidate-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

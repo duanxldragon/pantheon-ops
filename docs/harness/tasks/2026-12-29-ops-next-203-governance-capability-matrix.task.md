@@ -1,7 +1,7 @@
 ---
 title: 模块治理文档与 capability 契约矩阵同步
 doc_type: Plan
-layer: governance
+layer: business/*
 status: Archived
 updated_at: 2026-12-29
 linked_contracts:
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-governance
+business/*
 
 ## Dependency Layers
 
@@ -28,7 +28,7 @@ governance
 
 ## Harness Profile
 
-- Template: docs-governance
+- Template: admin-platform
 - Overlay: pantheon-ops
 - Coverage Dimensions:
   - behaviour

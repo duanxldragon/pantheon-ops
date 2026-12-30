@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-next-002-rc1-candidate-closeout",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "baseVersion": "pantheon-base-v0.26.11",
+    "foundationCommit": "8045a309379e034c913a47c4678f073c44fd3a10"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness --update --source-commit 8bf1f6cd8af75f23814f869387ba49b2be1e843e",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "status": "passed"
+    }
+  ]
+}

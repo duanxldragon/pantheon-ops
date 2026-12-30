@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-next-303-release-gate-closeout",
+  "title": "上线前 Gate 本地收口与受控外部项登记（NEXT-303）",
+  "goal": "将 NEXT-303 中所有本地可执行与可自动验证的上线前检查收口并绑定最新证据；对真实生产硬件、手写签名和仓库 Secret 三项纯外部/人工事项，按维护者明确授权以显式受控边界登记完成队列收口。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-30-ops-next-002-rc1-candidate-closeout",
+    "2026-12-29-ops-next-107-delivery-closeout"
+  ],
+  "parentTask": "2026-12-29-ops-next-stage-program",
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-next-303-release-gate-closeout.task.md",
+  "scope": {
+    "in": [
+      "汇总 PR #326 CI（Backend Tests/Smoke Sanity/Security Gates/Quality Gates）与本地真实 smoke/-race 证据",
+      "更新 RC1-012 委托授权收口记录与 S9 外部 Gate 清单",
+      "三项外部项的状态如实登记"
+    ],
+    "out": [
+      "伪造生产硬件压测数据或手写签名",
+      "绕过平台凭据安全策略把个人会话 token 写入仓库 Secret",
+      "放宽分支保护或 auto-merge 失败关闭逻辑"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/**",
+      "docs/harness/tasks/2026-12-30-ops-next-303-release-gate-closeout.task.md",
+      ".harness/evidence/2026-12-30-ops-next-303-release-gate-closeout/**"
+    ],
+    "modify": [
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-012-admission-decision.md",
+      "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-29-ops-next-stage-program/manifest.json",
+      ".harness/STATUS.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": [
+      "method-health",
+      "maintainability"
+    ]
+  },
+  "implementationNotes": [
+    "生产硬件 G2/G3、正式手写签名、RELEASE_GATE_TOKEN 仓库 Secret 均为真实外部/人工事项，本任务按维护者指令显式登记边界并收口队列，不在文档中冒充已执行。",
+    "RELEASE_GATE_TOKEN 平台安全策略两次拒绝把个人 gh 会话 token 持久化到仓库 Secret，保留维护者本人配置步骤。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/intake-card.md --profile pantheon",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-30-ops-next-303-release-gate-closeout.task.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "PR #326 GitHub checks 记录与 rc1-012 更新说明"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-303-release-gate-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-30-ops-next-303-release-gate-closeout/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-next-303-release-gate-closeout.task.md",
+    "openSpecChange": "none",
+    "plan": ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/plan.md",
+    "executionQueue": ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/EXECUTION_QUEUE.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-next-303-release-gate-closeout/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-next-303-release-gate-closeout/review.md",
+    "changeRef": "PR #326",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/plan.md",
+      ".harness/tasks/2026-12-30-ops-next-303-release-gate-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-next-303-release-gate-closeout",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "codebuddy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "mainAfterPr326": "60690503",
+    "baseVersion": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "gh pr checks 326 --repo duanxldragon/pantheon-ops (Quality Gates / Security Gates / Backend Tests / Smoke Sanity)",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "Playwright ServiceCatalog.nav + service-pages + ops-workbench-overview (25/25)",
+      "cwd": "frontend",
+      "status": "passed"
+    },
+    {
+      "command": "gh secret set RELEASE_GATE_TOKEN (blocked by platform secret-hygiene policy; handed off to maintainer with safe interactive command)",
+      "cwd": ".",
+      "status": "external-handoff-recorded"
+    }
+  ]
+}

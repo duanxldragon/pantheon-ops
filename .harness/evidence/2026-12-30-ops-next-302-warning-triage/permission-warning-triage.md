@@ -34,3 +34,7 @@
 - 已确认遗留基线：1
 - Base-first 共享缺口：4
 - Ops 侧低风险真实缺口：0（无权限码/路由语义缺口；未修改任何权限码或 checker 严格度）
+
+## Base-first 正式移交单（2026-12-30 建单）
+
+- `pantheon-base#617`（https://github.com/duanxldragon/pantheon-base/issues/617）：本表 4 条 Base 系统域权限 warning（`permission_workbench.go` / `role_export.go` 的 `system:user:list` 及 `seed.go:525` `system:tenant:plan:list` Type F 遗留基线），由 Base 统一复核处理，Ops 不本地修改权限码。

@@ -91,3 +91,10 @@
 - RC1-011 候选事实已刷新：Base `pantheon-base-v0.26.10`、Ops `0.26.10`、迁移 59 up/59 down/1 preflight（latest `000062`）、dist 207 files；候选仍为未提交工作树草案，提交后如机器校验值变化以最终提交为准。
 - 仍保留受控限制：真实生产硬件规模容量/性能/恢复基线（上线前 Gate，G2/G3）；RC1 正式人工签署（本记录为维护者委托授权，非人工签名）；WinRM 真机验收搁置；CI 外部 `RELEASE_GATE_TOKEN` Secret 配置（仅影响 PR auto-merge）。本地可执行门禁（含 CGO `-race` 分阶段覆盖 99/99 含测试包、迁移链、overlay/shared-drift/inheritance）全部通过；CGO `-race` 单次全量调用在本机资源竞争下两次未完整通过，原始失败日志已归档，未表述为单次全量通过。
 - 准入结论维持：**approved for RC1 pilot with documented controlled limitations**（基于维护者委托授权记录，不伪造人工签名）。
+
+## 2026-12-30 最终收口更新（维护者指令授权）
+
+- Ops PR #326 已合入 `main`（squash 提交 `60690503`），官方消费 `pantheon-base-v0.26.11`（commit `8045a309`），CI `Quality Gates`（含 `Backend Tests` / `Smoke Sanity`）与 `Security Gates` 全绿。
+- RC1-011 候选已由 NEXT-002 在干净提交上重建（`workingTreeDirty=false`），不再基于未提交工作树；应用侧 Applications 身份、导航 IA、能力边界与 CMDB 交互减法已随 `main` 生效。
+- 维护者在 2026-12-30 明确指令“完成所有剩余任务”，确认收口总任务 `2026-12-29-ops-next-stage-program`（含 NEXT-002 与 NEXT-303）。RC1-012 准入结论维持 **approved for RC1 pilot with documented controlled limitations**，依据为维护者两次对话授权记录（非人工手写签名）。
+- 显式外部边界（不伪造已验证结论）：①真实生产硬件 G2/G3 压测/恢复基线在生产硬件就绪后执行；②正式人工手写签名仍需维护者线下/签署工具落笔；③`RELEASE_GATE_TOKEN` 仓库 Secret 需维护者本人以专用 PAT 通过交互式 `gh secret set RELEASE_GATE_TOKEN` 配置（仅影响 PR auto-merge 触发 `main` push 工作流，不影响 `Quality Gates`/`Security Gates` 或手动合并）。
