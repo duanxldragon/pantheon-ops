@@ -2,6 +2,12 @@
 
 本页是当前重点与验收 gap 的入口；状态和计数以 [TASK_INDEX](./TASK_INDEX.md) 及各包 manifest 为准。进度追加到目标任务 summary，历史检查点单独保存。
 
+## 2026-12-30 项目环境交付
+
+[编码交接](./tasks/2026-12-30-ops-delivery-001/HANDOFF.md) · [设计](../docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md) · [执行队列](./tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md) · [001 预检证据](./evidence/2026-12-30-ops-delivery-001/summary.md)
+
+001 已完成离线关联计划检查，只读取本地文件。下一项 KUB-01 统一 Kubernetes 展示名称，随后 KUB-02 验证单进程模块边界。项目环境任务 002 保留，直接建群无需等它。尚未执行远端初始化。
+
 ## 2026-12-29 Applications / Navigation 收口
 
 - **NEXT-101～107 主线已完成**：Service 领域的模块治理/代码身份已迁移到 `business.applications`，保留 `business:service:*`、`/api/v1/business/service`、`/business/service-catalog/**`、历史表名和审计；新增 `business.navigation` 纯菜单装配层，将 CMDB/Kubernetes 归入 Resource Management，将 Applications/Deploy/ArgoCD 归入 Application Delivery。已通过定向 Go、overlay、strict boundary、business-boundary、security、UI contract、前端 typecheck、文档 frontmatter 和任务包门禁；全业务测试唯一环境缺口为本机 Redis `127.0.0.1:26316` 未启动，浏览器 Light/Dark 1440/390 截图和 RC1-012 人工签署仍待维护者/外部环境。 [任务队列](./tasks/2026-12-29-ops-next-stage-program/EXECUTION_QUEUE.md) · [导航 IA](../docs/architecture/business-navigation-ia.md) · [证据](./evidence/2026-12-29-ops-next-107-delivery-closeout/)

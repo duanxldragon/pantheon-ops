@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-012-10",
+  "title": "012-10 · MinIO 初始化与权限",
+  "goal": "按环境创建桶、访问身份与策略并登记引用",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "012",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-012-09"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-012-10.task.md",
+  "scope": {
+    "in": [
+      "按环境创建桶、访问身份与策略并登记引用"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-012-10/**",
+      "backend/modules/business/components/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/components/**",
+      "frontend/src/modules/business/components/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+  ],
+  "acceptanceCriteria": [
+    "真实读写本范围成功，跨范围拒绝，重复初始化无增量",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/components/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-012-10/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-012-10/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-012-10.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-012-10/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-012-10/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-012-10/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

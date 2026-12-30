@@ -8,6 +8,8 @@ linked_contracts:
 updated_at: 2026-08-24
 ---
 
+> [环境交付设计](./BUSINESS_ENVIRONMENT_DELIVERY.md) · 项目环境、组件生命周期和交付组合由新设计接管，其余现行合同不变。
+
 # pantheon-ops 目标业务架构设计
 
 > 状态说明：Active Target（V1/P1/P2 边界以冻结检查表和全局功能设计为准）

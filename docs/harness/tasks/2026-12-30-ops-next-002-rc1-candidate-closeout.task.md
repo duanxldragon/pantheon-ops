@@ -5,7 +5,7 @@ layer: business/*
 status: Archived
 updated_at: 2026-12-30
 linked_contracts:
-  - `docs/PROJECT_INHERITANCE.md`
+  - docs/PROJECT_INHERITANCE.md
 ---
 
 # Task Packet: 2026-12-30-ops-next-002-rc1-candidate-closeout

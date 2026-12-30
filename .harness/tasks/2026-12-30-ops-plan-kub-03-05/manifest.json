@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-03-05",
+  "title": "KUB-03-05 · 介质入库和预载",
+  "goal": "导入并核验来源与摘要，按版本选择本地包并预载镜像，记录使用引用",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "KUB-03",
+  "gapIds": [
+    "GAP-05"
+  ],
+  "dependencies": [
+    "2026-12-30-ops-plan-kub-03-04"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-kub-03-05.task.md",
+  "scope": {
+    "in": [
+      "导入并核验来源与摘要，按版本选择本地包并预载镜像，记录使用引用"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-kub-03-05/**",
+      "backend/modules/business/k8s/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/**",
+      "frontend/src/modules/business/k8s/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "篡改、错架构和删除占用版本均拒绝，无 Harbor 无公网也能完成预载",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/k8s/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-03-05/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-03-05/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-kub-03-05.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-03-05/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-03-05/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-03-05/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

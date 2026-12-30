@@ -5,10 +5,12 @@ layer: business/k8s
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-08-24
+updated_at: 2026-12-30
 ---
 
 # Kubernetes Business Module Design
+
+The [Web delivery roadmap](./BUSINESS_K8S_MODULE_DESIGN.md#14-web-集群交付目标设计) defines an isolated module within the existing Ops process. The current contract below remains in force until each replacement passes acceptance. Keep existing technical identifiers stable.
 
 The [global functional design (Chinese canonical)](./BUSINESS_FUNCTIONAL_DESIGN.md) and [V1 checklist](../V1_RELEASE_CHECKLIST.md) govern implementation and release status.
 
@@ -29,14 +31,14 @@ protection remain Base system capabilities and are not duplicated here.
   namespace read plus `business:k8s:workload:view`.
 - `Release` is an immutable image-change intent and rollout observation record,
   not a Workload copy.
-- VM Deploy and K8s Release share future Service identity and audit semantics,
+- VM Deploy and Kubernetes Release share future Service identity and audit semantics,
   never an executor.
 
 ## Boundaries
 
-K8s validates business-scope ownership only through the provider-owned
+Kubernetes validates business-scope ownership only through the provider-owned
 `business/capability.BizScopeReader` typed interface. Cluster deletion asks the
-K8s-owned Release reference capability while holding the same Cluster row lock
+Kubernetes-owned Release reference capability while holding the same Cluster row lock
 used by Release intent creation, closing the create/delete race.
 
 `NamespaceBinding` explicitly binds cluster/namespace to BizScope, environment, and allowed actions. Every namespace mutation validates Token, Casbin, DataScope, Cluster ownership, and this binding before calling Kubernetes.

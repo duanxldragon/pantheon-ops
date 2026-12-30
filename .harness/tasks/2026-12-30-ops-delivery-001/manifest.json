@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-delivery-001",
+  "title": "环境交付 001 · 离线关联计划预检",
+  "goal": "实施人员可检查已有环境的 Harbor、Nacos 和 Kubernetes 绑定意图并定位阻断项。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-delivery-001.task.md",
+  "scope": {
+    "in": [
+      "业务设计与退役登记",
+      "离线计划、样例和回归"
+    ],
+    "out": [
+      "控制面写入",
+      "Web UI",
+      "迁移和授权变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "scripts/environment-plan.mjs",
+      "tests/scripts/environment-plan.test.mjs",
+      "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+      ".harness/evidence/2026-12-30-ops-delivery-001/**"
+    ],
+    "modify": [
+      "business-overlay.json",
+      "docs/README.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION"
+    ]
+  },
+  "verificationPlan": {
+    "commands": [
+      "node --test tests/scripts/environment-plan.test.mjs",
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "npm run check:shared-drift"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-delivery-001/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-delivery-001/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-delivery-001.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-delivery-001/",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-delivery-001/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-delivery-001/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/intake.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md"
+    ]
+  }
+}

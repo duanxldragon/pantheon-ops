@@ -8,25 +8,27 @@ linked_contracts:
 updated_at: 2026-08-28
 ---
 
+> [环境交付设计](./BUSINESS_ENVIRONMENT_DELIVERY.md) · 下文为历史设想。模块治理已有独立实现，商业许可尚须单独验收。
+
 # 模块开关与 License 设计（商业化技术基础）
 
-> 状态说明：Draft（v1.1 目标；当前**不存在**任何模块启停与 License 机制，见 `.harness/v1.2-docs/V1_FREEZE_REMEDIATION_DEV_PLAN.md` Phase 3）
+> 状态说明：Draft（v1.1 目标；原方案编写时**不存在**任何模块启停与 License 机制，见 `.harness/v1.2-docs/V1_FREEZE_REMEDIATION_DEV_PLAN.md` Phase 3）
 
-2026-08-28 评审确认：`capability.go` 是跨模块接口契约（端口/适配器），不是商业开关；模块集合由编译期 overlay（business-overlay.json + 注册表）决定，运行时不可裁剪。本文设计运行时模块启停与 License 校验。
+2026-08-28 评审确认：`capability.go` 是跨模块接口契约（端口/适配器），不是商业开关；当时的模块集合由编译期 overlay（business-overlay.json + 注册表）决定，运行时不可裁剪。本文设计运行时模块启停与 License 校验。
 
 ## 1. 商业拆分目标
 
-| 模块 | 免费版 | 商业版 |
-|---|---|---|
-| 底座（认证/RBAC/审计/组织/配置） | ✓ | ✓ |
-| CMDB（主机/分组/标签） | ✓ | ✓ |
-| 业务域 | ✓ | ✓ |
-| 安装部署（SSH 组件生命周期） | ✓ | ✓ |
-| 主机监控 | ✓ | ✓ |
-| K8s（集群/资源/Release） | ✗ | ✓ |
-| ArgoCD GitOps | ✗ | ✓ |
-| Velero 备份恢复 | ✗ | ✓ |
-| 流程编排 | ✗ | ✓ |
+| 模块                             | 免费版 | 商业版 |
+| -------------------------------- | ------ | ------ |
+| 底座（认证/RBAC/审计/组织/配置） | ✓      | ✓      |
+| CMDB（主机/分组/标签）           | ✓      | ✓      |
+| 业务域                           | ✓      | ✓      |
+| 安装部署（SSH 组件生命周期）     | ✓      | ✓      |
+| 主机监控                         | ✓      | ✓      |
+| K8s（集群/资源/Release）         | ✗      | ✓      |
+| ArgoCD GitOps                    | ✗      | ✓      |
+| Velero 备份恢复                  | ✗      | ✓      |
+| 流程编排                         | ✗      | ✓      |
 
 拆分逻辑：免费版锚定"内网资产+自动化运维"（解决装中间件靠人肉的真实痛点，获客钩子），商业版锚定"云原生治理"（K8s 多集群+GitOps+备份恢复，最清晰的付费理由）。
 

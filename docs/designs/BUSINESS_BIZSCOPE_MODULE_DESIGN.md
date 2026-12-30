@@ -8,6 +8,8 @@ linked_contracts:
 updated_at: 2026-07-18
 ---
 
+> [环境交付设计](./BUSINESS_ENVIRONMENT_DELIVERY.md) · 新交付流程复用独立环境 ID。原 environment 字段只服务既有合同，不可据此推断唯一环境。
+
 # 业务域模块设计
 
 English version: [BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md](./BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md)
@@ -34,14 +36,14 @@ English version: [BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md](./BUSINESS_BIZSCOPE_MOD
 
 ## 2. 边界与依赖
 
-| 类别 | 允许依赖 | 禁止依赖 |
-| :--- | :--- | :--- |
-| platform | 统一响应、模块注册、菜单与 i18n seed 契约 | 本地重定义平台壳层规则 |
-| system/auth | 登录主体、JWT 会话上下文 | 直接依赖 auth service |
-| system/iam | 页面权限、按钮权限、Casbin 结果 | 在业务模块内重写权限策略 |
-| system/org | 数据范围上下文 | 直接依赖 org repository |
-| business/cmdb | 通过主机绑定字段维护 `business_scope_*` 快照 | 直接接管 CMDB 的主机台账、标签和分组逻辑 |
-| business/deploy | 作为任务创建时的业务域选择来源 | 绕过业务域为空或无效的主机直接建任务 |
+| 类别            | 允许依赖                                     | 禁止依赖                                 |
+| :-------------- | :------------------------------------------- | :--------------------------------------- |
+| platform        | 统一响应、模块注册、菜单与 i18n seed 契约    | 本地重定义平台壳层规则                   |
+| system/auth     | 登录主体、JWT 会话上下文                     | 直接依赖 auth service                    |
+| system/iam      | 页面权限、按钮权限、Casbin 结果              | 在业务模块内重写权限策略                 |
+| system/org      | 数据范围上下文                               | 直接依赖 org repository                  |
+| business/cmdb   | 通过主机绑定字段维护 `business_scope_*` 快照 | 直接接管 CMDB 的主机台账、标签和分组逻辑 |
+| business/deploy | 作为任务创建时的业务域选择来源               | 绕过业务域为空或无效的主机直接建任务     |
 
 边界约束：
 
@@ -53,16 +55,16 @@ English version: [BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md](./BUSINESS_BIZSCOPE_MOD
 
 当前数据表：`biz_business_scope`
 
-| 字段 | 类型 | 说明 |
-| :--- | :--- | :--- |
-| `id` | bigint | 主键 |
-| `code` | varchar(255) | 业务域编码，唯一 |
-| `name` | varchar(255) | 业务域名称 |
-| `owner` | varchar(255) | 负责人 |
-| `environment` | varchar(50) | 环境，当前支持 `dev` / `test` / `prod` |
-| `status` | varchar(50) | 状态，当前支持 `active` / `inactive` |
-| `remark` | text | 备注 |
-| `created_at / updated_at / deleted_at` | datetime | 审计字段 |
+| 字段                                   | 类型         | 说明                                   |
+| :------------------------------------- | :----------- | :------------------------------------- |
+| `id`                                   | bigint       | 主键                                   |
+| `code`                                 | varchar(255) | 业务域编码，唯一                       |
+| `name`                                 | varchar(255) | 业务域名称                             |
+| `owner`                                | varchar(255) | 负责人                                 |
+| `environment`                          | varchar(50)  | 环境，当前支持 `dev` / `test` / `prod` |
+| `status`                               | varchar(50)  | 状态，当前支持 `active` / `inactive`   |
+| `remark`                               | text         | 备注                                   |
+| `created_at / updated_at / deleted_at` | datetime     | 审计字段                               |
 
 关联快照：
 
@@ -117,28 +119,28 @@ English version: [BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md](./BUSINESS_BIZSCOPE_MOD
 
 接口前缀：`/api/v1/business/bizscope`
 
-| 方法 | 路径 | 说明 | 权限点 |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/list` | 业务域分页列表 | `business:bizscope:list` |
-| `GET` | `/options` | 业务域下拉选项 | `business:bizscope:list` |
-| `GET` | `/:id` | 业务域详情 | `business:bizscope:view` |
-| `GET` | `/:id/hosts` | 已绑定主机列表 | `business:bizscope:view` |
-| `GET` | `/:id/available-hosts` | 可绑定主机列表 | `business:bizscope:view` |
-| `POST` | `/:id/hosts/bind` | 绑定主机到业务域 | `business:bizscope:update` |
-| `DELETE` | `/:id/hosts/:hostId` | 解绑单台主机 | `business:bizscope:update` |
-| `POST` | `` | 创建业务域 | `business:bizscope:create` |
-| `PUT` | `/:id` | 更新业务域 | `business:bizscope:update` |
-| `DELETE` | `/:id` | 删除业务域 | `business:bizscope:delete` |
+| 方法     | 路径                   | 说明             | 权限点                     |
+| :------- | :--------------------- | :--------------- | :------------------------- |
+| `GET`    | `/list`                | 业务域分页列表   | `business:bizscope:list`   |
+| `GET`    | `/options`             | 业务域下拉选项   | `business:bizscope:list`   |
+| `GET`    | `/:id`                 | 业务域详情       | `business:bizscope:view`   |
+| `GET`    | `/:id/hosts`           | 已绑定主机列表   | `business:bizscope:view`   |
+| `GET`    | `/:id/available-hosts` | 可绑定主机列表   | `business:bizscope:view`   |
+| `POST`   | `/:id/hosts/bind`      | 绑定主机到业务域 | `business:bizscope:update` |
+| `DELETE` | `/:id/hosts/:hostId`   | 解绑单台主机     | `business:bizscope:update` |
+| `POST`   | ``                     | 创建业务域       | `business:bizscope:create` |
+| `PUT`    | `/:id`                 | 更新业务域       | `business:bizscope:update` |
+| `DELETE` | `/:id`                 | 删除业务域       | `business:bizscope:delete` |
 
 错误语义（已迁移）：
 
-| Key | 说明 |
-| :--- | :--- |
-| `business.bizscope.codeExists` | 业务域编码重复 |
-| `business.bizscope.inUse` | 业务域仍绑定主机，不能删除 |
-| `business.bizscope.notFound` | 业务域、绑定目标或作用域内主机不存在 |
-| `param.invalid` | 请求参数无效 |
-| `request.failed` | 无独立业务语义的查询、数据库或框架失败 |
+| Key                            | 说明                                   |
+| :----------------------------- | :------------------------------------- |
+| `business.bizscope.codeExists` | 业务域编码重复                         |
+| `business.bizscope.inUse`      | 业务域仍绑定主机，不能删除             |
+| `business.bizscope.notFound`   | 业务域、绑定目标或作用域内主机不存在   |
+| `param.invalid`                | 请求参数无效                           |
+| `request.failed`               | 无独立业务语义的查询、数据库或框架失败 |
 
 handler 不再返回 `bizscope.<action>.error` 流水 key：service 已给出稳定业务语义时原样返回 canonical key 或 `param.invalid`，其他错误统一回落 base 的 `request.failed`。旧短 key 不保留前端 fallback 映射，后端 seed 会删除本模块对应的 legacy 运行时翻译记录。
 
@@ -148,14 +150,14 @@ handler 不再返回 `bizscope.<action>.error` 流水 key：service 已给出稳
 
 后端菜单 seed 与前端模块注册当前都收敛到以下入口：
 
-| 项 | 值 |
-| :--- | :--- |
-| 菜单标题 key | `operations.bizscope.menu` |
-| 列表路由 | `/business/business-scope` |
-| 详情路由 | `/business/business-scope/:id` |
-| 列表组件键 | `business/bizscope/BizScopeList` |
-| 详情组件键 | `business/bizscope/BizScopeDetail` |
-| 模块名 | `business.bizscope` |
+| 项           | 值                                 |
+| :----------- | :--------------------------------- |
+| 菜单标题 key | `operations.bizscope.menu`         |
+| 列表路由     | `/business/business-scope`         |
+| 详情路由     | `/business/business-scope/:id`     |
+| 列表组件键   | `business/bizscope/BizScopeList`   |
+| 详情组件键   | `business/bizscope/BizScopeDetail` |
+| 模块名       | `business.bizscope`                |
 
 权限点：
 

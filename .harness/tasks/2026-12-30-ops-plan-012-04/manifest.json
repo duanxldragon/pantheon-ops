@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-012-04",
+  "title": "012-04 · Redis 生命周期",
+  "goal": "预检Redis版本兼容性，演练升级、回滚、轮换和解绑",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "012",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-012-03"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-012-04.task.md",
+  "scope": {
+    "in": [
+      "预检Redis版本兼容性，演练升级、回滚、轮换和解绑"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-012-04/**",
+      "backend/modules/business/components/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/components/**",
+      "frontend/src/modules/business/components/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md"
+  ],
+  "acceptanceCriteria": [
+    "失败可恢复旧服务，存在下游引用时不能销毁",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/components/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-012-04/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-012-04/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-012-04.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-012-04/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-012-04/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-012-04/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

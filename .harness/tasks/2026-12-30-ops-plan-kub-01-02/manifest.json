@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-01-02",
+  "title": "KUB-01-02 · 菜单与存量覆盖迁移",
+  "goal": "比对菜单种子、生成资源、内置快照和数据库覆盖，输出可回退的系统默认值更新",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "KUB-01",
+  "gapIds": [
+    "GAP-19"
+  ],
+  "dependencies": [
+    "2026-12-30-ops-plan-kub-01-01"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-kub-01-02.task.md",
+  "scope": {
+    "in": [
+      "比对菜单种子、生成资源、内置快照和数据库覆盖，输出可回退的系统默认值更新"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-kub-01-02/**",
+      "frontend/src/modules/business/k8s/**"
+    ],
+    "modify": [
+      "frontend/src/modules/business/k8s/**",
+      "frontend/src/modules/business/{observability,shared,v12locales}/**",
+      "业务菜单种子（仅展示值）",
+      "backend/modules/system/i18n/builtin_locale_resources.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**（仅允许官方脚本生成 i18n/builtin_locale_resources.json，禁止手改）"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "重复执行无差异，客户自定义翻译不被覆盖，截图覆盖窄屏和桌面",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "node frontend/scripts/export-i18n-builtin-snapshot.mjs",
+      "node frontend/scripts/export-i18n-builtin-snapshot.mjs --check"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-01-02/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-kub-01-02.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-01-02/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}

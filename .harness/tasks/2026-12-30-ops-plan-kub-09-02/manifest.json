@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-09-02",
+  "title": "KUB-09-02 · etcd 仲裁保护",
+  "goal": "在成员变更前核验健康、仲裁和可恢复快照",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "workPackage": "KUB-09",
+  "gapIds": [],
+  "dependencies": [
+    "2026-12-30-ops-plan-kub-09-01"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-30-ops-plan-kub-09-02.task.md",
+  "scope": {
+    "in": [
+      "在成员变更前核验健康、仲裁和可恢复快照"
+    ],
+    "out": [
+      "其他任务的功能、Base 系统域、独立服务及客户端监控"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-30-ops-plan-kub-09-02/**",
+      "backend/modules/business/k8s/*_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/**",
+      "frontend/src/modules/business/k8s/**",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/modules/system/**"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_ENVIRONMENT_DELIVERY.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "acceptanceCriteria": [
+    "丢失多数派风险时拒绝操作，成员变更可核对",
+    "受限角色直访受保护接口返回 403，无越权副作用，证据脱敏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run check:business-overlay",
+      "go -C backend test -race ./modules/business/k8s/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-09-02/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-09-02/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-30-ops-plan-kub-09-02.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-09-02/",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-09-02/review.md",
+    "summaryFile": ".harness/evidence/2026-12-30-ops-plan-kub-09-02/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ]
+  }
+}
