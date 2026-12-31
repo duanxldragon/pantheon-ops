@@ -1,0 +1,1868 @@
+{
+  "startedAt": "2026-12-31T02:30:22.560Z",
+  "taskId": "2026-12-30-ops-plan-kub-02-03",
+  "environment": {
+    "database": "isolated temporary MySQL schema (dropped after run)",
+    "redis": "127.0.0.1:6379",
+    "binary": "same compiled server.exe reused for all three combinations",
+    "redaction": "no secrets, tokens, cookies, passwords or credentials recorded"
+  },
+  "binary": {
+    "sha256": "548d744e64bc52aabc2b073365f400a58835e79a92c0d5f955ad31405688735d"
+  },
+  "combos": {
+    "comprehensive": {
+      "enabled": [
+        "business.applications",
+        "business.bizscope",
+        "business.cicd",
+        "business.cmdb",
+        "business.deploy",
+        "business.filedist",
+        "business.k8s",
+        "business.observability"
+      ],
+      "disabled": []
+    },
+    "minimalKubernetes": {
+      "enabled": [
+        "business.k8s"
+      ],
+      "disabled": [
+        "business.applications",
+        "business.bizscope",
+        "business.cicd",
+        "business.cmdb",
+        "business.deploy",
+        "business.filedist",
+        "business.observability"
+      ],
+      "toggles": {
+        "business.deploy": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.applications": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.cmdb": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.bizscope": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.filedist": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.observability": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.cicd": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        }
+      }
+    },
+    "traditionalHost": {
+      "enabled": [
+        "business.applications",
+        "business.bizscope",
+        "business.cicd",
+        "business.cmdb",
+        "business.deploy",
+        "business.filedist",
+        "business.observability"
+      ],
+      "disabled": [
+        "business.k8s"
+      ],
+      "toggles": {
+        "business.cmdb": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.bizscope": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.applications": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.deploy": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.filedist": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.observability": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.cicd": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "enabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        },
+        "business.k8s": {
+          "http": 200,
+          "code": 200,
+          "desiredState": "disabled",
+          "runtimeState": "restart_required",
+          "message": "success"
+        }
+      }
+    }
+  },
+  "runs": {
+    "comprehensive": {
+      "measurements": {
+        "peak": {
+          "processCount": 1,
+          "pid": 34024,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 61.7,
+          "peakWorkingSetMiB": 61.7,
+          "privateMemoryMiB": 79.6
+        },
+        "startup": {
+          "processCount": 1,
+          "pid": 34024,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 59.9,
+          "peakWorkingSetMiB": 59.9,
+          "privateMemoryMiB": 78.5
+        }
+      },
+      "modules": {
+        "business.applications": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.bizscope": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.cicd": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.cmdb": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.deploy": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.filedist": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.k8s": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.observability": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        }
+      },
+      "planEntries": {
+        "business.applications": {
+          "moduleId": "business.applications",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.deploy"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [
+            "required_by:business.deploy"
+          ],
+          "safeStopReady": true
+        },
+        "business.bizscope": {
+          "moduleId": "business.bizscope",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.applications",
+            "business.cmdb",
+            "business.deploy",
+            "business.k8s",
+            "business.observability"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.cicd": {
+          "moduleId": "business.cicd",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "argocd-reconciler"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.cmdb": {
+          "moduleId": "business.cmdb",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.applications",
+            "business.deploy",
+            "business.filedist",
+            "business.k8s",
+            "business.observability"
+          ],
+          "runningTasks": [
+            "cmdb-recording-retention",
+            "cmdb-schedule-scheduler",
+            "cmdb-webshell-sessions"
+          ],
+          "inFlightTaskCount": 3,
+          "blockReasons": [
+            "required_by:business.deploy"
+          ],
+          "safeStopReady": false
+        },
+        "business.deploy": {
+          "moduleId": "business.deploy",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "deploy-queue-reconciler"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.filedist": {
+          "moduleId": "business.filedist",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "filedist-runtime"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.k8s": {
+          "moduleId": "business.k8s",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.applications"
+          ],
+          "runningTasks": [
+            "k8s-backup-reconciler",
+            "k8s-rbac-sync",
+            "k8s-sync-center"
+          ],
+          "inFlightTaskCount": 3,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.observability": {
+          "moduleId": "business.observability",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "observability-alert-evaluator"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        }
+      },
+      "backgroundTasks": [
+        {
+          "name": "argocd-reconciler",
+          "moduleId": "business.cicd",
+          "running": true
+        },
+        {
+          "name": "cmdb-recording-retention",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "cmdb-schedule-scheduler",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "cmdb-webshell-sessions",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "deploy-queue-reconciler",
+          "moduleId": "business.deploy",
+          "running": true
+        },
+        {
+          "name": "filedist-runtime",
+          "moduleId": "business.filedist",
+          "running": true
+        },
+        {
+          "name": "k8s-backup-reconciler",
+          "moduleId": "business.k8s",
+          "running": true
+        },
+        {
+          "name": "k8s-rbac-sync",
+          "moduleId": "business.k8s",
+          "running": true
+        },
+        {
+          "name": "k8s-sync-center",
+          "moduleId": "business.k8s",
+          "running": true
+        },
+        {
+          "name": "observability-alert-evaluator",
+          "moduleId": "business.observability",
+          "running": true
+        }
+      ]
+    },
+    "minimalKubernetes": {
+      "measurements": {
+        "peak": {
+          "processCount": 1,
+          "pid": 10196,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 55.5,
+          "peakWorkingSetMiB": 55.5,
+          "privateMemoryMiB": 75.6
+        },
+        "startup": {
+          "processCount": 1,
+          "pid": 10196,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 55.2,
+          "peakWorkingSetMiB": 55.2,
+          "privateMemoryMiB": 75.6
+        }
+      },
+      "modules": {
+        "business.applications": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.bizscope": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.cicd": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.cmdb": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.deploy": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.filedist": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.k8s": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.observability": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        }
+      },
+      "planEntries": {
+        "business.applications": {
+          "moduleId": "business.applications",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.bizscope": {
+          "moduleId": "business.bizscope",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [
+            "business.k8s"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.cicd": {
+          "moduleId": "business.cicd",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.cmdb": {
+          "moduleId": "business.cmdb",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [
+            "business.k8s"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.deploy": {
+          "moduleId": "business.deploy",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.filedist": {
+          "moduleId": "business.filedist",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.k8s": {
+          "moduleId": "business.k8s",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "k8s-backup-reconciler",
+            "k8s-rbac-sync",
+            "k8s-sync-center"
+          ],
+          "inFlightTaskCount": 3,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.observability": {
+          "moduleId": "business.observability",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        }
+      },
+      "backgroundTasks": [
+        {
+          "name": "k8s-backup-reconciler",
+          "moduleId": "business.k8s",
+          "running": true
+        },
+        {
+          "name": "k8s-rbac-sync",
+          "moduleId": "business.k8s",
+          "running": true
+        },
+        {
+          "name": "k8s-sync-center",
+          "moduleId": "business.k8s",
+          "running": true
+        }
+      ]
+    },
+    "traditionalHost": {
+      "measurements": {
+        "peak": {
+          "processCount": 1,
+          "pid": 36192,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 57.3,
+          "peakWorkingSetMiB": 57.3,
+          "privateMemoryMiB": 76.2
+        },
+        "startup": {
+          "processCount": 1,
+          "pid": 36192,
+          "inRunProcessCount": 1,
+          "workingSetMiB": 56.7,
+          "peakWorkingSetMiB": 56.7,
+          "privateMemoryMiB": 76.1
+        }
+      },
+      "modules": {
+        "business.applications": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.bizscope": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.cicd": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.cmdb": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.deploy": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.filedist": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        },
+        "business.k8s": {
+          "desiredState": "disabled",
+          "runtimeState": "disabled"
+        },
+        "business.observability": {
+          "desiredState": "enabled",
+          "runtimeState": "active"
+        }
+      },
+      "planEntries": {
+        "business.applications": {
+          "moduleId": "business.applications",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.deploy"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [
+            "required_by:business.deploy"
+          ],
+          "safeStopReady": true
+        },
+        "business.bizscope": {
+          "moduleId": "business.bizscope",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.applications",
+            "business.cmdb",
+            "business.deploy",
+            "business.observability"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.cicd": {
+          "moduleId": "business.cicd",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "argocd-reconciler"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.cmdb": {
+          "moduleId": "business.cmdb",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [
+            "business.applications",
+            "business.deploy",
+            "business.filedist",
+            "business.observability"
+          ],
+          "runningTasks": [
+            "cmdb-recording-retention",
+            "cmdb-schedule-scheduler",
+            "cmdb-webshell-sessions"
+          ],
+          "inFlightTaskCount": 3,
+          "blockReasons": [
+            "required_by:business.deploy"
+          ],
+          "safeStopReady": false
+        },
+        "business.deploy": {
+          "moduleId": "business.deploy",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "deploy-queue-reconciler"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.filedist": {
+          "moduleId": "business.filedist",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "filedist-runtime"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        },
+        "business.k8s": {
+          "moduleId": "business.k8s",
+          "desiredState": "disabled",
+          "runtimeState": "disabled",
+          "entryMounted": false,
+          "dependents": [
+            "business.applications"
+          ],
+          "runningTasks": [],
+          "inFlightTaskCount": 0,
+          "blockReasons": [],
+          "safeStopReady": true
+        },
+        "business.observability": {
+          "moduleId": "business.observability",
+          "desiredState": "enabled",
+          "runtimeState": "active",
+          "entryMounted": true,
+          "dependents": [],
+          "runningTasks": [
+            "observability-alert-evaluator"
+          ],
+          "inFlightTaskCount": 1,
+          "blockReasons": [],
+          "safeStopReady": false
+        }
+      },
+      "backgroundTasks": [
+        {
+          "name": "argocd-reconciler",
+          "moduleId": "business.cicd",
+          "running": true
+        },
+        {
+          "name": "cmdb-recording-retention",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "cmdb-schedule-scheduler",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "cmdb-webshell-sessions",
+          "moduleId": "business.cmdb",
+          "running": true
+        },
+        {
+          "name": "deploy-queue-reconciler",
+          "moduleId": "business.deploy",
+          "running": true
+        },
+        {
+          "name": "filedist-runtime",
+          "moduleId": "business.filedist",
+          "running": true
+        },
+        {
+          "name": "observability-alert-evaluator",
+          "moduleId": "business.observability",
+          "running": true
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "setup.restrictedRoleCreated",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "setup.restrictedUserCreated",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "comprehensive.dependencyGuardRejectsCMDBDisable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 400,
+        "message": "business.module_governance.dependency_missing",
+        "before": "enabled",
+        "after": "enabled"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.applications",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.bizscope",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.cicd",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.cmdb",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.deploy",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.filedist",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.k8s",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.moduleEnabled.business.observability",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.applications",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.bizscope",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.cicd",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.cmdb",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.deploy",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.filedist",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.k8s",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.entryMounted.business.observability",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "comprehensive.noDisabledModuleBackgroundTasksRunning",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "comprehensive.deployBackgroundTaskRunning",
+      "ok": true,
+      "detail": [
+        {
+          "name": "deploy-queue-reconciler",
+          "running": true
+        }
+      ]
+    },
+    {
+      "name": "comprehensive.k8sBackgroundTaskRegistered",
+      "ok": true,
+      "detail": [
+        {
+          "name": "k8s-backup-reconciler",
+          "running": true
+        },
+        {
+          "name": "k8s-rbac-sync",
+          "running": true
+        },
+        {
+          "name": "k8s-sync-center",
+          "running": true
+        }
+      ]
+    },
+    {
+      "name": "comprehensive.k8sRouteAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "comprehensive.cmdbListAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "comprehensive.deployTasksAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "comprehensive.createHost",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 1,
+        "message": "success"
+      }
+    },
+    {
+      "name": "comprehensive.createDeployPackage",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 8,
+        "message": "success"
+      }
+    },
+    {
+      "name": "comprehensive.createDeployTemplate",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 9,
+        "message": "success"
+      }
+    },
+    {
+      "name": "comprehensive.restrictedDiagnostics403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedGovernanceToggle403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedK8sRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedCMDBRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedCMDBWrite403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedDeployRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "comprehensive.restrictedZeroSideEffects",
+      "ok": true,
+      "detail": {
+        "before": {
+          "hosts": 1,
+          "packages": 8,
+          "templates": 9,
+          "k8sDesired": "enabled",
+          "cmdbDesired": "enabled"
+        },
+        "after": {
+          "hosts": 1,
+          "packages": 8,
+          "templates": 9,
+          "k8sDesired": "enabled",
+          "cmdbDesired": "enabled"
+        }
+      }
+    },
+    {
+      "name": "comprehensive.singleGoProcessAndPeakMemoryRecorded",
+      "ok": true,
+      "detail": {
+        "processCount": 1,
+        "pid": 34024,
+        "inRunProcessCount": 1,
+        "workingSetMiB": 61.7,
+        "peakWorkingSetMiB": 61.7,
+        "privateMemoryMiB": 79.6
+      }
+    },
+    {
+      "name": "minimal.disable.business.deploy",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.applications",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.cmdb",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.bizscope",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.filedist",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.observability",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimal.disable.business.cicd",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.applications",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.bizscope",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.cicd",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.cmdb",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.deploy",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.filedist",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleEnabled.business.k8s",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "minimalKubernetes.moduleDisabled.business.observability",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "minimalKubernetes.entryMounted.business.k8s",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.applications",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.bizscope",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.cicd",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.cmdb",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.deploy",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.filedist",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledPlanEntryClean.business.observability",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "minimalKubernetes.noDisabledModuleBackgroundTasksRunning",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "minimalKubernetes.k8sBackgroundTaskRegistered",
+      "ok": true,
+      "detail": [
+        {
+          "name": "k8s-backup-reconciler",
+          "running": true
+        },
+        {
+          "name": "k8s-rbac-sync",
+          "running": true
+        },
+        {
+          "name": "k8s-sync-center",
+          "running": true
+        }
+      ]
+    },
+    {
+      "name": "minimalKubernetes.k8sRouteAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "minimalKubernetes.cmdbRouteUnmounted",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "minimalKubernetes.deployRouteUnmounted",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "minimalKubernetes.existingHostPreserved",
+      "ok": true,
+      "detail": {
+        "hostRow": "kub0203-host-a|10.203.0.11"
+      }
+    },
+    {
+      "name": "minimalKubernetes.existingDeployPackagePreserved",
+      "ok": true,
+      "detail": {
+        "pkgRow": "kub0203-pkg-a|1.0.0"
+      }
+    },
+    {
+      "name": "minimalKubernetes.existingDeployTemplatePreserved",
+      "ok": true,
+      "detail": {
+        "tplRow": "kub0203-tpl-a|1.0.0"
+      }
+    },
+    {
+      "name": "minimalKubernetes.restrictedDiagnostics403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "minimalKubernetes.restrictedGovernanceToggle403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "minimalKubernetes.restrictedK8sRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledCMDBRouteUnmountedForRestricted",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "minimalKubernetes.disabledDeployRouteUnmountedForRestricted",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "minimalKubernetes.restrictedZeroSideEffects",
+      "ok": true,
+      "detail": {
+        "before": {
+          "hosts": 1,
+          "packages": 8,
+          "templates": 9,
+          "k8sDesired": "enabled",
+          "cmdbDesired": "disabled"
+        },
+        "after": {
+          "hosts": 1,
+          "packages": 8,
+          "templates": 9,
+          "k8sDesired": "enabled",
+          "cmdbDesired": "disabled"
+        }
+      }
+    },
+    {
+      "name": "minimalKubernetes.singleGoProcessAndPeakMemoryRecorded",
+      "ok": true,
+      "detail": {
+        "processCount": 1,
+        "pid": 10196,
+        "inRunProcessCount": 1,
+        "workingSetMiB": 55.5,
+        "peakWorkingSetMiB": 55.5,
+        "privateMemoryMiB": 75.6
+      }
+    },
+    {
+      "name": "traditional.enable.business.cmdb",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.bizscope",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.applications",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.deploy",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.filedist",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.observability",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.enable.business.cicd",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "enabled"
+      }
+    },
+    {
+      "name": "traditional.disable.business.k8s",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "desiredState": "disabled"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.applications",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.bizscope",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.cicd",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.cmdb",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.deploy",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.filedist",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleDisabled.business.k8s",
+      "ok": true,
+      "detail": {
+        "desiredState": "disabled",
+        "runtimeState": "disabled"
+      }
+    },
+    {
+      "name": "traditionalHost.moduleEnabled.business.observability",
+      "ok": true,
+      "detail": {
+        "desiredState": "enabled",
+        "runtimeState": "active"
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.applications",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.bizscope",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.cicd",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.cmdb",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.deploy",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.filedist",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.entryMounted.business.observability",
+      "ok": true,
+      "detail": {
+        "entryMounted": true
+      }
+    },
+    {
+      "name": "traditionalHost.disabledPlanEntryClean.business.k8s",
+      "ok": true,
+      "detail": {
+        "entryMounted": false,
+        "safeStopReady": true,
+        "blockReasons": [],
+        "runningTasks": []
+      }
+    },
+    {
+      "name": "traditionalHost.noDisabledModuleBackgroundTasksRunning",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "traditionalHost.deployBackgroundTaskRunning",
+      "ok": true,
+      "detail": [
+        {
+          "name": "deploy-queue-reconciler",
+          "running": true
+        }
+      ]
+    },
+    {
+      "name": "traditionalHost.k8sRouteUnmounted",
+      "ok": true,
+      "detail": {
+        "getHttp": 404
+      }
+    },
+    {
+      "name": "traditionalHost.k8sWriteRejected",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "traditionalHost.cmdbListAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "traditionalHost.deployTasksAvailable",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200
+      }
+    },
+    {
+      "name": "traditionalHost.createHost",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 2,
+        "message": "success"
+      }
+    },
+    {
+      "name": "traditionalHost.createDeployPackage",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 9,
+        "message": "success"
+      }
+    },
+    {
+      "name": "traditionalHost.createDeployTemplate",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 200,
+        "id": 10,
+        "message": "success"
+      }
+    },
+    {
+      "name": "traditionalHost.existingHostPreserved",
+      "ok": true,
+      "detail": {
+        "hostRow": "kub0203-host-a|10.203.0.11"
+      }
+    },
+    {
+      "name": "traditionalHost.existingDeployPackagePreserved",
+      "ok": true,
+      "detail": {
+        "pkgRow": "kub0203-pkg-a|1.0.0"
+      }
+    },
+    {
+      "name": "traditionalHost.existingDeployTemplatePreserved",
+      "ok": true,
+      "detail": {
+        "tplRow": "kub0203-tpl-a|1.0.0"
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedDiagnostics403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedGovernanceToggle403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "traditionalHost.disabledK8sRouteUnmountedForRestricted",
+      "ok": true,
+      "detail": {
+        "http": 404
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedCMDBRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedCMDBWrite403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedDeployRead403",
+      "ok": true,
+      "detail": {
+        "http": 200,
+        "code": 403
+      }
+    },
+    {
+      "name": "traditionalHost.restrictedZeroSideEffects",
+      "ok": true,
+      "detail": {
+        "before": {
+          "hosts": 2,
+          "packages": 9,
+          "templates": 10,
+          "k8sDesired": "disabled",
+          "cmdbDesired": "enabled"
+        },
+        "after": {
+          "hosts": 2,
+          "packages": 9,
+          "templates": 10,
+          "k8sDesired": "disabled",
+          "cmdbDesired": "enabled"
+        }
+      }
+    },
+    {
+      "name": "traditionalHost.singleGoProcessAndPeakMemoryRecorded",
+      "ok": true,
+      "detail": {
+        "processCount": 1,
+        "pid": 36192,
+        "inRunProcessCount": 1,
+        "workingSetMiB": 57.3,
+        "peakWorkingSetMiB": 57.3,
+        "privateMemoryMiB": 76.2
+      }
+    },
+    {
+      "name": "traditionalHost.hostAndDeployRowsRetainedAndExtended",
+      "ok": true,
+      "detail": {
+        "hosts": 2,
+        "packages": 9,
+        "templates": 10,
+        "k8sDesired": "disabled",
+        "cmdbDesired": "enabled"
+      }
+    }
+  ],
+  "error": null,
+  "createdIds": {
+    "a": {
+      "host": {
+        "http": 200,
+        "code": 200,
+        "id": 1,
+        "message": "success"
+      },
+      "pkg": {
+        "http": 200,
+        "code": 200,
+        "id": 8,
+        "message": "success"
+      },
+      "tpl": {
+        "http": 200,
+        "code": 200,
+        "id": 9,
+        "message": "success"
+      }
+    },
+    "b": {
+      "host": {
+        "http": 200,
+        "code": 200,
+        "id": 2,
+        "message": "success"
+      },
+      "pkg": {
+        "http": 200,
+        "code": 200,
+        "id": 9,
+        "message": "success"
+      },
+      "tpl": {
+        "http": 200,
+        "code": 200,
+        "id": 10,
+        "message": "success"
+      }
+    }
+  },
+  "finalDbCounts": {
+    "hosts": 2,
+    "packages": 9,
+    "templates": 10,
+    "k8sDesired": "disabled",
+    "cmdbDesired": "enabled"
+  },
+  "finishedAt": "2026-12-31T02:32:39.335Z",
+  "ok": true
+}

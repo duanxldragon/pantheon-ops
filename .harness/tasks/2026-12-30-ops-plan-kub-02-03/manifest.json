@@ -3,7 +3,7 @@
   "taskId": "2026-12-30-ops-plan-kub-02-03",
   "title": "KUB-02-03 · 最小与反向组合",
   "goal": "同一构建切换最小 Kubernetes、综合、传统主机三种组合，记录启动进程与内存峰值",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -25,19 +25,17 @@
   },
   "expectedFiles": {
     "create": [
-      ".harness/evidence/2026-12-30-ops-plan-kub-02-03/**",
-      "backend/modules/business/modulegovernance/*_test.go"
+      ".harness/tasks/2026-12-30-ops-plan-kub-02-03/intake.md",
+      "backend/modules/business/modulegovernance/combination_test.go",
+      ".harness/evidence/2026-12-30-ops-plan-kub-02-03/**"
     ],
-    "modify": [
-      "backend/modules/business/modulegovernance/**",
-      "frontend/src/modules/business/modulegovernance/**",
-      "business-overlay.json"
-    ],
+    "modify": [],
     "doNotTouch": [
       "../pantheon-base/**",
       "foundation-release.lock.json",
       "VERSION",
-      "backend/modules/system/**"
+      "backend/modules/system/**",
+      "数据库表结构/SQL 迁移（复用既有业务表，不加表不加列）"
     ]
   },
   "contractAnchors": [
@@ -70,5 +68,8 @@
       ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
       ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
     ]
-  }
+  },
+  "owner": "buffy",
+  "branch": "feat/kub-02-03-combination-matrix",
+  "baseCommit": "c66f725f991e248114cd8e6cd4d86214ab0d201e"
 }

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-30-ops-plan-kub-02-03",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "feat/kub-02-03-combination-matrix",
+    "baseCommit": "c66f725f991e248114cd8e6cd4d86214ab0d201e",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "npm run check:intake -- --card .harness/tasks/2026-12-30-ops-plan-kub-02-03/intake.md",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "go test -race ./modules/business/modulegovernance/...",
+      "cwd": "backend",
+      "status": "passed",
+      "detail": "via verify:slice (5.867s) and targeted TestModuleCombination re-run after lint style fix"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=origin/main ./modules/business/modulegovernance",
+      "cwd": "backend",
+      "status": "passed",
+      "detail": "0 issues after fixing 1 revive finding"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "12/12 steps passed; summary saved to verify-slice-summary.json"
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "included in verify:slice: OK business overlay contract (65 declared paths, rebuilt tree)"
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:scripts",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "shared-drift OK; scripts 322/322 pass"
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed"
+    },
+    {
+      "command": "node .tmp/kub0203-evidence.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "detail": "runtime-evidence.json ok=true; 119 checks passed across 3 combinations"
+    }
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-30-ops-plan-kub-02-03/manifest.json",
+    "evidence": ".harness/evidence/2026-12-30-ops-plan-kub-02-03/commands.json",
+    "reviewFile": ".harness/evidence/2026-12-30-ops-plan-kub-02-03/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-30-ops-delivery-001/HANDOFF.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/WORK_BREAKDOWN.md",
+      ".harness/tasks/2026-12-30-ops-delivery-001/GAPS.md"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-30-ops-plan-kub-02-03/"
+  }
+}
