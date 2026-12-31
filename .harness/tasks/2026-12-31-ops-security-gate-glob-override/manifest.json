@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-31-ops-security-gate-glob-override",
+  "title": "Clear OSV glob findings in the dependency security gate",
+  "goal": "Raise the frontend glob/minimatch overrides to patched versions so OSV reports only the approved otlptrace false positive",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L1",
+  "primaryLayer": "frontend dependency graph",
+  "scope": {
+    "in": [
+      "frontend/package.json overrides for glob and minimatch",
+      "frontend/package-lock.json regeneration"
+    ],
+    "out": [
+      "Base shared source changes",
+      "foundation-release.lock.json and VERSION",
+      "backend dependencies and the scoped OSV otlptrace exception"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-31-ops-security-gate-glob-override/manifest.json",
+      ".harness/evidence/2026-12-31-ops-security-gate-glob-override/commands.json",
+      ".harness/evidence/2026-12-31-ops-security-gate-glob-override/summary.md",
+      ".harness/evidence/2026-12-31-ops-security-gate-glob-override/review.md"
+    ],
+    "modify": [
+      "frontend/package.json",
+      "frontend/package-lock.json"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/go.mod"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm install --package-lock-only --ignore-scripts --no-audit --no-fund (frontend)",
+      "npm ci --ignore-scripts --no-audit --no-fund (frontend)"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-31-ops-security-gate-glob-override/"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-31-ops-security-gate-glob-override/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-31-ops-security-gate-glob-override/",
+    "reviewFile": ".harness/evidence/2026-12-31-ops-security-gate-glob-override/review.md",
+    "summaryFile": ".harness/evidence/2026-12-31-ops-security-gate-glob-override/summary.md",
+    "changeRef": "fix/security-gate-glob-override",
+    "planRefs": []
+  },
+  "owner": "buffy",
+  "branch": "fix/security-gate-glob-override",
+  "baseCommit": "17340b02"
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-31-ops-security-gate-glob-override",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "buffy",
+    "adapter": "native"
+  },
+  "candidate": {
+    "branch": "fix/security-gate-glob-override",
+    "baseCommit": "17340b02",
+    "foundationRelease": "pantheon-base-v0.26.11"
+  },
+  "commands": [
+    {
+      "command": "node D:/nodejs/node_modules/npm/bin/npm-cli.js install --package-lock-only --ignore-scripts --no-audit --no-fund (frontend)",
+      "cwd": "frontend",
+      "status": "passed"
+    },
+    {
+      "command": "node D:/nodejs/node_modules/npm/bin/npm-cli.js ci --ignore-scripts --no-audit --no-fund (frontend)",
+      "cwd": "frontend",
+      "status": "passed"
+    },
+    {
+      "command": "OSV API query npm glob 15.0.20, minimatch 11.0.31, path-scurry 4.1.8",
+      "cwd": ".",
+      "status": "passed"
+    }
+  ],
+  "notes": [
+    "OSV GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553 and GHSA-ph72-6qx5-m2gq block glob 14.0.6; glob 15.0.20 has no known advisories.",
+    "The scoped otlptrace exception stays unchanged and applies once the glob result is gone."
+  ]
+}
