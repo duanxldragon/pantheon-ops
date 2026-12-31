@@ -431,6 +431,7 @@ func applyRuntimeStates(governance *modulegovernance.Service, plan *ModulePlan) 
 func Init(r *gin.RouterGroup, db *gorm.DB) {
 	bootstrapObservability(db, observabilityDesiredEnabled(db))
 	governance, plan := initGovernancePlan(r, db)
+	r.Use(modulegovernance.DisabledModuleWriteGuard(DisabledModuleRoutePrefixes(plan)))
 	lifecycle := newInitLifecycle(governance)
 	cmdbCapability, bizScopeService, cmdbIntegration := initCMDBShared(r, db, plan)
 	hostService := initHostService(r, db, plan, cmdbIntegration, bizScopeService)

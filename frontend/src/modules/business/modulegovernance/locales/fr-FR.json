@@ -58,5 +58,18 @@
   "business.module_governance.invalid_dependency_mode": "Le mode de dépendance du module est invalide",
   "business.module_governance.module.permission.update": "Modifier l'activation des modules",
   "business.module_governance.integration.permission.update": "Modifier les intégrations des modules",
-  "business.module_governance.diagnose.permission.view": "Voir les diagnostics des modules"
+  "business.module_governance.diagnose.permission.view": "Voir les diagnostics des modules",
+  "business.module_governance.tab.plan": "Plan d'activation",
+  "business.module_governance.column.dependents": "Modules référents",
+  "business.module_governance.column.inFlight": "Tâches en cours",
+  "business.module_governance.column.blockReasons": "Motifs de blocage",
+  "business.module_governance.column.entryState": "État d'entrée",
+  "business.module_governance.column.safeStopReady": "Arrêt sécurisé",
+  "business.module_governance.plan.mounted": "Entrée montée",
+  "business.module_governance.plan.unmounted": "Entrée démontée",
+  "business.module_governance.plan.safeReady": "Prêt à l'arrêt",
+  "business.module_governance.plan.busy": "Tâches en cours",
+  "business.module_governance.plan.runningSummary": "{{count}} ({{names}})",
+  "business.module_governance.value.none": "Aucun",
+  "business.module_governance.module_disabled": "Module désactivé ; l'écriture a été refusée"
 }

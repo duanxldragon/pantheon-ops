@@ -58,5 +58,18 @@
   "business.module_governance.invalid_dependency_mode": "モジュール依存モードが無効です",
   "business.module_governance.module.permission.update": "モジュール有効化を変更",
   "business.module_governance.integration.permission.update": "モジュール連携を変更",
-  "business.module_governance.diagnose.permission.view": "モジュール診断を表示"
+  "business.module_governance.diagnose.permission.view": "モジュール診断を表示",
+  "business.module_governance.tab.plan": "有効化計画",
+  "business.module_governance.column.dependents": "参照元モジュール",
+  "business.module_governance.column.inFlight": "実行中ジョブ",
+  "business.module_governance.column.blockReasons": "ブロック理由",
+  "business.module_governance.column.entryState": "入口状態",
+  "business.module_governance.column.safeStopReady": "安全停止",
+  "business.module_governance.plan.mounted": "入口マウント済み",
+  "business.module_governance.plan.unmounted": "入口アンマウント済み",
+  "business.module_governance.plan.safeReady": "停止可能",
+  "business.module_governance.plan.busy": "ジョブ実行中",
+  "business.module_governance.plan.runningSummary": "{{count}} 件（{{names}}）",
+  "business.module_governance.value.none": "なし",
+  "business.module_governance.module_disabled": "モジュールが無効のため、書き込み操作は拒否されました"
 }

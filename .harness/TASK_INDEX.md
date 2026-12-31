@@ -2,7 +2,7 @@
 
 由 `.harness/tasks/*/manifest.json` 生成；仅展示当前任务树。状态以 manifest 为准，completed 不代表产品或生产验收。
 
-planned: 102 · in-progress: 0 · completed: 232 · abandoned: 2（当前树共 336 项；不统计月度归档）
+planned: 101 · in-progress: 0 · completed: 233 · abandoned: 2（当前树共 336 项；不统计月度归档）
 
 | 当前任务 | 状态 | 优先级 | 最新证据 |
 | --- | --- | --- | --- |
@@ -69,7 +69,6 @@ planned: 102 · in-progress: 0 · completed: 232 · abandoned: 2（当前树共 
 | [015-03 · 客户文档与诊断](./tasks/2026-12-30-ops-plan-015-03/manifest.json) | planned | P2 | 未提供 summary |
 | [015-04 · 旧能力退役演练](./tasks/2026-12-30-ops-plan-015-04/manifest.json) | planned | P2 | 未提供 summary |
 | [015-05 · 试点签收与维护](./tasks/2026-12-30-ops-plan-015-05/manifest.json) | planned | P2 | 未提供 summary |
-| [KUB-02-02 · 停用与重启保护](./tasks/2026-12-30-ops-plan-kub-02-02/manifest.json) | planned | P0 | 未提供 summary |
 | [KUB-02-03 · 最小与反向组合](./tasks/2026-12-30-ops-plan-kub-02-03/manifest.json) | planned | P0 | 未提供 summary |
 | [KUB-03-01 · 节点登记和来源](./tasks/2026-12-30-ops-plan-kub-03-01/manifest.json) | planned | P0 | 未提供 summary |
 | [KUB-03-02 · 连接和节点身份](./tasks/2026-12-30-ops-plan-kub-03-02/manifest.json) | planned | P0 | 未提供 summary |
